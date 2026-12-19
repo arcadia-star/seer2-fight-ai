@@ -1,0 +1,11 @@
+{
+  "name": "seer2-battle-engine",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Deterministic Seer2 DSL battle engine and live attribute-breakdown battle UI",
+  "scripts": {
+    "dev": "node server/server.mjs",
+    "test": "node tests/engine.test.mjs"
+  }
+}

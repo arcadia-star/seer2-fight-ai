@@ -1,0 +1,11 @@
+# 只在测试/dev 时用到，运行时应用本身零依赖
+node_modules/
+.npm-cache/
+.chrome-profile/
+*.log
+
+# 临时产物
+_*.png
+_*.mjs
+_*.html
+tmp-*.mjs

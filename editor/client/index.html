@@ -1,0 +1,94 @@
+﻿<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>效果编辑器</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">效</div>
+        <div class="brand-text">
+          <strong>效果编辑器</strong>
+          <span id="project-name">未命名工程</span>
+        </div>
+      </div>
+
+      <nav id="tabs" class="nav">
+        <div class="nav-section-title">DSL 定义</div>
+        <button class="tab" data-view="defs" data-def-tab="hooks"><span class="tab-label">事件</span></button>
+        <button class="tab" data-view="defs" data-def-tab="functions"><span class="tab-label">函数</span></button>
+        <button class="tab" data-view="defs" data-def-tab="variables"><span class="tab-label">变量与类型</span></button>
+        <div class="nav-children" aria-label="变量与类型">
+          <button class="tab tab-child" data-view="defs" data-def-tab="variables" data-variable-tab="battle"><span class="tab-label">战斗变量</span></button>
+          <button class="tab tab-child" data-view="defs" data-def-tab="variables" data-variable-tab="config"><span class="tab-label">静态配置</span></button>
+          <button class="tab tab-child" data-view="defs" data-def-tab="variables" data-variable-tab="builtin"><span class="tab-label">内置函数</span></button>
+        </div>
+        <button class="tab" data-view="defs" data-def-tab="enums"><span class="tab-label">枚举常量</span></button>
+        <div class="nav-children" aria-label="枚举常量">
+          <button class="tab tab-child" data-view="defs" data-def-tab="enums" data-enum-tab="pet-types"><span class="tab-label">精灵属性</span></button>
+          <button class="tab tab-child" data-view="defs" data-def-tab="enums" data-enum-tab="pet-genders"><span class="tab-label">精灵性别</span></button>
+          <button class="tab tab-child" data-view="defs" data-def-tab="enums" data-enum-tab="skill-categories"><span class="tab-label">技能类别</span></button>
+          <button class="tab tab-child" data-view="defs" data-def-tab="enums" data-enum-tab="hurt-categories"><span class="tab-label">伤害类别</span></button>
+        </div>
+        <button class="tab" data-view="effects" data-extension-tab="effects"><span class="tab-label">词条库</span></button>
+        <button class="tab" data-view="effects" data-extension-tab="functions"><span class="tab-label">扩展函数</span></button>
+
+        <div class="nav-section-title">效果应用（DSL）</div>
+        <button class="tab" data-view="objects" data-kind="skill"><span class="tab-label">技能</span></button>
+        <button class="tab" data-view="objects" data-kind="buff"><span class="tab-label">印记</span></button>
+        <button class="tab" data-view="objects" data-kind="emblem"><span class="tab-label">纹章</span></button>
+        <button class="tab" data-view="objects" data-kind="feature"><span class="tab-label">特性</span></button>
+        <button class="tab" data-view="objects" data-kind="item"><span class="tab-label">道具</span></button>
+        <button class="tab" data-view="objects" data-kind="weather"><span class="tab-label">天气</span></button>
+        <button class="tab" data-view="objects" data-kind="system"><span class="tab-label">系统</span></button>
+
+        <div class="nav-section-title">静态配置</div>
+        <button class="tab" data-view="static" data-static-kind="monsters"><span class="tab-label">精灵</span></button>
+        <button class="tab" data-view="static" data-static-kind="skills"><span class="tab-label">技能</span></button>
+        <button class="tab" data-view="static" data-static-kind="buffs"><span class="tab-label">印记</span></button>
+        <button class="tab" data-view="static" data-static-kind="characters"><span class="tab-label">性格</span></button>
+        <button class="tab" data-view="static" data-static-kind="items"><span class="tab-label">道具</span></button>
+        <button class="tab" data-view="static" data-static-kind="typeRates"><span class="tab-label">属性</span></button>
+
+        <div class="nav-section-title">数据与导出</div>
+        <button class="tab" data-view="io" data-io-tab="transfer"><span class="tab-label">DSL 导入导出</span></button>
+        <div class="nav-children" aria-label="DSL 数据">
+          <button class="tab tab-child" data-view="io" data-io-tab="schema"><span class="tab-label">数据结构</span></button>
+          <button class="tab tab-child" data-view="io" data-io-tab="preview"><span class="tab-label">数据预览</span></button>
+        </div>
+        <button class="tab" data-view="io" data-io-tab="static-transfer"><span class="tab-label">静态配置导入导出</span></button>
+        <div class="nav-children" aria-label="静态配置数据">
+          <button class="tab tab-child" data-view="io" data-io-tab="static-schema"><span class="tab-label">数据结构</span></button>
+          <button class="tab tab-child" data-view="io" data-io-tab="static-preview"><span class="tab-label">数据预览</span></button>
+        </div>
+
+        <div class="nav-section-title">系统</div>
+        <button class="tab" data-view="battle"><span class="tab-label">对战演练</span></button>
+        <button class="tab" data-view="settings"><span class="tab-label">网页设置（本地）</span></button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="row">
+          <button id="btn-undo" class="btn btn-ghost grow" title="撤销 (Ctrl+Z)">撤销</button>
+          <button id="btn-redo" class="btn btn-ghost grow" title="重做 (Ctrl+Shift+Z)">重做</button>
+        </div>
+        <button id="btn-developer-mode" class="btn btn-ghost" title="开启后从 demo.json 加载，编辑仅保存在内存，刷新后恢复文件内容">开发模式：关闭</button>
+        <button id="btn-theme" class="btn btn-ghost" title="切换深浅色">深色模式</button>
+        <button id="btn-reset-ui" class="btn btn-ghost" type="button" title="重置词条库搜索、筛选和展开状态">重置</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <main id="view" class="view"></main>
+      <footer class="statusbar">
+        <span id="status-stats" class="faint">加载中…</span>
+        <span id="status-message" class="status-message"></span>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/ui/app.js"></script>
+  </body>
+</html>

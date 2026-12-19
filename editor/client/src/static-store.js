@@ -1,0 +1,299 @@
+/**
+ * static-store.js —— 静态数值配置的独立状态与本地持久化（与 DSL 配置 demo.json 完全隔离）
+ *
+ * 对应独立文件：client/data/static-config.json
+ * 本地存储键：seer2-static-config-v1
+ */
+
+const STORAGE_KEY = 'seer2-static-config-v1';
+
+const int = (v, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.trunc(n) : fallback;
+};
+
+const str = (v, fallback = '') => (v === undefined || v === null ? fallback : String(v));
+
+export const STATIC_COLLECTIONS = [
+  { key: 'monsters', label: '精灵形态', singular: '精灵形态' },
+  { key: 'skills', label: '技能数值', singular: '技能数值' },
+  { key: 'buffs', label: '印记属性', singular: '印记属性' },
+  { key: 'characters', label: '性格', singular: '性格' },
+  { key: 'items', label: '道具', singular: '道具' },
+  { key: 'typeRates', label: '属性克制', singular: '属性克制' },
+];
+
+export const STATIC_CONFIG_SCHEMA_TS = `// static-config.json —— 与 DSL 配置（demo.json）完全独立的静态数值配置文件
+
+export interface StaticMonster {
+  id: number;
+  name: string;
+  type1: number;
+  type2: number;
+  hp: number;
+  atk: number;
+  def: number;
+  spk: number;
+  spf: number;
+  spd: number;
+  height: number;
+  weight: number;
+  moveIds: number[];
+}
+
+export interface StaticSkill {
+  id: number;
+  name: string;
+  category: number;
+  type1: number;
+  power: number;
+  anger: number;
+  combo: number;
+  accuracy: number;
+  critical: number;
+  priority: number;
+}
+
+export interface StaticBuff {
+  id: number;
+  name: string;
+  elapse: number;
+  sticky: number;
+  defaultRound: number;
+  maxCount: number;
+}
+
+export interface StaticCharacter {
+  id: number;
+  name: string;
+  hp: number;
+  atk: number;
+  def: number;
+  spk: number;
+  spf: number;
+  spd: number;
+}
+
+export interface StaticItem {
+  id: number;
+  name: string;
+}
+
+export interface StaticTypeRate {
+  atkType: number;
+  defType: number;
+  rate: number; // 克制百分比（未配置默认为 100）
+}
+
+export interface StaticConfigFile {
+  fileType: 'static-config';
+  version: number;
+  monsters: StaticMonster[];
+  skills: StaticSkill[];
+  buffs: StaticBuff[];
+  characters: StaticCharacter[];
+  items: StaticItem[];
+  typeRates: StaticTypeRate[];
+}`;
+
+export function createEmptyStaticConfig() {
+  return normalizeStaticConfig();
+}
+
+export function normalizeStaticConfig(raw = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const byId = (a, b) => a.id - b.id;
+
+  const monsters = (Array.isArray(src.monsters) ? src.monsters : []).map((m) => ({
+    id: int(m?.id, 0),
+    name: str(m?.name ?? m?.defName, ''),
+    type1: int(m?.type1 ?? m?.type, 1),
+    type2: int(m?.type2, 0),
+    hp: int(m?.hp, 100),
+    atk: int(m?.atk, 100),
+    def: int(m?.def, 100),
+    spk: int(m?.spk, 100),
+    spf: int(m?.spf, 100),
+    spd: int(m?.spd, 100),
+    height: int(m?.height, 50),
+    weight: int(m?.weight, 20),
+    moveIds: Array.isArray(m?.moveIds) ? m.moveIds.map((x) => int(x, 0)).filter((x) => x > 0) : [],
+  })).filter((m) => m.id > 0).sort(byId);
+
+  const skills = (Array.isArray(src.skills) ? src.skills : []).map((s) => ({
+    id: int(s?.id, 0),
+    name: str(s?.name, ''),
+    category: int(s?.category, 1),
+    type1: int(s?.type1 ?? s?.petType ?? s?.type, 1),
+    power: int(s?.power, 0),
+    anger: int(s?.anger, 0),
+    combo: int(s?.combo, 1),
+    accuracy: int(s?.accuracy, 100),
+    critical: int(s?.critical, 5),
+    priority: int(s?.priority, 0),
+  })).filter((s) => s.id > 0).sort(byId);
+
+  const buffs = (Array.isArray(src.buffs) ? src.buffs : []).map((b) => ({
+    id: int(b?.id, 0),
+    name: str(b?.name, ''),
+    elapse: int(b?.elapse, 1) ? 1 : 0,
+    sticky: int(b?.sticky, 0) ? 1 : 0,
+    defaultRound: int(b?.defaultRound, 3),
+    maxCount: int(b?.maxCount, 0),
+  })).filter((b) => b.id > 0).sort(byId);
+
+  const characters = (Array.isArray(src.characters) ? src.characters : []).map((c) => ({
+    id: int(c?.id, 0),
+    name: str(c?.name, ''),
+    hp: int(c?.hp, 100),
+    atk: int(c?.atk, 100),
+    def: int(c?.def, 100),
+    spk: int(c?.spk, 100),
+    spf: int(c?.spf, 100),
+    spd: int(c?.spd, 100),
+  })).filter((c) => c.id > 0).sort(byId);
+
+  const items = (Array.isArray(src.items) ? src.items : []).map((it) => ({
+    id: int(it?.id, 0),
+    name: str(it?.name, ''),
+  })).filter((it) => it.id > 0).sort(byId);
+
+  const seenRates = new Set();
+  const typeRates = [];
+  for (const r of Array.isArray(src.typeRates) ? src.typeRates : []) {
+    const atkType = int(r?.atkType, 0);
+    const defType = int(r?.defType, 0);
+    const key = `${atkType}:${defType}`;
+    if (atkType <= 0 || defType <= 0 || seenRates.has(key)) continue;
+    seenRates.add(key);
+    typeRates.push({ atkType, defType, rate: int(r?.rate, 100) });
+  }
+  typeRates.sort((a, b) => (a.atkType - b.atkType) || (a.defType - b.defType));
+
+  return { fileType: 'static-config', version: 1, monsters, skills, buffs, characters, items, typeRates };
+}
+
+const numericFields = {
+  monsters: ['type1', 'type2', 'hp', 'atk', 'def', 'spk', 'spf', 'spd', 'height', 'weight'],
+  skills: ['category', 'type1', 'power', 'anger', 'combo', 'accuracy', 'critical', 'priority'],
+  buffs: ['elapse', 'sticky', 'defaultRound', 'maxCount'],
+  characters: ['hp', 'atk', 'def', 'spk', 'spf', 'spd'],
+  items: [],
+  typeRates: ['rate'],
+};
+
+// A full import replaces every collection. Check the original data before
+// normalization can drop malformed rows or fill missing collections with [].
+function parseStaticFile(text) {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== 'object' || Array.isArray(data)
+    || (data.fileType !== undefined && data.fileType !== 'static-config')
+    || 'hooks' in data || 'skillEffects' in data
+    || !STATIC_COLLECTIONS.every(({ key }) => Array.isArray(data[key]))) {
+    throw new Error('未识别到静态配置集合，请导入完整的 static-config.json，不能使用效果工程文件');
+  }
+  if (data.version !== undefined && data.version !== 1) throw new Error('不支持的静态配置版本');
+  for (const { key, label } of STATIC_COLLECTIONS) {
+    const seen = new Set();
+    for (const [index, row] of data[key].entries()) {
+      const ids = key === 'typeRates' ? [row?.atkType, row?.defType] : [row?.id];
+      const identity = ids.join(':');
+      if (!ids.every(n => Number.isInteger(n) && n > 0) || seen.has(identity)
+        || (key !== 'typeRates' && typeof row.name !== 'string')
+        || numericFields[key].some(field => !Number.isInteger(row[field]))
+        || (key === 'monsters' && (!Array.isArray(row.moveIds)
+          || !row.moveIds.every(id => Number.isInteger(id) && id > 0)))) {
+        throw new Error(`${label}第 ${index + 1} 行缺少必要字段、标识无效或重复`);
+      }
+      seen.add(identity);
+    }
+  }
+  return normalizeStaticConfig(data);
+}
+
+export function nextStaticId(list, fallback = 1) {
+  let maxId = 0;
+  for (const item of list || []) {
+    if (item.id > maxId) maxId = item.id;
+  }
+  return maxId > 0 ? maxId + 1 : fallback;
+}
+
+const memoryStorage = new Map();
+const storage = (() => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('__static_probe__', '1');
+      localStorage.removeItem('__static_probe__');
+      return localStorage;
+    }
+  } catch { /* fallback */ }
+  return {
+    getItem: (k) => (memoryStorage.has(k) ? memoryStorage.get(k) : null),
+    setItem: (k, v) => memoryStorage.set(k, String(v)),
+    removeItem: (k) => memoryStorage.delete(k),
+  };
+})();
+
+export function createStaticStore(initial = createEmptyStaticConfig(), { isDeveloperMode = () => false } = {}) {
+  let config = normalizeStaticConfig(initial);
+  const listeners = new Set();
+
+  const notify = () => {
+    for (const fn of listeners) fn(config);
+  };
+
+  const replace = (next, save) => {
+    if (save && !isDeveloperMode()) storage.setItem(STORAGE_KEY, JSON.stringify(next));
+    config = next;
+    notify();
+    return config;
+  };
+
+  return {
+    get config() { return config; },
+    getState() { return config; },
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    stats() {
+      return {
+        monsters: config.monsters.length,
+        skills: config.skills.length,
+        buffs: config.buffs.length,
+        characters: config.characters.length,
+        items: config.items.length,
+        typeRates: config.typeRates.length,
+      };
+    },
+    loadFromLocalStorage() {
+      if (isDeveloperMode()) return false;
+      try {
+        const raw = storage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        replace(parseStaticFile(raw), false);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    clearLocalStorage() {
+      if (!isDeveloperMode()) storage.removeItem(STORAGE_KEY);
+    },
+    setConfig(next, { save = true } = {}) {
+      return replace(normalizeStaticConfig(next), save);
+    },
+    update(mutator, { save = true } = {}) {
+      const draft = structuredClone(config);
+      mutator(draft);
+      return replace(normalizeStaticConfig(draft), save);
+    },
+    exportJson() {
+      return JSON.stringify(config, null, 2) + '\n';
+    },
+    importJson(text, { save = true } = {}) {
+      return replace(parseStaticFile(text), save);
+    },
+  };
+}
