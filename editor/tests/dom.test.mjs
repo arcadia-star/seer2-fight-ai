@@ -941,6 +941,23 @@ await check('静态配置独立分组支持表单编辑保存及独立导入导�
   assert.equal(window.location.hash, '#static-monsters');
   assert.equal($('#view .panel-head h2').textContent, '精灵形态');
   assert.ok($$('#view .list-item').length > 0);
+  // 选中 3 号迪兰特：校验进化自 select 仅含序号小于 3 的精灵，且技能列表为只读表格并支持增删
+  const m3Row = $$('#view .list-item').find((el) => el.dataset.staticKey === '3');
+  assert.ok(m3Row);
+  click(m3Row);
+  const evolveField = $$('#view .field').find((f) => f.querySelector('label')?.textContent.includes('进化自'));
+  assert.ok(evolveField, '精灵表单应包含进化自字段');
+  const evolveSelect = evolveField.querySelector('select');
+  assert.equal(evolveSelect.value, '2', '迪兰特进化自应为 2（迪迪兰）');
+  const evolveIds = [...evolveSelect.options].map((o) => Number(o.value));
+  assert.deepEqual(evolveIds, [0, 1, 2], '进化自仅允许选择序号小于自身的精灵');
+  assert.ok($$('#view .static-skill-table thead th').map((th) => th.textContent).slice(0, 6).join(',') === '技能 ID,名称,类别,属性,威力,怒气');
+  const beforeRows = $$('#view .static-skill-table tbody tr').length;
+  assert.ok(beforeRows > 0);
+  click([...document.querySelectorAll('#view .static-skill-add-row button')].find((b) => b.textContent === '+ 添加技能'));
+  assert.equal($$('#view .static-skill-table tbody tr').length, beforeRows + 1);
+  click($$('#view .static-skill-table tbody tr').at(-1).querySelector('button'));
+  assert.equal($$('#view .static-skill-table tbody tr').length, beforeRows);
   click($('[data-static-kind="skills"]'));
   assert.equal(window.location.hash, '#static-skills');
   assert.equal($('#view .panel-head h2').textContent, '技能数值');

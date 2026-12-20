@@ -12,6 +12,7 @@ import {
   buildSnapshotFrame,
   timelineToFrames,
   formatEngineLogsToHtml,
+  formatBuffTipsText,
 } from '../src/fight-ui-adapter.js';
 import { FightUiBridge } from './fight-ui-bridge.js';
 
@@ -55,7 +56,6 @@ const esc = (s) => String(s ?? '')
 const appTop = document.getElementById('app-top');
 const appRoot = document.getElementById('app');
 const fightUiShell = document.getElementById('fight-ui-shell');
-const fightUiStageBar = document.getElementById('fight-ui-stage-bar');
 const fightUiMount = document.getElementById('fight-ui-player-mount');
 const fightUiOverlay = document.getElementById('fight-ui-status-overlay');
 
@@ -129,7 +129,7 @@ function isUltimateSkillId(sid) {
 
 function normalizePetSpec(raw) {
   const m = configStore.dslConfig.monster(Number(raw.monsterId || 1));
-  const learnable = (m.moveIds || []).map(Number);
+  const learnable = configStore.getLearnableSkillIds(m.id);
   let normalSkillIds;
   let ultimateSkillId;
   if (Array.isArray(raw.normalSkillIds)) {
@@ -387,6 +387,39 @@ function runRoundWithActions(leftAction, rightAction, { restoreFromSwap = false 
   render();
 }
 
+function runFaintSwitch(team, toPid) {
+  if (!engine || engine.phase !== 'waiting_faint_switch') return;
+  const t = Number(team);
+  if (!engine.pendingFaintTeams.includes(t)) return;
+  const wasSwapped = isFightUiSwapped();
+  const preState = wasSwapped ? engine.getViewState() : null;
+  ui.manualPickSide = 1;
+  engine.drainTimeline();
+  engine.submitFaintSwitch(t, Number(toPid));
+  if (ui.autoRightOpponent && engine.phase === 'waiting_faint_switch' && engine.pendingFaintTeams.includes(2)) {
+    const rightBench = engine.pets.find(p => p.team === 2 && p.position === 0 && p.alive > 0);
+    if (rightBench) engine.submitFaintSwitch(2, rightBench.pid);
+  }
+  const tl = engine.drainTimeline();
+  syncReplayToLive();
+  pickDefaultActions();
+  if (ui.viewMode === 'fight-ui') {
+    const bridge = ensureFightUiBridge();
+    const nextState = engine.getViewState();
+    const frames = [];
+    if (preState) frames.push(buildSnapshotFrame(preState, configStore, { smooth: 2, swapSides: false }));
+    const tlFrames = timelineToFrames(tl, configStore);
+    frames.push(...(tlFrames.length ? tlFrames : [buildSnapshotFrame(nextState, configStore, { smooth: 1, swapSides: false })]));
+    if (!ui.autoRightOpponent && nextState.phase === 'waiting_faint_switch'
+      && !nextState.pendingFaintTeams.includes(1) && nextState.pendingFaintTeams.includes(2)) {
+      ui.manualPickSide = 2;
+      frames.push(buildSnapshotFrame(nextState, configStore, { smooth: 2, swapSides: true }));
+    }
+    bridge.enqueueFrames(frames, getFightUiIdleOpts(nextState));
+  }
+  render();
+}
+
 function handleFightUiOperate(data) {
   if (!engine || ui.screen !== 'battle') return;
   if (data.escape > 0) {
@@ -429,33 +462,13 @@ function handleFightUiOperate(data) {
 
   if (data.pet > 0) {
     const toPid = Number(data.pet);
+    const targetPet = state.teams[activeSide - 1]?.pets?.find(p => p.pid === toPid);
+    if (!targetPet || targetPet.position !== 0 || targetPet.alive <= 0) {
+      showToast('该精灵已在场上或已阵亡，无法换场');
+      return;
+    }
     if (engine.phase === 'waiting_faint_switch' && engine.pendingFaintTeams.includes(activeSide)) {
-      const preState = activeSide === 2 ? engine.getViewState() : null;
-      ui.manualPickSide = 1;
-      engine.drainTimeline();
-      engine.submitFaintSwitch(activeSide, toPid);
-      if (ui.autoRightOpponent && engine.phase === 'waiting_faint_switch' && engine.pendingFaintTeams.includes(2)) {
-        const rightBench = engine.pets.find(p => p.team === 2 && p.position === 0 && p.alive > 0);
-        if (rightBench) engine.submitFaintSwitch(2, rightBench.pid);
-      }
-      const tl = engine.drainTimeline();
-      syncReplayToLive();
-      pickDefaultActions();
-      if (ui.viewMode === 'fight-ui') {
-        const bridge = ensureFightUiBridge();
-        const nextState = engine.getViewState();
-        const frames = [];
-        if (preState) frames.push(buildSnapshotFrame(preState, configStore, { smooth: 2, swapSides: false }));
-        const tlFrames = timelineToFrames(tl, configStore);
-        frames.push(...(tlFrames.length ? tlFrames : [buildSnapshotFrame(nextState, configStore, { smooth: 1, swapSides: false })]));
-        if (!ui.autoRightOpponent && nextState.phase === 'waiting_faint_switch'
-          && !nextState.pendingFaintTeams.includes(1) && nextState.pendingFaintTeams.includes(2)) {
-          ui.manualPickSide = 2;
-          frames.push(buildSnapshotFrame(nextState, configStore, { smooth: 2, swapSides: true }));
-        }
-        bridge.enqueueFrames(frames, getFightUiIdleOpts(nextState));
-      }
-      return render();
+      return runFaintSwitch(activeSide, toPid);
     }
     if (engine.phase === 'waiting_input') {
       const pickedAction = { type: 'switch', toPid };
@@ -891,8 +904,9 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
   `;
 }
 
-function renderPickerModal() {
+function renderPickerListItems() {
   const p = ui.picker;
+  if (!p) return '';
   const q = (p.query || '').trim().toLowerCase();
 
   if (p.type === 'monster') {
@@ -902,6 +916,77 @@ function renderPickerModal() {
       return !q || m.name.toLowerCase().includes(q) || String(m.id).includes(q) || petTypeName(m.type1).includes(q);
     }).slice(0, 90);
 
+    return matches.map(m => {
+      const learnableIds = configStore.getLearnableSkillIds(m.id);
+      const ults = learnableIds.filter(isUltimateSkillId).length;
+      const pre = m.evolveFrom > 0 ? configStore.monstersById.get(m.evolveFrom) : null;
+      return `
+        <div class="picker-item" data-choose-monster="${m.id}">
+          <div class="picker-item-main">
+            <div class="picker-item-title">
+              <span>${esc(m.name)}</span>
+              <span class="badge">#${m.id}</span>
+              ${typePillHtml(m.type1)} ${m.type2 ? typePillHtml(m.type2) : ''}
+              ${pre ? `<span class="badge purple">进化自 ${esc(pre.name)}</span>` : ''}
+              ${ults ? `<span class="badge gold">含必杀</span>` : ''}
+            </div>
+            <div class="picker-item-sub">HP:${m.hp} ATK:${m.atk} DEF:${m.def} SPK:${m.spk} SPF:${m.spf} SPD:${m.spd} · 可学 ${learnableIds.length} 招</div>
+          </div>
+          <span class="btn xs primary">选择</span>
+        </div>
+      `;
+    }).join('') || '<div class="buff-empty">没有匹配的精灵</div>';
+  }
+
+  // Skill picker (normal vs ultimate), including anterior evolution forms
+  const spec = ui.setupTeams[p.teamIdx][p.petIdx];
+  const m = configStore.dslConfig.monster(spec.monsterId);
+  const learnableOrigins = configStore.getLearnableSkillOrigins(m.id);
+  const wantUlt = p.skillMode === 'ultimate';
+  const catFilter = (s) => (wantUlt ? isUltimateCategory(s.category) : !isUltimateCategory(s.category));
+  const learnableFiltered = [...learnableOrigins.keys()]
+    .map(id => configStore.skillsById.get(id))
+    .filter(s => s && catFilter(s));
+  const allFiltered = configStore.skills.filter(catFilter);
+  const pool = p.scope === 'learnable' && learnableFiltered.length ? learnableFiltered : allFiltered;
+  const matches = pool.filter(s => {
+    if (!q) return true;
+    const origin = learnableOrigins.get(s.id);
+    return s.name.toLowerCase().includes(q)
+      || String(s.id).includes(q)
+      || (s.tips || '').toLowerCase().includes(q)
+      || (origin && origin.name.toLowerCase().includes(q));
+  }).slice(0, 100);
+
+  return matches.map(s => {
+    const origin = learnableOrigins.get(s.id);
+    const fromPreBadge = origin && origin.id !== m.id
+      ? `<span class="badge purple">前向·${esc(origin.name)}</span>`
+      : '';
+    return `
+      <div class="picker-item" data-choose-skill="${s.id}">
+        <div class="picker-item-main">
+          <div class="picker-item-title">
+            <span>${esc(s.name)}</span>
+            <span class="badge">#${s.id}</span>
+            ${typePillHtml(s.type1)}
+            <span class="badge ${wantUlt ? 'gold' : ''}">${skillCategoryName(s.category)}</span>
+            ${fromPreBadge}
+            <span class="badge">威 ${s.power} · 怒 ${s.anger} · 命 ${s.accuracy}%${s.priority ? ` · 先制 ${s.priority > 0 ? '+' : ''}${s.priority}` : ''}</span>
+          </div>
+          <div class="picker-item-sub">${esc(s.tips || '无特殊效果')}</div>
+        </div>
+        <span class="btn xs primary">装备</span>
+      </div>
+    `;
+  }).join('') || '<div class="buff-empty">没有匹配的技能（可切换「全库」查看）</div>';
+}
+
+function renderPickerModal() {
+  const p = ui.picker;
+
+  if (p.type === 'monster') {
+    const tf = Number(p.typeFilter || 0);
     const typeFilterIds = [0, ...Object.keys(PET_TYPE_MAP).map(Number)];
     return `
       <div class="modal-backdrop" id="picker-backdrop">
@@ -918,24 +1003,8 @@ function renderPickerModal() {
               `<span class="filter-pill ${tf === tid ? 'active' : ''}" data-picker-type="${tid}">${tid === 0 ? '全属性' : esc(petTypeName(tid))}</span>`
             ).join('')}
           </div>
-          <div class="modal-list">
-            ${matches.map(m => {
-              const ults = (m.moveIds || []).filter(isUltimateSkillId).length;
-              return `
-                <div class="picker-item" data-choose-monster="${m.id}">
-                  <div class="picker-item-main">
-                    <div class="picker-item-title">
-                      <span>${esc(m.name)}</span>
-                      <span class="badge">#${m.id}</span>
-                      ${typePillHtml(m.type1)} ${m.type2 ? typePillHtml(m.type2) : ''}
-                      ${ults ? `<span class="badge gold">含必杀</span>` : ''}
-                    </div>
-                    <div class="picker-item-sub">HP:${m.hp} ATK:${m.atk} DEF:${m.def} SPK:${m.spk} SPF:${m.spf} SPD:${m.spd} · 可学 ${m.moveIds.length} 招</div>
-                  </div>
-                  <span class="btn xs primary">选择</span>
-                </div>
-              `;
-            }).join('') || '<div class="buff-empty">没有匹配的精灵</div>'}
+          <div class="modal-list" id="picker-list">
+            ${renderPickerListItems()}
           </div>
         </div>
       </div>
@@ -945,44 +1014,32 @@ function renderPickerModal() {
   // Skill picker (normal vs ultimate)
   const spec = ui.setupTeams[p.teamIdx][p.petIdx];
   const m = configStore.dslConfig.monster(spec.monsterId);
-  const learnableSet = new Set(m.moveIds || []);
+  const chain = configStore.getEvolutionChain(m.id);
+  const learnableOrigins = configStore.getLearnableSkillOrigins(m.id);
   const wantUlt = p.skillMode === 'ultimate';
   const catFilter = (s) => (wantUlt ? isUltimateCategory(s.category) : !isUltimateCategory(s.category));
-  const learnableFiltered = configStore.skills.filter(s => learnableSet.has(s.id) && catFilter(s));
-  const allFiltered = configStore.skills.filter(catFilter);
-  const pool = p.scope === 'learnable' && learnableFiltered.length ? learnableFiltered : allFiltered;
-  const matches = pool.filter(s =>
-    !q || s.name.toLowerCase().includes(q) || String(s.id).includes(q) || (s.tips || '').toLowerCase().includes(q)
-  ).slice(0, 100);
+  const learnableCount = [...learnableOrigins.keys()]
+    .map(id => configStore.skillsById.get(id))
+    .filter(s => s && catFilter(s)).length;
+  const allCount = configStore.skills.filter(catFilter).length;
+  const chainHint = chain.length > 1
+    ? `（含前向：${chain.slice(1).map(c => c.name).join(' → ')}）`
+    : '';
 
   return `
     <div class="modal-backdrop" id="picker-backdrop">
       <div class="modal-box">
         <div class="modal-head">
-          <h3>选择${wantUlt ? '必杀技能' : '普通技能'}（${esc(m.name)}）</h3>
+          <h3>选择${wantUlt ? '必杀技能' : '普通技能'}（${esc(m.name)}${esc(chainHint)}）</h3>
           <button class="btn sm" id="btn-close-picker">关闭</button>
         </div>
         <div class="modal-search">
-          <input class="input" id="picker-query" placeholder="搜索技能名称、ID 或描述…" value="${esc(p.query)}" />
-          <button class="btn sm ${p.scope === 'learnable' ? 'primary' : ''}" data-picker-scope="learnable">本精灵可学 (${learnableFiltered.length})</button>
-          <button class="btn sm ${p.scope === 'all' ? 'primary' : ''}" data-picker-scope="all">全库${wantUlt ? '必杀' : '普通'} (${allFiltered.length})</button>
+          <input class="input" id="picker-query" placeholder="搜索技能名称、ID、描述或前向形态…" value="${esc(p.query)}" />
+          <button class="btn sm ${p.scope === 'learnable' ? 'primary' : ''}" data-picker-scope="learnable">本精灵可学 (${learnableCount})</button>
+          <button class="btn sm ${p.scope === 'all' ? 'primary' : ''}" data-picker-scope="all">全库${wantUlt ? '必杀' : '普通'} (${allCount})</button>
         </div>
-        <div class="modal-list">
-          ${matches.map(s => `
-            <div class="picker-item" data-choose-skill="${s.id}">
-              <div class="picker-item-main">
-                <div class="picker-item-title">
-                  <span>${esc(s.name)}</span>
-                  <span class="badge">#${s.id}</span>
-                  ${typePillHtml(s.type1)}
-                  <span class="badge ${wantUlt ? 'gold' : ''}">${skillCategoryName(s.category)}</span>
-                  <span class="badge">威 ${s.power} · 怒 ${s.anger} · 命 ${s.accuracy}%${s.priority ? ` · 先制 ${s.priority > 0 ? '+' : ''}${s.priority}` : ''}</span>
-                </div>
-                <div class="picker-item-sub">${esc(s.tips || '无特殊效果')}</div>
-              </div>
-              <span class="btn xs primary">装备</span>
-            </div>
-          `).join('') || '<div class="buff-empty">没有匹配的技能（可切换「全库」查看）</div>'}
+        <div class="modal-list" id="picker-list">
+          ${renderPickerListItems()}
         </div>
       </div>
     </div>
@@ -1148,9 +1205,7 @@ function renderBattleTopbar(state) {
   `;
 }
 
-function updateFightUiStageBar() {
-  if (!fightUiStageBar || ui.screen !== 'battle' || ui.viewMode !== 'fight-ui') return;
-  const state = engine?.getViewState();
+function renderFightUiStageBarInner(state = engine?.getViewState()) {
   const leftName = state?.teams?.[0]?.active?.name || '左方';
   const rightName = state?.teams?.[1]?.active?.name || '右方';
   const swapped = isFightUiSwapped();
@@ -1164,7 +1219,7 @@ function updateFightUiStageBar() {
   } else {
     statusBadge = `<span class="badge green">就绪 · 可直接在画面中选招 / 悬停技能与属性图标查看明细</span>`;
   }
-  fightUiStageBar.innerHTML = `
+  return `
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <strong>FightUI 动画播放器 (1200×660)</strong>
       ${statusBadge}
@@ -1177,6 +1232,13 @@ function updateFightUiStageBar() {
       <button class="btn xs" id="btn-sync-fight-ui">同步当前快照</button>
     </div>
   `;
+}
+
+function updateFightUiStageBar() {
+  if (ui.screen !== 'battle' || ui.viewMode !== 'fight-ui') return;
+  const bar = document.getElementById('fight-ui-stage-bar');
+  if (!bar) return;
+  bar.innerHTML = renderFightUiStageBarInner();
 }
 
 function renderBattleScreen() {
@@ -1261,11 +1323,15 @@ function renderBattleScreen() {
   ` : (ui.liveSyncError ? `<div class="banner faint"><span>⚠️ 编辑器实时配置暂不可编译：${esc(ui.liveSyncError)}</span></div>` : '');
 
   const isFightUiMode = ui.viewMode === 'fight-ui';
+  const fightUiStageBarHtml = isFightUiMode
+    ? `<div id="fight-ui-stage-bar" class="fight-ui-stage-bar">${renderFightUiStageBarInner(state)}</div>`
+    : '';
   const topBlocks = [
     liveUpdateBanner,
     endBanner,
     faintBanner,
     replayBarHtml,
+    fightUiStageBarHtml,
     ui.showSandbox ? renderSandboxPanel(state) : '',
   ].filter(Boolean).join('');
 
@@ -1273,7 +1339,7 @@ function renderBattleScreen() {
     <aside class="log-panel">
       <div class="log-head">
         <div class="log-head-top">
-          <h3>战斗日志 (${filteredLogs.length}/${state.logs.length})</h3>
+          <h3 id="battle-log-title">战斗日志 (${filteredLogs.length}/${state.logs.length})</h3>
           <button class="btn xs" id="btn-copy-logs">复制</button>
         </div>
         <div class="log-filters">
@@ -1412,14 +1478,14 @@ function renderSidePanel(teamState, state) {
           ${pet.buffs.length ? pet.buffs.map(b => {
             const catCls = b.id >= 1 && b.id <= 999 ? 'abnormal' : b.id >= 1000 && b.id <= 1999 ? 'negative' : b.id >= 4000 && b.id <= 4999 ? 'shield' : '';
             const isSel = expandedBuffId === b.id;
-            const renderedTips = (b.tips || '').replace('y', String(b.point || b.value || 'y'));
+            const renderedTips = formatBuffTipsText(b);
             return `
               <span class="buff-pill ${catCls} ${isSel ? 'selected' : ''}" data-expand-buff="${team}:${b.id}" title="${esc(renderedTips)}">
                 <span>${esc(b.name)}</span>
                 ${b.count > 0 ? `<span class="buff-count">×${b.count}</span>` : ''}
                 ${b.point !== 0 ? `<span class="buff-count">${b.point}点</span>` : ''}
                 ${b.value !== 0 ? `<span class="buff-count">值${b.value}</span>` : ''}
-                ${b.round > 0 ? `<span class="buff-round">${b.round}回合</span>` : ''}
+                ${b.elapse === 0 ? '<span class="buff-round">永久</span>' : (b.round > 0 ? `<span class="buff-round">${b.round}回合</span>` : '')}
               </span>
             `;
           }).join('') : '<span class="buff-empty">当前无印记</span>'}
@@ -1433,9 +1499,9 @@ function renderSidePanel(teamState, state) {
                 <button class="btn xs" data-expand-buff="${team}:${expandedBuffObj.id}">收起</button>
               </div>
             </div>
-            <div style="color:var(--text-dim);margin-bottom:4px">${esc((expandedBuffObj.tips || '无描述').replace('y', String(expandedBuffObj.point || expandedBuffObj.value || 'y')))}</div>
+            <div style="color:var(--text-dim);margin-bottom:4px">${esc(formatBuffTipsText(expandedBuffObj) || '无描述')}</div>
             <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim)">
-              回合=${expandedBuffObj.round}(${expandedBuffObj.roundMerge}) · 个数=${expandedBuffObj.count}${expandedBuffObj.maxCount ? `/${expandedBuffObj.maxCount}` : ''}(${expandedBuffObj.countMerge}) · 点数=${expandedBuffObj.point}${expandedBuffObj.maxPoint ? `/${expandedBuffObj.maxPoint}` : ''}(${expandedBuffObj.pointMerge}) · 数值=${expandedBuffObj.value}(${expandedBuffObj.valueMerge}) · 流逝=${expandedBuffObj.elapse ? '是' : '否'} · 粘滞=${expandedBuffObj.sticky ? '是' : '否'}
+              回合=${expandedBuffObj.elapse === 0 ? '永久' : expandedBuffObj.round}(${expandedBuffObj.roundMerge}) · 个数=${expandedBuffObj.count}${expandedBuffObj.maxCount ? `/${expandedBuffObj.maxCount}` : ''}(${expandedBuffObj.countMerge}) · 点数=${expandedBuffObj.point}${expandedBuffObj.maxPoint ? `/${expandedBuffObj.maxPoint}` : ''}(${expandedBuffObj.pointMerge}) · 数值=${expandedBuffObj.value}(${expandedBuffObj.valueMerge}) · 流逝=${expandedBuffObj.elapse ? '是' : '否'}
               ${Object.keys(expandedBuffObj.vars).length ? ` · vars=${esc(JSON.stringify(expandedBuffObj.vars))}` : ''}
             </div>
           </div>
@@ -1593,9 +1659,6 @@ function render() {
     appTop.innerHTML = renderBattleTopbar(state);
     const showFightUi = ui.viewMode === 'fight-ui';
     fightUiShell.hidden = !showFightUi;
-    if (showFightUi) {
-      updateFightUiStageBar();
-    }
     appRoot.innerHTML = renderBattleScreen();
   } else {
     appTop.innerHTML = '';
@@ -1604,11 +1667,6 @@ function render() {
   }
   const logBody = document.getElementById('battle-log-body');
   if (logBody) logBody.scrollTop = logBody.scrollHeight;
-  const pickerQuery = document.getElementById('picker-query');
-  if (pickerQuery) {
-    pickerQuery.focus();
-    pickerQuery.setSelectionRange(pickerQuery.value.length, pickerQuery.value.length);
-  }
 }
 
 function getEditingPet() {
@@ -1786,18 +1844,21 @@ document.body.addEventListener('click', (e) => {
     saveSetupToStorage();
     return render();
   }
+  const openPicker = (picker) => {
+    ui.picker = picker;
+    render();
+    const input = document.getElementById('picker-query');
+    if (input) input.focus();
+  };
   if (el.dataset.pickMonster) {
     const [teamIdx, petIdx] = el.dataset.pickMonster.split(':').map(Number);
-    ui.picker = { type: 'monster', teamIdx, petIdx, typeFilter: 0, query: '' };
-    return render();
+    return openPicker({ type: 'monster', teamIdx, petIdx, typeFilter: 0, query: '' });
   }
   if (el.dataset.addNormalSkill) {
-    ui.picker = { type: 'skill', teamIdx: ui.editing.teamIdx, petIdx: ui.editing.petIdx, slotIdx: -1, skillMode: 'normal', scope: 'learnable', query: '' };
-    return render();
+    return openPicker({ type: 'skill', teamIdx: ui.editing.teamIdx, petIdx: ui.editing.petIdx, slotIdx: -1, skillMode: 'normal', scope: 'learnable', query: '' });
   }
   if (el.dataset.pickNormalSkill !== undefined) {
-    ui.picker = { type: 'skill', teamIdx: ui.editing.teamIdx, petIdx: ui.editing.petIdx, slotIdx: Number(el.dataset.pickNormalSkill), skillMode: 'normal', scope: 'learnable', query: '' };
-    return render();
+    return openPicker({ type: 'skill', teamIdx: ui.editing.teamIdx, petIdx: ui.editing.petIdx, slotIdx: Number(el.dataset.pickNormalSkill), skillMode: 'normal', scope: 'learnable', query: '' });
   }
   if (el.dataset.delNormalSkill !== undefined) {
     const spec = getEditingPet();
@@ -1810,8 +1871,7 @@ document.body.addEventListener('click', (e) => {
     return;
   }
   if (el.id === 'btn-pick-ultimate') {
-    ui.picker = { type: 'skill', teamIdx: ui.editing.teamIdx, petIdx: ui.editing.petIdx, slotIdx: 0, skillMode: 'ultimate', scope: 'learnable', query: '' };
-    return render();
+    return openPicker({ type: 'skill', teamIdx: ui.editing.teamIdx, petIdx: ui.editing.petIdx, slotIdx: 0, skillMode: 'ultimate', scope: 'learnable', query: '' });
   }
   if (el.id === 'btn-clear-ultimate') {
     const spec = getEditingPet();
@@ -2021,18 +2081,7 @@ document.body.addEventListener('click', (e) => {
   }
   if (el.dataset.faintSwitch) {
     const [team, toPid] = el.dataset.faintSwitch.split(':').map(Number);
-    engine.drainTimeline();
-    engine.submitFaintSwitch(team, toPid);
-    const tl = engine.drainTimeline();
-    syncReplayToLive();
-    pickDefaultActions();
-    if (ui.viewMode === 'fight-ui') {
-      const bridge = ensureFightUiBridge();
-      const state = engine.getViewState();
-      const frames = timelineToFrames(tl, configStore);
-      bridge.enqueueFrames(frames.length ? frames : [buildSnapshotFrame(state, configStore)], getFightUiIdleOpts(state));
-    }
-    return render();
+    return runFaintSwitch(team, toPid);
   }
   if (el.id === 'btn-run-round') {
     if (engine.phase === 'waiting_input' && ui.selectedActions[1] && ui.selectedActions[2]) {
@@ -2041,11 +2090,51 @@ document.body.addEventListener('click', (e) => {
   }
 });
 
+function updatePickerListInPlace(value) {
+  if (!ui.picker) return;
+  ui.picker.query = value;
+  const list = document.getElementById('picker-list');
+  if (list) list.innerHTML = renderPickerListItems();
+}
+
+function updateLogListInPlace(value) {
+  ui.logQuery = value;
+  if (!engine) return;
+  const state = engine.getViewState();
+  const logQ = ui.logQuery.trim().toLowerCase();
+  const filteredLogs = state.logs.filter(l => {
+    if (ui.logFilter === 'compact' && (l.kind === 'state' || l.kind === 'input')) return false;
+    if (ui.logFilter === 'lazy' && l.kind !== 'lazy' && l.kind !== 'round') return false;
+    if (ui.logFilter === 'damage' && l.kind !== 'damage' && l.kind !== 'round') return false;
+    if (ui.logFilter === 'buff' && l.kind !== 'buff' && l.kind !== 'round') return false;
+    if (ui.logFilter === 'state' && l.kind !== 'state' && l.kind !== 'round') return false;
+    if (logQ && !l.text.toLowerCase().includes(logQ)) return false;
+    return true;
+  });
+  const titleEl = document.getElementById('battle-log-title');
+  if (titleEl) titleEl.textContent = `战斗日志 (${filteredLogs.length}/${state.logs.length})`;
+  const bodyEl = document.getElementById('battle-log-body');
+  if (bodyEl) {
+    bodyEl.innerHTML = filteredLogs.map(l => `<div class="log-item ${esc(l.kind)}">${esc(l.text)}</div>`).join('');
+    bodyEl.scrollTop = bodyEl.scrollHeight;
+  }
+}
+
+appRoot.addEventListener('compositionend', (e) => {
+  const el = e.target;
+  if (el.id === 'picker-query' && ui.picker) {
+    updatePickerListInPlace(el.value);
+  } else if (el.id === 'log-search') {
+    updateLogListInPlace(el.value);
+  }
+});
+
 appRoot.addEventListener('input', (e) => {
   const el = e.target;
   if (el.id === 'picker-query' && ui.picker) {
-    ui.picker.query = el.value;
-    return render();
+    if (e.isComposing) return;
+    updatePickerListInPlace(el.value);
+    return;
   }
   if (el.id === 'setup-seed') {
     ui.seedInput = el.value;
@@ -2053,11 +2142,8 @@ appRoot.addEventListener('input', (e) => {
     return;
   }
   if (el.id === 'log-search') {
-    ui.logQuery = el.value;
-    const pos = el.selectionStart;
-    render();
-    const next = document.getElementById('log-search');
-    if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+    if (e.isComposing) return;
+    updateLogListInPlace(el.value);
     return;
   }
   if (el.dataset.evSlider) {

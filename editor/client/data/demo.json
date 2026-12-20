@@ -30,6 +30,7 @@
           "key": "target",
           "type": "enum",
           "options": [
+            "this",
             "self",
             "oppo"
           ]
@@ -718,7 +719,7 @@
           "options": []
         }
       ],
-      "implementation": "for (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid == $pid && record.skill != $excludedSkillId) {\n        return record.skill;\n    }\n}\nreturn 0;"
+      "implementation": "for (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid == $pid) {\n        if ($excludedSkillId > 0 && (record.skill == $excludedSkillId || record.selectedSkill == $excludedSkillId)) {\n            return 0;\n        }\n        return record.skill;\n    }\n}\nreturn 0;"
     },
     {
       "key": "randomPetSkill",
@@ -5006,6 +5007,32 @@
       ]
     },
     {
+      "key": "self_buff_point_weight",
+      "name": "使自身获得N印记M点数",
+      "values": {
+        "M": "自身体重"
+      },
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff($N, point = max(self.weight, 0))"
+        }
+      ]
+    },
+    {
       "key": "buff_value_self",
       "name": "使自身获得N印记M点",
       "group": "skill-default-this",
@@ -5034,6 +5061,39 @@
       ]
     },
     {
+      "key": "buff_value_round_self",
+      "name": "使自身获得N印记M回合L点",
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff($N, round = $M, value = $L)"
+        }
+      ]
+    },
+    {
       "key": "buff_count_self",
       "name": "使自身获得N印记M个",
       "group": "skill-default-this",
@@ -5058,6 +5118,39 @@
             "when": "hit"
           },
           "code": "self.attachBuff($N, count = $M)"
+        }
+      ]
+    },
+    {
+      "key": "buff_count_round_self",
+      "name": "使自身获得N印记M回合L个",
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff($N, round = $M, count = $L)"
         }
       ]
     },
@@ -5491,6 +5584,37 @@
             "when": "hit"
           },
           "code": "if(!hasActedThisRound(oppo.pid)){\n    oppo.attachBuff($N)\n}"
+        }
+      ]
+    },
+    {
+      "key": "acting_first_buff_value_opponent",
+      "name": "使对手获得N印记M点",
+      "conditions": [
+        "先出手"
+      ],
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (!hasActedThisRound(oppo.pid)) {\n    oppo.attachBuff($N, value = $M);\n}"
         }
       ]
     },
@@ -6713,17 +6837,16 @@
     {
       "key": "repeat_last_skill_effects",
       "name": "回忆重现",
-      "group": "skill-default-this",
+      "group": "turn-start-this",
       "stability": "stable",
       "params": [],
       "blocks": [
         {
-          "hook": "onSkillDefault",
+          "hook": "onTurnStart",
           "args": {
-            "target": "this",
-            "when": "hit"
+            "target": "this"
           },
-          "code": "const prevSkillId = previousSkillId(self.pid, skill.id);\nif (prevSkillId > 0) {\n    replaySkillEffects(prevSkillId);\n}"
+          "code": "if (actionEvent.blocked == 0) {\n    const prevSkillId = previousSkillId(self.pid, skill.id);\n    if (prevSkillId > 0) {\n        actionEvent.skillId = prevSkillId;\n    }\n}"
         }
       ]
     },
@@ -7577,6 +7700,42 @@
             "when": "hit"
           },
           "code": "if(self.hasBuff($X)){\n    self.attachBuff($N)\n}"
+        }
+      ]
+    },
+    {
+      "key": "self_has_buff_buff_point_self",
+      "name": "使自身获得N印记M点数",
+      "conditions": [
+        "自身具有X印记"
+      ],
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (self.hasBuff($X)) {\n    self.attachBuff($N, point = $M);\n}"
         }
       ]
     },
@@ -9257,6 +9416,42 @@
             "when": "hit"
           },
           "code": "if(skillLastMissed(self.pid, $X)){\n    self.attachBuff($N)\n}"
+        }
+      ]
+    },
+    {
+      "key": "missed_skill_buff_value_self",
+      "name": "使自身获得N印记M点",
+      "conditions": [
+        "X技能上次未命中"
+      ],
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "X",
+          "type": "skill",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (skillLastMissed(self.pid, $X)) {\n    self.attachBuff($N, value = $M);\n}"
         }
       ]
     },
@@ -11656,6 +11851,53 @@
       ]
     },
     {
+      "key": "yite_domain_apply_value",
+      "name": "使双方获得N印记M点",
+      "values": {
+        "N": "X，自身具有Z印记则Y",
+        "M": "A，自身具有Z印记则B"
+      },
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "B",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (self.hasBuff($Z)) {\n    self.attachBuff($Y, value = $B);\n    oppo.attachBuff($Y, value = $B);\n} else {\n    self.attachBuff($X, value = $A);\n    oppo.attachBuff($X, value = $A);\n}"
+        }
+      ]
+    },
+    {
       "key": "yite_wind_domain_power",
       "name": "威力为N点",
       "conditions": [
@@ -12323,7 +12565,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "const rate = $R + self.buff($X).count + (self.hasEmblem($Y) ? $A : 0);\nif (rand100(rate)) {\n    oppo.attachBuff($N);\n}"
+          "code": "const rate = $R + self.buff($X).value + (self.hasEmblem($Y) ? $A : 0);\nif (rand100(rate)) {\n    oppo.attachBuff($N);\n}"
         }
       ]
     },
@@ -12368,7 +12610,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const rate = $R + self.buff($X).count + (self.hasEmblem($Y) ? $A : 0);\n    return rand100(rate) ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const rate = $R + self.buff($X).value + (self.hasEmblem($Y) ? $A : 0);\n    return rand100(rate) ? { ok: true, value: $N } : { ok: false };\n});"
         }
       ]
     },
@@ -15195,7 +15437,18 @@
             "attr": "none",
             "reason": "any"
           },
-          "code": "self.buff(buff.id).point = max(self.weight, 0);"
+          "code": "if (buff.point <= 0) {\n    self.buff(buff.id).point = max(self.weight, 0);\n}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "change",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "if (eventBuff.reason == 'refresh' && eventBuff.point == eventBuff.beforePoint) {\n    const target = max(self.weight, 0);\n    if (buff.point != target) {\n        self.buff(buff.id).point = target;\n    }\n}"
         },
         {
           "hook": "onDamageAttr",
@@ -15850,7 +16103,18 @@
             "attr": "none",
             "reason": "any"
           },
-          "code": "self.buff(buff.id).point = max(0, (self.mhp - $A) * $B);"
+          "code": "if (buff.point <= 0) {\n    self.buff(buff.id).point = max(0, (self.mhp - $A) * $B);\n}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "change",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "if (eventBuff.reason == 'refresh' && eventBuff.point == eventBuff.beforePoint) {\n    const target = max(0, (self.mhp - $A) * $B);\n    if (buff.point != target) {\n        self.buff(buff.id).point = target;\n    }\n}"
         },
         {
           "hook": "onDamageAttr",
@@ -17777,6 +18041,38 @@
       ]
     },
     {
+      "key": "emblem_oppo_buff_gain_add",
+      "name": "对手印记获得量加N点",
+      "conditions": [
+        "对手获得X印记时"
+      ],
+      "group": "buff-attribute-target",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "oppo",
+            "when": "attach",
+            "phase": "before",
+            "attr": "point"
+          },
+          "code": "if (eventBuff.id == $X) {\n    changeAttr(add, $N);\n}"
+        }
+      ]
+    },
+    {
       "key": "emblem_immune_buff",
       "name": "自身免疫N印记",
       "group": "buff-attribute-target",
@@ -19644,6 +19940,38 @@
       ]
     },
     {
+      "key": "feature_shield_break_attach_buff_value",
+      "name": "使对手获得N印记M点",
+      "conditions": [
+        "自身护盾破除后"
+      ],
+      "group": "buff-attribute-target",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "end",
+            "phase": "after",
+            "reason": "point"
+          },
+          "code": "if (isShieldBuff(eventBuff.id)) {\n    oppo.attachBuff($N, value = $M);\n}"
+        }
+      ]
+    },
+    {
       "key": "feature_enter_change_weather",
       "name": "切换天气为N",
       "conditions": [
@@ -20739,9 +21067,10 @@
           }
         },
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03014"
+            "N": "buff:03014",
+            "M": "50"
           }
         }
       ],
@@ -21109,9 +21438,10 @@
       "tips": "【95】使对手获得寄生炸弹",
       "effects": [
         {
-          "effect": "buff_apply_opponent",
+          "effect": "buff_value_opponent",
           "args": {
-            "N": "buff:03002"
+            "N": "buff:03002",
+            "M": "300"
           }
         }
       ],
@@ -21198,9 +21528,10 @@
       "tips": "使自身获得威力变化",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03022"
+            "N": "buff:03022",
+            "M": "50"
           }
         }
       ],
@@ -21451,9 +21782,10 @@
       "tips": "使对手获得葵花种子",
       "effects": [
         {
-          "effect": "buff_apply_opponent",
+          "effect": "buff_value_opponent",
           "args": {
-            "N": "buff:03004"
+            "N": "buff:03004",
+            "M": "15"
           }
         }
       ],
@@ -21729,7 +22061,7 @@
       "tips": "使自身获得脂肪护盾",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "self_buff_point_weight",
           "args": {
             "N": "buff:04000"
           }
@@ -21900,7 +22232,7 @@
       "tips": "使自身获得弹性脂肪",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "self_buff_point_weight",
           "args": {
             "N": "buff:03028"
           }
@@ -23145,9 +23477,10 @@
       "tips": "使自身获得水纹震击",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03009"
+            "N": "buff:03009",
+            "M": "5"
           }
         }
       ],
@@ -23254,9 +23587,11 @@
           }
         },
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_round_self",
           "args": {
-            "N": "buff:03006"
+            "N": "buff:03006",
+            "M": "5",
+            "L": "25"
           }
         }
       ],
@@ -24019,9 +24354,10 @@
       "tips": "使自身获得焰火",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03039"
+            "N": "buff:03039",
+            "M": "70"
           }
         }
       ],
@@ -24303,9 +24639,11 @@
       "tips": "使自身获得随机先制",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_count_round_self",
           "args": {
-            "N": "buff:03043"
+            "N": "buff:03043",
+            "M": "4",
+            "L": "2"
           }
         }
       ],
@@ -24520,9 +24858,10 @@
       "tips": "使自身获得反弹",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03006"
+            "N": "buff:03006",
+            "M": "25"
           }
         }
       ],
@@ -25501,9 +25840,10 @@
       "tips": "使自身获得反弹",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03006"
+            "N": "buff:03006",
+            "M": "25"
           }
         }
       ],
@@ -25708,14 +26048,14 @@
     {
       "key": "skill:10344",
       "name": "金针粉末",
-      "tips": "【95】消耗麦迪金针使对手获得50点金针粉末",
+      "tips": "【95】消耗麦迪金针使对手获得-50点金针粉末",
       "effects": [
         {
           "effect": "consume_opponent_buff_apply_opponent_value",
           "args": {
             "X": "buff:03064",
             "N": "buff:03027",
-            "M": "50"
+            "M": "-50"
           }
         }
       ],
@@ -25742,9 +26082,10 @@
       "tips": "使自身获得准备动作",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03055"
+            "N": "buff:03055",
+            "M": "50"
           }
         }
       ],
@@ -25827,9 +26168,10 @@
       "tips": "使自身获得反弹",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03006"
+            "N": "buff:03006",
+            "M": "25"
           }
         }
       ],
@@ -26137,9 +26479,10 @@
       "tips": "【95】使对手获得心灵制约",
       "effects": [
         {
-          "effect": "buff_apply_opponent",
+          "effect": "buff_value_opponent",
           "args": {
-            "N": "buff:03059"
+            "N": "buff:03059",
+            "M": "-50"
           }
         }
       ],
@@ -27858,9 +28201,10 @@
       "tips": "使自身获得沙鹤之力",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03079"
+            "N": "buff:03079",
+            "M": "35"
           }
         }
       ],
@@ -27935,9 +28279,10 @@
       "tips": "使自身获得沙之网",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03080"
+            "N": "buff:03080",
+            "M": "30"
           }
         }
       ],
@@ -28507,9 +28852,10 @@
       "tips": "使自身获得伊特领域",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03081"
+            "N": "buff:03081",
+            "M": "10"
           }
         }
       ],
@@ -28969,9 +29315,10 @@
       "tips": "使对手获得冰凝之气",
       "effects": [
         {
-          "effect": "buff_apply_opponent",
+          "effect": "buff_count_opponent",
           "args": {
-            "N": "buff:03091"
+            "N": "buff:03091",
+            "M": "1"
           }
         }
       ],
@@ -28987,9 +29334,10 @@
           "args": {}
         },
         {
-          "effect": "buff_apply_opponent",
+          "effect": "buff_value_opponent",
           "args": {
-            "N": "buff:03092"
+            "N": "buff:03092",
+            "M": "60"
           }
         }
       ],
@@ -30109,9 +30457,10 @@
       "tips": "使自身获得心灵制约",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03059"
+            "N": "buff:03059",
+            "M": "50"
           }
         }
       ],
@@ -30909,9 +31258,10 @@
       "tips": "先出手时使对手获得心灵制约",
       "effects": [
         {
-          "effect": "acting_first_buff_apply_opponent",
+          "effect": "acting_first_buff_value_opponent",
           "args": {
-            "N": "buff:03059"
+            "N": "buff:03059",
+            "M": "-100"
           }
         }
       ],
@@ -31217,9 +31567,10 @@
       "tips": "【95】使自身获得反弹",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03006"
+            "N": "buff:03006",
+            "M": "25"
           }
         }
       ],
@@ -32026,9 +32377,10 @@
       "tips": "使自身获得仕切势",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03131"
+            "N": "buff:03131",
+            "M": "40"
           }
         }
       ],
@@ -33177,9 +33529,10 @@
       "tips": "使自身获得焦点腐蚀",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03143"
+            "N": "buff:03143",
+            "M": "25"
           }
         }
       ],
@@ -33220,10 +33573,11 @@
       "tips": "硬甲重击Miss时使自身获得焦点腐蚀",
       "effects": [
         {
-          "effect": "missed_skill_buff_apply_self",
+          "effect": "missed_skill_buff_value_self",
           "args": {
             "X": "skill:10819",
-            "N": "buff:03143"
+            "N": "buff:03143",
+            "M": "25"
           }
         }
       ],
@@ -33286,10 +33640,11 @@
       "tips": "重甲穿刺Miss时使自身获得焦点腐蚀",
       "effects": [
         {
-          "effect": "missed_skill_buff_apply_self",
+          "effect": "missed_skill_buff_value_self",
           "args": {
             "X": "skill:10823",
-            "N": "buff:03143"
+            "N": "buff:03143",
+            "M": "25"
           }
         }
       ],
@@ -33528,9 +33883,11 @@
       "tips": "使自身获得蓄电",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_round_self",
           "args": {
-            "N": "buff:03144"
+            "N": "buff:03144",
+            "M": "2",
+            "L": "70"
           }
         }
       ],
@@ -33564,9 +33921,10 @@
       "tips": "使自身获得闪电守护",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_point_self",
           "args": {
-            "N": "buff:04012"
+            "N": "buff:04012",
+            "M": "150"
           }
         }
       ],
@@ -34625,9 +34983,10 @@
           }
         },
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03213"
+            "N": "buff:03213",
+            "M": "35"
           }
         }
       ],
@@ -34904,9 +35263,10 @@
           "args": {}
         },
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03222"
+            "N": "buff:03222",
+            "M": "15"
           }
         }
       ],
@@ -34956,11 +35316,13 @@
       "tips": "使双方获得沙之领域 具有伊特领域时变为沙暴领域",
       "effects": [
         {
-          "effect": "yite_domain_apply",
+          "effect": "yite_domain_apply_value",
           "args": {
             "X": "buff:03220",
             "Y": "buff:03221",
-            "Z": "buff:03081"
+            "Z": "buff:03081",
+            "A": "5",
+            "B": "10"
           }
         }
       ],
@@ -35599,9 +35961,10 @@
       "tips": "使自身获得青蜂之舞",
       "effects": [
         {
-          "effect": "buff_apply_self",
+          "effect": "buff_value_self",
           "args": {
-            "N": "buff:03280"
+            "N": "buff:03280",
+            "M": "50"
           }
         }
       ],
@@ -36782,17 +37145,19 @@
       "tips": "具有特之领域时使自身获得次元护盾 具有特质领域时使自身获得次元屏障",
       "effects": [
         {
-          "effect": "self_has_buff_buff_apply_self",
+          "effect": "self_has_buff_buff_point_self",
           "args": {
             "X": "buff:03778",
-            "N": "buff:04043"
+            "N": "buff:04043",
+            "M": "150"
           }
         },
         {
-          "effect": "self_has_buff_buff_apply_self",
+          "effect": "self_has_buff_buff_point_self",
           "args": {
             "X": "buff:03779",
-            "N": "buff:04044"
+            "N": "buff:04044",
+            "M": "200"
           }
         }
       ],
@@ -38106,9 +38471,10 @@
           "args": {}
         },
         {
-          "effect": "buff_value_death_grant_default",
+          "effect": "buff_value_death_grant",
           "args": {
-            "N": "buff:03029"
+            "N": "buff:03029",
+            "M": "50"
           }
         }
       ]
@@ -38681,6 +39047,12 @@
           "args": {
             "N": "20"
           }
+        },
+        {
+          "effect": "buff_count_cap",
+          "args": {
+            "N": "3"
+          }
         }
       ]
     },
@@ -38925,6 +39297,12 @@
             "B": "100",
             "C": "1",
             "X": "buff:00009"
+          }
+        },
+        {
+          "effect": "buff_count_cap",
+          "args": {
+            "N": "3"
           }
         }
       ]
@@ -39910,6 +40288,12 @@
           "args": {
             "A": "30",
             "B": "3"
+          }
+        },
+        {
+          "effect": "buff_count_cap",
+          "args": {
+            "N": "3"
           }
         }
       ]
@@ -40907,7 +41291,7 @@
       "tips": "使音波值获得量+5点",
       "effects": [
         {
-          "effect": "emblem_self_buff_gain_add",
+          "effect": "emblem_oppo_buff_gain_add",
           "args": {
             "N": "5",
             "X": "buff:03050"
@@ -41877,8 +42261,8 @@
   "features": [
     {
       "key": "feature:1001",
-      "name": "?? 1001",
-      "tips": "体力＜25%时弱点类【】技能伤害增加25%",
+      "name": "终结",
+      "tips": "体力＜25%时弱点类【💠】技能伤害增加25%",
       "effects": [
         {
           "effect": "feature_low_hp_skill_damage_up",
@@ -41908,7 +42292,7 @@
     },
     {
       "key": "feature:1002",
-      "name": "?? 1002",
+      "name": "炎火",
       "tips": "体力＜25%时火系技能伤害增加25%",
       "effects": [
         {
@@ -41923,7 +42307,7 @@
     },
     {
       "key": "feature:1003",
-      "name": "?? 1003",
+      "name": "坚韧",
       "tips": "体力＜25%时受到伤害减少25%",
       "effects": [
         {
@@ -41937,7 +42321,7 @@
     },
     {
       "key": "feature:1004",
-      "name": "?? 1004",
+      "name": "入梦",
       "tips": "跟随时可以进入精灵梦境",
       "effects": [
         {
@@ -41948,7 +42332,7 @@
     },
     {
       "key": "feature:1005",
-      "name": "?? 1005",
+      "name": "阳光",
       "tips": "晴天时每回合恢复自身最大体力的6%",
       "effects": [
         {
@@ -41963,7 +42347,7 @@
     },
     {
       "key": "feature:1006",
-      "name": "?? 1006",
+      "name": "重压",
       "tips": "体重≥100KG时造成伤害提升10%",
       "effects": [
         {
@@ -41977,7 +42361,7 @@
     },
     {
       "key": "feature:1007",
-      "name": "?? 1007",
+      "name": "坚强",
       "tips": "体力＜25%时受到物攻伤害减少30%",
       "effects": [
         {
@@ -41991,7 +42375,7 @@
     },
     {
       "key": "feature:1008",
-      "name": "?? 1008",
+      "name": "流水",
       "tips": "体力＜25%时水系技能伤害增加25%",
       "effects": [
         {
@@ -42006,7 +42390,7 @@
     },
     {
       "key": "feature:1009",
-      "name": "?? 1009",
+      "name": "毒药",
       "tips": "对手具有慢性毒药时自身造成伤害增加10%",
       "effects": [
         {
@@ -42020,7 +42404,7 @@
     },
     {
       "key": "feature:1010",
-      "name": "?? 1010",
+      "name": "空气",
       "tips": "具有空气值时伤害提升10%，且水系技能命中率提高5%",
       "effects": [
         {
@@ -42042,7 +42426,7 @@
     },
     {
       "key": "feature:1011",
-      "name": "?? 1011",
+      "name": "锋利",
       "tips": "普通系伤害增加25%",
       "effects": [
         {
@@ -42056,7 +42440,7 @@
     },
     {
       "key": "feature:1012",
-      "name": "?? 1012",
+      "name": "潮湿",
       "tips": "雨天时水纹屏障获得量增加50%",
       "effects": [
         {
@@ -42071,7 +42455,7 @@
     },
     {
       "key": "feature:1013",
-      "name": "?? 1013",
+      "name": "燃烧",
       "tips": "对手烧伤时自身伤害增加15%",
       "effects": [
         {
@@ -42085,7 +42469,7 @@
     },
     {
       "key": "feature:1014",
-      "name": "?? 1014",
+      "name": "眩晕",
       "tips": "对手眩晕时自身伤害增加15%",
       "effects": [
         {
@@ -42099,7 +42483,7 @@
     },
     {
       "key": "feature:1015",
-      "name": "?? 1015",
+      "name": "阳炎",
       "tips": "炎热时命中率增加10%",
       "effects": [
         {
@@ -42113,7 +42497,7 @@
     },
     {
       "key": "feature:1016",
-      "name": "?? 1016",
+      "name": "快攻",
       "tips": "首发时整局战斗造成伤害增加10%",
       "effects": [
         {
@@ -42126,7 +42510,7 @@
     },
     {
       "key": "feature:1017",
-      "name": "?? 1017",
+      "name": "光滑",
       "tips": "减少对手5%命中率",
       "effects": [
         {
@@ -42139,7 +42523,7 @@
     },
     {
       "key": "feature:1018",
-      "name": "?? 1018",
+      "name": "红心",
       "tips": "命中率增加5%",
       "effects": [
         {
@@ -42152,7 +42536,7 @@
     },
     {
       "key": "feature:1019",
-      "name": "?? 1019",
+      "name": "偏斜",
       "tips": "受到物攻伤害减少30%，受到特攻伤害增加15%",
       "effects": [
         {
@@ -42171,7 +42555,7 @@
     },
     {
       "key": "feature:1020",
-      "name": "?? 1020",
+      "name": "音网",
       "tips": "减少对手5%闪避率",
       "effects": [
         {
@@ -42184,7 +42568,7 @@
     },
     {
       "key": "feature:1021",
-      "name": "?? 1021",
+      "name": "财宝",
       "tips": "跟随时玩小游戏获得的赛尔豆增加5%",
       "effects": [
         {
@@ -42195,7 +42579,7 @@
     },
     {
       "key": "feature:1022",
-      "name": "?? 1022",
+      "name": "石肤",
       "tips": "满体力时受到伤害减半",
       "effects": [
         {
@@ -42208,7 +42592,7 @@
     },
     {
       "key": "feature:1023",
-      "name": "?? 1023",
+      "name": "连攻",
       "tips": "替换上场时整局战斗造成伤害增加10%",
       "effects": [
         {
@@ -42221,7 +42605,7 @@
     },
     {
       "key": "feature:1024",
-      "name": "?? 1024",
+      "name": "高瞻",
       "tips": "身高≥100CM时命中率增加5%",
       "effects": [
         {
@@ -42235,7 +42619,7 @@
     },
     {
       "key": "feature:1025",
-      "name": "?? 1025",
+      "name": "有爱",
       "tips": "具有爱的名义时造成伤害增加10%",
       "effects": [
         {
@@ -42249,7 +42633,7 @@
     },
     {
       "key": "feature:1026",
-      "name": "特性 1026",
+      "name": "坚固",
       "tips": "受到的伤害减少10%",
       "effects": [
         {
@@ -42262,7 +42646,7 @@
     },
     {
       "key": "feature:1027",
-      "name": "特性 1027",
+      "name": "认真",
       "tips": "自己的属性技能必中",
       "effects": [
         {
@@ -42273,7 +42657,7 @@
     },
     {
       "key": "feature:1028",
-      "name": "特性 1028",
+      "name": "蛋壳",
       "tips": "自己具有沙之蛋壳时受到伤害减少10%",
       "effects": [
         {
@@ -42287,7 +42671,7 @@
     },
     {
       "key": "feature:1029",
-      "name": "特性 1029",
+      "name": "印记",
       "tips": "自己具有红心印记时伤害增加10%",
       "effects": [
         {
@@ -42301,7 +42685,7 @@
     },
     {
       "key": "feature:1030",
-      "name": "特性 1030",
+      "name": "蓄水",
       "tips": "水量充足时伤害增加5% 水量饱和时伤害增加10%",
       "effects": [
         {
@@ -42322,7 +42706,7 @@
     },
     {
       "key": "feature:1031",
-      "name": "特性 1031",
+      "name": "火环",
       "tips": "获得火环之心时可额外再获得1个",
       "effects": [
         {
@@ -42336,7 +42720,7 @@
     },
     {
       "key": "feature:1032",
-      "name": "特性 1032",
+      "name": "鹰眼",
       "tips": "先手时伤害增加10% 后手时受到伤害减少10%",
       "effects": [
         {
@@ -42355,7 +42739,7 @@
     },
     {
       "key": "feature:1033",
-      "name": "特性 1033",
+      "name": "破防",
       "tips": "对手被破防时自己伤害增加10%",
       "effects": [
         {
@@ -42369,7 +42753,7 @@
     },
     {
       "key": "feature:1034",
-      "name": "特性 1034",
+      "name": "沙化",
       "tips": "闪避物理攻击的几率增加5%",
       "effects": [
         {
@@ -42382,7 +42766,7 @@
     },
     {
       "key": "feature:1035",
-      "name": "特性 1035",
+      "name": "喷嚏",
       "tips": "处于各种喷嚏模式下附带额外15点伤害",
       "effects": [
         {
@@ -42398,7 +42782,7 @@
     },
     {
       "key": "feature:1036",
-      "name": "特性 1036",
+      "name": "石化",
       "tips": "对手石化时自己致命率增加10%",
       "effects": [
         {
@@ -42412,7 +42796,7 @@
     },
     {
       "key": "feature:1037",
-      "name": "特性 1037",
+      "name": "催眠",
       "tips": "催眠状态可使对手造成的伤害减少10%",
       "effects": [
         {
@@ -42426,7 +42810,7 @@
     },
     {
       "key": "feature:1038",
-      "name": "特性 1038",
+      "name": "雷神",
       "tips": "出场时可以将环境效果转换为雷暴天",
       "effects": [
         {
@@ -42439,7 +42823,7 @@
     },
     {
       "key": "feature:1039",
-      "name": "特性 1039",
+      "name": "速成",
       "tips": "获得的经验值提高50%",
       "effects": [
         {
@@ -42450,7 +42834,7 @@
     },
     {
       "key": "feature:1040",
-      "name": "特性 1040",
+      "name": "气流",
       "tips": "每回合获得的怒气增加5",
       "effects": [
         {
@@ -42463,7 +42847,7 @@
     },
     {
       "key": "feature:1041",
-      "name": "特性 1041",
+      "name": "致命",
       "tips": "电系技能的致命率增加10%",
       "effects": [
         {
@@ -42477,7 +42861,7 @@
     },
     {
       "key": "feature:1042",
-      "name": "特性 1042",
+      "name": "破冰",
       "tips": "冰系技能造成伤害增加15%",
       "effects": [
         {
@@ -42491,7 +42875,7 @@
     },
     {
       "key": "feature:1043",
-      "name": "特性 1043",
+      "name": "黑暗",
       "tips": "怒气低于对手时可通过攻击吸取造成伤害1/2的体力",
       "effects": [
         {
@@ -42505,7 +42889,7 @@
     },
     {
       "key": "feature:1044",
-      "name": "特性 1044",
+      "name": "光明",
       "tips": "怒气高于对手时会自动恢复1/8体力",
       "effects": [
         {
@@ -42519,7 +42903,7 @@
     },
     {
       "key": "feature:1045",
-      "name": "特性 1045",
+      "name": "飞空",
       "tips": "先出手时 每次攻击命中额外增加自己5点怒气",
       "effects": [
         {
@@ -42532,7 +42916,7 @@
     },
     {
       "key": "feature:1046",
-      "name": "特性 1046",
+      "name": "沙速",
       "tips": "闪避对手攻击后 自己的速度会提升",
       "effects": [
         {
@@ -42545,7 +42929,7 @@
     },
     {
       "key": "feature:1047",
-      "name": "特性 1047",
+      "name": "连携",
       "tips": "使所有连击技能必中",
       "effects": [
         {
@@ -42556,7 +42940,7 @@
     },
     {
       "key": "feature:1048",
-      "name": "特性 1048",
+      "name": "好战",
       "tips": "每回合结束后若对手怒气高于自己则增加15点怒气",
       "effects": [
         {
@@ -42569,7 +42953,7 @@
     },
     {
       "key": "feature:1049",
-      "name": "特性 1049",
+      "name": "破地",
       "tips": "特攻低于对手时 自己受到的特攻伤害减少15%",
       "effects": [
         {
@@ -42582,7 +42966,7 @@
     },
     {
       "key": "feature:1050",
-      "name": "特性 1050",
+      "name": "爆龙",
       "tips": "怒气高于对手时增加20%致命一击率",
       "effects": [
         {
@@ -42595,7 +42979,7 @@
     },
     {
       "key": "feature:1051",
-      "name": "特性 1051",
+      "name": "异能",
       "tips": "每回合所造成伤害增加5 最多25 若造成伤害高于150则获得胜势 伤害低于150则获得自勉",
       "effects": [
         {
@@ -42606,7 +42990,7 @@
     },
     {
       "key": "feature:1052",
-      "name": "特性 1052",
+      "name": "秘境",
       "tips": "体力高于对手时，致命一击率提升10%",
       "effects": [
         {
@@ -42619,20 +43003,21 @@
     },
     {
       "key": "feature:1053",
-      "name": "特性 1053",
+      "name": "黑洞",
       "tips": "当自身护盾被破除后 使对手获得流血状态",
       "effects": [
         {
-          "effect": "feature_shield_break_attach_buff",
+          "effect": "feature_shield_break_attach_buff_value",
           "args": {
-            "N": "buff:01004"
+            "N": "buff:01004",
+            "M": "50"
           }
         }
       ]
     },
     {
       "key": "feature:1054",
-      "name": "特性 1054",
+      "name": "草木",
       "tips": "受到伤害减少10%",
       "effects": [
         {
@@ -42645,7 +43030,7 @@
     },
     {
       "key": "feature:1055",
-      "name": "特性 1055",
+      "name": "水流",
       "tips": "受到致命一击后使对手溺水",
       "effects": [
         {
@@ -42658,7 +43043,7 @@
     },
     {
       "key": "feature:1056",
-      "name": "特性 1056",
+      "name": "过热",
       "tips": "被连击技能击中后会使对手烧伤",
       "effects": [
         {
@@ -42671,7 +43056,7 @@
     },
     {
       "key": "feature:1057",
-      "name": "特性 1057",
+      "name": "戏法",
       "tips": "看到过自己2个戏法的对手都会混乱",
       "effects": [
         {
@@ -42682,7 +43067,7 @@
     },
     {
       "key": "feature:1058",
-      "name": "特性 1058",
+      "name": "柔性",
       "tips": "受到的特殊伤害减少10%",
       "effects": [
         {
@@ -42695,7 +43080,7 @@
     },
     {
       "key": "feature:1059",
-      "name": "特性 1059",
+      "name": "灵巧",
       "tips": "被属性攻击命中的几率减少10%",
       "effects": [
         {
@@ -42708,7 +43093,7 @@
     },
     {
       "key": "feature:1060",
-      "name": "特性 1060",
+      "name": "醉酒",
       "tips": "自己在酒醉状态下每回合会额外获得5点怒气",
       "effects": [
         {
@@ -42723,7 +43108,7 @@
     },
     {
       "key": "feature:1061",
-      "name": "特性 1061",
+      "name": "息怒",
       "tips": "先出手攻击时可减少对手的怒气",
       "effects": [
         {
@@ -42736,7 +43121,7 @@
     },
     {
       "key": "feature:1062",
-      "name": "特性 1062",
+      "name": "后劲",
       "tips": "后出手时造成的伤害增加10%",
       "effects": [
         {
@@ -42749,7 +43134,7 @@
     },
     {
       "key": "feature:1063",
-      "name": "特性 1063",
+      "name": "冰固",
       "tips": "体力超过550时受到的伤害减少10%",
       "effects": [
         {
@@ -42763,7 +43148,7 @@
     },
     {
       "key": "feature:1064",
-      "name": "特性 1064",
+      "name": "幻想",
       "tips": "自己在幻想状态下受到的伤害减少10%",
       "effects": [
         {
@@ -42777,7 +43162,7 @@
     },
     {
       "key": "feature:1065",
-      "name": "特性 1065",
+      "name": "冰雪",
       "tips": "在暴风雪环境下普通系技能伤害增加25%",
       "effects": [
         {
@@ -42792,7 +43177,7 @@
     },
     {
       "key": "feature:1066",
-      "name": "特性 1066",
+      "name": "咆哮",
       "tips": "对手体力低于一半时 自己造成的伤害增加10%",
       "effects": [
         {
@@ -42807,7 +43192,7 @@
     },
     {
       "key": "feature:1067",
-      "name": "特性 1067",
+      "name": "暴击",
       "tips": "使自己致命一击造成的伤害增加10%",
       "effects": [
         {
@@ -42820,7 +43205,7 @@
     },
     {
       "key": "feature:1068",
-      "name": "特性 1068",
+      "name": "角力",
       "tips": "自己被弱化速度时物攻会提升",
       "effects": [
         {
@@ -42833,7 +43218,7 @@
     },
     {
       "key": "feature:1069",
-      "name": "特性 1069",
+      "name": "分裂",
       "tips": "砂分身会自动分裂",
       "effects": [
         {
@@ -42844,7 +43229,7 @@
     },
     {
       "key": "feature:1070",
-      "name": "特性 1070",
+      "name": "强化",
       "tips": "特攻强化的同时也强化物攻",
       "effects": [
         {
@@ -42857,7 +43242,7 @@
     },
     {
       "key": "feature:1071",
-      "name": "特性 1071",
+      "name": "虚空",
       "tips": "每次技能命中后会增加10%闪避率 闪避后获得虚空感应",
       "effects": [
         {
@@ -42876,7 +43261,7 @@
     },
     {
       "key": "feature:1072",
-      "name": "特性 1072",
+      "name": "感觉",
       "tips": "对手丧失某种感觉后 自己技能命中后增加怒气",
       "effects": [
         {
@@ -42892,7 +43277,7 @@
     },
     {
       "key": "feature:1073",
-      "name": "特性 1073",
+      "name": "暴走",
       "tips": "受到伤害就会获得蓝波 累积3个进入暴走状态",
       "effects": [
         {
@@ -42905,7 +43290,7 @@
     },
     {
       "key": "feature:1074",
-      "name": "特性 1074",
+      "name": "腐蚀",
       "tips": "自己具有焦点腐蚀状态时 技能威力增加5",
       "effects": [
         {
@@ -42919,7 +43304,7 @@
     },
     {
       "key": "feature:1075",
-      "name": "特性 1075",
+      "name": "连击",
       "tips": "使连续攻击的技能连击次数增加1次",
       "effects": [
         {
@@ -42932,7 +43317,7 @@
     },
     {
       "key": "feature:1076",
-      "name": "特性 1076",
+      "name": "青蜂",
       "tips": "攻击性技能使对手受到伤害就能刷新对手的中毒持续回合数",
       "effects": [
         {
@@ -42945,7 +43330,7 @@
     },
     {
       "key": "feature:1077",
-      "name": "特性 1077",
+      "name": "紫电",
       "tips": "特攻技能伤害增加5% 物攻技能命中率增加5%",
       "effects": [
         {
@@ -42964,7 +43349,7 @@
     },
     {
       "key": "feature:1078",
-      "name": "特性 1078",
+      "name": "飞翔",
       "tips": "飞行系技能累积命中对手2次后 自己怒气增加20",
       "effects": [
         {
@@ -43348,7 +43733,7 @@
       "emblemId": 300001,
       "defName": "迪兰",
       "featureId": 1001,
-      "features": "体力＜25%时弱点类【】技能伤害增加25%",
+      "features": "体力＜25%时弱点类【💠】技能伤害增加25%",
       "moveIds": [
         10001,
         10002,
@@ -43362,7 +43747,7 @@
       "emblemId": 300001,
       "defName": "迪迪兰",
       "featureId": 1001,
-      "features": "体力＜25%时弱点类【】技能伤害增加25%",
+      "features": "体力＜25%时弱点类【💠】技能伤害增加25%",
       "moveIds": [
         10005,
         10006,
@@ -43376,7 +43761,7 @@
       "emblemId": 300001,
       "defName": "迪兰特",
       "featureId": 1001,
-      "features": "体力＜25%时弱点类【】技能伤害增加25%",
+      "features": "体力＜25%时弱点类【💠】技能伤害增加25%",
       "moveIds": [
         10009,
         10010,
@@ -43824,7 +44209,7 @@
       "numbersId": 12,
       "emblemId": 300012,
       "defName": "阿卡",
-      "featureId": 1011,
+      "featureId": 1012,
       "features": "雨天时水纹屏障获得量增加50%",
       "moveIds": [
         10001,
@@ -43861,7 +44246,7 @@
       "numbersId": 13,
       "emblemId": 300013,
       "defName": "尤尼",
-      "featureId": 1012,
+      "featureId": 1013,
       "features": "对手烧伤时自身伤害增加15%",
       "moveIds": [
         10084,
@@ -43898,7 +44283,7 @@
       "numbersId": 14,
       "emblemId": 300014,
       "defName": "小岩浮",
-      "featureId": 1013,
+      "featureId": 1014,
       "features": "对手眩晕时自身伤害增加15%",
       "moveIds": [
         10050,
@@ -43945,7 +44330,7 @@
       "numbersId": 15,
       "emblemId": 300015,
       "defName": "霍克",
-      "featureId": 1014,
+      "featureId": 1015,
       "features": "炎热时命中率增加10%",
       "moveIds": [
         10018,
@@ -43982,7 +44367,7 @@
       "numbersId": 16,
       "emblemId": 300016,
       "defName": "小赤豚",
-      "featureId": 1015,
+      "featureId": 1016,
       "features": "首发时整局战斗造成伤害增加10%",
       "moveIds": [
         10050,
@@ -44019,7 +44404,7 @@
       "numbersId": 17,
       "emblemId": 300017,
       "defName": "水墨点点",
-      "featureId": 1016,
+      "featureId": 1017,
       "features": "减少对手5%命中率",
       "moveIds": [
         10084,
@@ -44056,7 +44441,7 @@
       "numbersId": 18,
       "emblemId": 300018,
       "defName": "啾啾",
-      "featureId": 1017,
+      "featureId": 1018,
       "features": "命中率增加5%",
       "moveIds": [
         10034,
@@ -44103,7 +44488,7 @@
       "numbersId": 19,
       "emblemId": 300019,
       "defName": "汤尼",
-      "featureId": 1018,
+      "featureId": 1019,
       "features": "受到物攻伤害减少30%，受到特攻伤害增加15%",
       "moveIds": [
         10001,
@@ -44150,7 +44535,7 @@
       "numbersId": 20,
       "emblemId": 300020,
       "defName": "多摩",
-      "featureId": 1019,
+      "featureId": 1020,
       "features": "减少对手5%闪避率",
       "moveIds": [
         10084,
@@ -44187,7 +44572,7 @@
       "numbersId": 21,
       "emblemId": 300021,
       "defName": "阿宝",
-      "featureId": 1020,
+      "featureId": 1021,
       "features": "跟随时玩小游戏获得的赛尔豆增加5%",
       "moveIds": [
         10050,
@@ -44224,7 +44609,7 @@
       "numbersId": 22,
       "emblemId": 300022,
       "defName": "牛牛",
-      "featureId": 1021,
+      "featureId": 1022,
       "features": "满体力时受到伤害减半",
       "moveIds": [
         10034,
@@ -44261,7 +44646,7 @@
       "numbersId": 23,
       "emblemId": 300023,
       "defName": "麦麦籽",
-      "featureId": 1022,
+      "featureId": 1023,
       "features": "替换上场时整局战斗造成伤害增加10%",
       "moveIds": [
         10050,
@@ -44308,7 +44693,7 @@
       "numbersId": 24,
       "emblemId": 300024,
       "defName": "大耳猴",
-      "featureId": 1023,
+      "featureId": 1024,
       "features": "身高≥100CM时命中率增加5%",
       "moveIds": [
         10345,
@@ -44355,7 +44740,7 @@
       "numbersId": 25,
       "emblemId": 300025,
       "defName": "晓月兔",
-      "featureId": 1024,
+      "featureId": 1025,
       "features": "具有爱的名义时造成伤害增加10%",
       "moveIds": [
         10358,
@@ -46582,6 +46967,22 @@
             "reason": "switch"
           },
           "code": "if (self.anger > 0) {\n    self.anger -= self.anger;\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:402",
+      "name": "精灵换场，移除异常与不良状态",
+      "tips": "换场离场时移除自身全部异常状态（1~999）与不良状态（1000~1999）",
+      "effects": [
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "out",
+            "reason": "any"
+          },
+          "code": "for (let i = self.buffs.length - 1; i >= 0; i -= 1) {\n    const b = self.buffs[i];\n    if (isAbnormalBuff(b.id) || isNegativeBuff(b.id)) {\n        self.removeBuff(b.id);\n    }\n}"
         }
       ]
     },

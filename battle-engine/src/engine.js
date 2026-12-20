@@ -46,18 +46,19 @@ function applyBuffMerge(cur, incoming, op) {
   return cur + incoming;
 }
 
-function formatBuffSummaryParts({ count = 0, point = 0, value = 0, round = 0 }, prev = null) {
+function formatBuffSummaryParts({ count = 0, point = 0, value = 0, round = 0, elapse = 1 }, prev = null) {
   const parts = [];
   if (prev) {
     if (count !== prev.count || count > 0) parts.push(`个数 ${prev.count}→${count}`);
     if (point !== prev.point || point !== 0) parts.push(`点数 ${prev.point}→${point}`);
     if (value !== prev.value || value !== 0) parts.push(`数值 ${prev.value}→${value}`);
-    if (round !== prev.round) parts.push(`回合 ${prev.round}→${round}`);
+    if (elapse && round !== prev.round) parts.push(`回合 ${prev.round}→${round}`);
   } else {
     if (count > 0) parts.push(`个数 ${count}`);
     if (point !== 0) parts.push(`点数 ${point}`);
     if (value !== 0) parts.push(`数值 ${value}`);
-    if (round > 0) parts.push(`回合 ${round}`);
+    if (!elapse) parts.push('永久');
+    else if (round > 0) parts.push(`回合 ${round}`);
   }
   return parts.length ? `（${parts.join('，')}）` : '';
 }
@@ -384,7 +385,6 @@ export class BattleEngine {
     this.log('turn', `— 第 ${this.arena.round} 回合 · 回合结束 —`);
     this._fireGlobalHook('onRoundEnd');
     this.attrPipeline.clearRoundLazy();
-    this._pushTimeline({ type: 'stateSync', reason: 'roundEnd', round: this.arena.round });
 
     if (this.isGameEnded()) {
       this._finishGame();
@@ -393,6 +393,9 @@ export class BattleEngine {
 
     // 5. Check if any active pet fainted and needs bench replacement
     this._checkFaintReplacements();
+    if (this.phase === 'waiting_faint_switch') {
+      this._pushTimeline({ type: 'stateSync', reason: 'roundEnd', round: this.arena.round });
+    }
     return this.getViewState();
   }
 
@@ -458,14 +461,38 @@ export class BattleEngine {
     this.arena.appearedRecords.push(Object.freeze({ round: this.arena.round || 1, pid: inPet.pid }));
     this.attrPipeline.invalidate();
 
+    const timelineIdxBeforeIn = this.timeline.length;
+    const preInLogs = this.recordTimeline ? this._drainTimelineLogs() : null;
+    const preInState = this.recordTimeline ? this.getViewState() : null;
+
     this._firePetChangeHook(inPet, 'in', reason, null);
-    this._pushTimeline({
-      type: 'switch',
-      side: team,
-      outName: outPet ? outPet.name : '',
-      inName: inPet.name,
-      reason,
-    });
+
+    if (this.recordTimeline) {
+      const switchEventBase = {
+        type: 'switch',
+        side: team,
+        outName: outPet ? outPet.name : '',
+        inName: inPet.name,
+        reason,
+        round: this.arena.round,
+      };
+      if (this.timeline.length > timelineIdxBeforeIn) {
+        // onPetChange('in') produced extra timeline frame(s) (e.g. entry damage/heal):
+        // insert the switch frame BEFORE those frames so the incoming pet animates in first.
+        this.timeline.splice(timelineIdxBeforeIn, 0, {
+          ...switchEventBase,
+          engineLogs: preInLogs || [],
+          state: preInState,
+        });
+      } else {
+        const postInLogs = this._drainTimelineLogs();
+        this.timeline.push({
+          ...switchEventBase,
+          engineLogs: [...(preInLogs || []), ...postInLogs],
+          state: this.getViewState(),
+        });
+      }
+    }
   }
 
   _hasActedThisRound(pid) {
@@ -492,6 +519,7 @@ export class BattleEngine {
       movePid: actor.pid,
       enemyPid: defaultTarget ? defaultTarget.pid : 0,
       skill: initialSkillId,
+      selectedSkill: initialSkillId,
       category: initialCfg.category,
       attackDamage: -1,
       damage: -1,
@@ -548,15 +576,19 @@ export class BattleEngine {
     // Update currentActionContext with final skillId/target after onTurnStart
     this.currentActionContext = this._makeActionContext(actor, actionSkillId, record);
     const finalSkillCfg = this.configStore.dslConfig.skill(actionSkillId);
-    if (actionSkillId !== initialSkillId) {
-      this.log('action', `${actor.name} 实际技能变更为「${finalSkillCfg.name}」`);
+    const isSkillSubstituted = actionSkillId > 0 && initialSkillId > 0 && actionSkillId !== initialSkillId;
+    const skillLogName = isSkillSubstituted
+      ? `${finalSkillCfg.name}（${initialCfg.name}）`
+      : finalSkillCfg.name;
+    if (isSkillSubstituted) {
+      this.log('action', `${actor.name} 使用「${skillLogName}」`);
     }
 
     if (actionBlocked !== 0) {
       this.log('action', `${actor.name} 无法行动（被拦截）`);
       this._pushTimeline({ type: 'blocked', side: actor.team, actorName: actor.name });
     } else if (actionSkillId > 0 && actionTarget) {
-      this.activeSkillForAction = { pid: actor.pid, skillId: actionSkillId };
+      this.activeSkillForAction = { pid: actor.pid, skillId: actionSkillId, logName: skillLogName };
       this.attrPipeline.invalidate();
       this._pendingMoveEmit = {
         emitted: false,
@@ -569,14 +601,15 @@ export class BattleEngine {
         postCostAnger,
         record,
         damages: [],
+        hpChanges: [],
       };
       try {
         this._executeSkillDefault(actor, actionTarget, actionSkillId, record);
       } finally {
-        this._flushPendingMove();
-        this._pendingMoveEmit = null;
         this.activeSkillForAction = null;
         this.attrPipeline.invalidate();
+        this._flushPendingMove();
+        this._pendingMoveEmit = null;
       }
     }
 
@@ -589,7 +622,9 @@ export class BattleEngine {
     this._fireTurnHook('onTurnEnd', actor, actionTarget, {});
     this._archiveTurnRecord(record);
     this.attrPipeline.clearTurnLazy();
-    this._pushTimeline({ type: 'stateSync', reason: 'turnEnd', round: this.arena.round });
+    if (this._timelineLogCursor < this.logs.length) {
+      this._pushTimeline({ type: 'stateSync', reason: 'turnEnd', round: this.arena.round });
+    }
   }
 
   _archiveTurnRecord(record) {
@@ -608,10 +643,9 @@ export class BattleEngine {
     if (this.isGameEnded()) return;
 
     const didHit = record.hit > 0;
-    const skillName = this.configStore.sourceName('skill', skillId);
+    const skillName = this._activeSkillLogName(skillId);
     if (!didHit) {
       this.log('action', `${actor.name} 的「${skillName}」未命中！`);
-      this._flushPendingMove();
     } else {
       this.log('action', `${actor.name} 的「${skillName}」命中（连击 ${Math.max(1, record.combo)}）`);
       // Phase B1: system:704 (attack damage)
@@ -620,7 +654,6 @@ export class BattleEngine {
         if (this.isGameEnded()) return;
         this._runCandidate(this._makeSystemCandidate(block, actor, target), {});
       }
-      this._flushPendingMove();
       if (this.isGameEnded()) return;
 
       // Phase B2: Skill bonus channels (fixed / percent / pure) from onDamageAttr(this, dealt, ch, calculate)
@@ -697,6 +730,7 @@ export class BattleEngine {
     const label = this.arena.end === 1 ? '左方胜利' : this.arena.end === 2 ? '右方胜利' : '平局';
     this.log('end', `===== 对局结束：${label} =====`);
     this._fireGlobalHook('onGameEnd', { ignoreEnd: true });
+    this.attrPipeline.clearRoundLazy();
     this._pushTimeline({ type: 'end', winner: this.arena.end });
   }
 
@@ -801,16 +835,23 @@ export class BattleEngine {
         this.log('state', `${pet.name} ${label} ${before}→${after}（${detail}）`);
         if (attr === 'hp' && this.initialized && !isHurtHpApply) {
           const diff = after - before;
-          this._pushTimeline({
-            type: 'extraHp',
-            side: pet.team,
-            pid: pet.pid,
-            petName: pet.name,
-            position: pet.position,
-            changeHp: diff,
-            isDamage: false,
-            label: srcName || (diff > 0 ? '体力回复' : '体力减少'),
-          });
+          if (this._pendingMoveEmit && !this._pendingMoveEmit.emitted) {
+            // Inside skillDefault: fold heal popups into the unified move frame; direct HP loss updates bar smoothly without popup
+            if (pet.position > 0 && diff > 0) {
+              this._recordPendingMoveHpChange(pet.team, 'Heal', diff);
+            }
+          } else {
+            this._pushTimeline({
+              type: 'extraHp',
+              side: pet.team,
+              pid: pet.pid,
+              petName: pet.name,
+              position: pet.position,
+              changeHp: diff,
+              isDamage: false,
+              label: srcName || (diff > 0 ? '体力回复' : '体力减少'),
+            });
+          }
         }
       }
 
@@ -955,7 +996,7 @@ export class BattleEngine {
         maxCount, maxPoint, reason,
       });
       nextCount = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'attach', 'count', mergedCountInit, countEv, existing));
-      if (isNew && nextCount <= 0 && !hasPoint && !hasValue && !cfg.sticky) {
+      if (isNew && nextCount <= 0 && !hasPoint && !hasValue) {
         this.log('buff', `${targetPet.name} 未获得印记「${cfg.name}」`);
         return 0;
       }
@@ -969,7 +1010,7 @@ export class BattleEngine {
         maxCount, maxPoint, reason,
       });
       nextPoint = this._runBuffBeforeAttr(targetPet, id, 'attach', 'point', mergedPointInit, pointEv, existing);
-      if (isNew && nextPoint <= 0 && !countTouched && !hasValue && !cfg.sticky) {
+      if (isNew && nextPoint <= 0 && !countTouched && !hasValue) {
         this.log('buff', `${targetPet.name} 未获得印记「${cfg.name}」`);
         return 0;
       }
@@ -1000,7 +1041,6 @@ export class BattleEngine {
         id,
         name: cfg.name,
         elapse: cfg.elapse,
-        sticky: cfg.sticky,
         defaultRound: cfg.defaultRound,
         maxCount,
         maxPoint,
@@ -1063,20 +1103,12 @@ export class BattleEngine {
 
     if (!hasCount && !hasPoint) {
       const field = inst.count > 0 ? 'count' : (inst.point > 0 ? 'point' : null);
-      const consumed = field ? inst[field] : (!inst.sticky ? 1 : 0);
+      const consumed = field ? inst[field] : 1;
       if (field) inst[field] = 0;
       this.attrPipeline.invalidate();
       const unit = field === 'point' ? '点数' : field === 'count' ? '个数' : '印记';
       this.log('buff', `${targetPet.name} 清空印记「${inst.name}」（消耗${unit} ${consumed}）`);
-      if (!inst.sticky) {
-        this._removeBuffInstance(targetPet, inst, field === 'point' ? 'point' : 'count', before);
-      } else if (consumed !== 0) {
-        const ev = this._makeEventBuff(targetPet, id, {
-          ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value,
-          maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'consume',
-        });
-        this._fireBuffAfterHook(targetPet, inst, 'change', ev);
-      }
+      this._removeBuffInstance(targetPet, inst, field === 'point' ? 'point' : 'count', before);
       return consumed;
     }
 
@@ -1087,7 +1119,7 @@ export class BattleEngine {
     this.attrPipeline.invalidate();
     const unit = field === 'point' ? '点' : '个';
     this.log('buff', `${targetPet.name} 消耗印记「${inst.name}」${req}${unit}（剩余 ${inst[field]}）`);
-    if (inst[field] <= 0 && !inst.sticky) {
+    if (inst[field] <= 0) {
       this._removeBuffInstance(targetPet, inst, field, before);
     } else {
       const ev = this._makeEventBuff(targetPet, id, {
@@ -1131,7 +1163,7 @@ export class BattleEngine {
       inst.maxCount = maxCount;
       inst.count = nextVal;
       this.attrPipeline.invalidate();
-      if (inst.count <= 0 && !inst.sticky) {
+      if (inst.count <= 0) {
         this._removeBuffInstance(targetPet, inst, 'count', before);
       } else if (inst.count !== before.beforeCount) {
         const ev = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
@@ -1145,7 +1177,7 @@ export class BattleEngine {
       inst.maxPoint = maxPoint;
       inst.point = nextVal;
       this.attrPipeline.invalidate();
-      if (inst.point <= 0 && !inst.sticky) {
+      if (inst.point <= 0) {
         this._removeBuffInstance(targetPet, inst, 'point', before);
       } else if (inst.point !== before.beforePoint) {
         const ev = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
@@ -1248,11 +1280,11 @@ export class BattleEngine {
     if (channel === 'buff' && sourceBuffId > 0) {
       damageSourceLabel = this.configStore.sourceName('buff', sourceBuffId) || '';
     } else if (channel === 'attack' && this.currentActionContext?.id > 0) {
-      damageSourceLabel = this.configStore.sourceName('skill', this.currentActionContext.id) || '';
+      damageSourceLabel = this._activeSkillLogName(this.currentActionContext.id) || '';
     } else {
       damageSourceLabel = this._inferNonSystemSourceLabel('');
       if (!damageSourceLabel && this.currentActionContext?.id > 0) {
-        damageSourceLabel = this.configStore.sourceName('skill', this.currentActionContext.id) || '';
+        damageSourceLabel = this._activeSkillLogName(this.currentActionContext.id) || '';
       }
     }
 
@@ -1338,8 +1370,13 @@ export class BattleEngine {
           rawDamage = Math.max(0, cur);
           continue;
         }
-        if (stage === 'split' && (item.split || item.channel === 'recoil')) continue;
-        if (['nullify', 'absorb', 'shield'].includes(stage) && (item.channel === 'pure' || item.ignoreShield > 0)) continue;
+        if (stage === 'split' && (item.split || item.channel === 'pure' || item.channel === 'buff' || item.channel === 'recoil' || item.channel === 'reflect')) {
+          continue;
+        }
+        if (['nullify', 'absorb', 'shield'].includes(stage)
+          && (item.channel === 'pure' || item.channel === 'buff' || item.channel === 'recoil' || item.ignoreShield > 0)) {
+          continue;
+        }
 
         if (stage === 'apply') {
           finalDamage = Math.max(0, Math.floor(cur));
@@ -1433,23 +1470,26 @@ export class BattleEngine {
           if (item.channel === 'attack' && !item.split) {
             if (this._pendingMoveEmit && !this._pendingMoveEmit.emitted) {
               this._pendingMoveEmit.damages.push(actualLost);
-              if (this.damageQueue.length > 0) {
-                // Capture post-primary-attack frame BEFORE derived reflect/split damages run
-                this._flushPendingMove();
-              }
             }
           } else if (actualLost > 0) {
-            const label = srcName || chLabel;
-            this._pushTimeline({
-              type: 'extraHp',
-              side: item.targetPet.team,
-              pid: item.targetPet.pid,
-              petName: item.targetPet.name,
-              position: item.targetPet.position,
-              changeHp: -actualLost,
-              isDamage: true,
-              label,
-            });
+            if (this._pendingMoveEmit && !this._pendingMoveEmit.emitted) {
+              // Inside skillDefault: attach bonus/derived damage splashes to the unified move frame (`hpChanges`)
+              if (item.targetPet.position > 0) {
+                this._recordPendingMoveHpChange(item.targetPet.team, 'Damage', actualLost);
+              }
+            } else {
+              const label = srcName || chLabel;
+              this._pushTimeline({
+                type: 'extraHp',
+                side: item.targetPet.team,
+                pid: item.targetPet.pid,
+                petName: item.targetPet.name,
+                position: item.targetPet.position,
+                changeHp: -actualLost,
+                isDamage: true,
+                label,
+              });
+            }
           }
           return actualLost;
         }
@@ -1701,7 +1741,7 @@ export class BattleEngine {
             oppoPet: opponent,
             buffInst: liveOrSnapBuff || {
               id: buffId, name: thisSrc.name, round: 0, count: 0, point: 0, value: 0,
-              maxCount: 0, maxPoint: 0, elapse: 0, sticky: 0, defaultRound: 0,
+              maxCount: 0, maxPoint: 0, elapse: 0, defaultRound: 0,
               roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set',
               sourcePid: holderPet.pid, vars: Object.create(null),
             },
@@ -1738,7 +1778,11 @@ export class BattleEngine {
   _collectDamageCandidates(item, stage) {
     const { sourcePet, targetPet, channel } = item;
     const out = [];
-    const matchCh = b => b.args.channel === 'any' || b.args.channel === channel;
+    const skipAnyOnStage = (
+      (stage === 'calculate' && (channel === 'pure' || channel === 'buff' || channel === 'recoil' || channel === 'reflect'))
+      || (stage === 'immune' && (channel === 'pure' || channel === 'recoil' || channel === 'reflect'))
+    );
+    const matchCh = b => (b.args.channel === channel) || (b.args.channel === 'any' && !skipAnyOnStage);
     const isSelfHarm = sourcePet && targetPet && sourcePet.pid === targetPet.pid;
 
     // 1. System effects (system:301 on apply)
@@ -1880,6 +1924,31 @@ export class BattleEngine {
       if (!this._isCandidateStillValid(cand)) continue;
       this._runCandidate(cand, extraEnv);
     }
+
+    // Active skill's own `target === 'this'` blocks (e.g., 回忆重现 on onTurnStart) run AFTER system:702 anger deduction
+    // so substituting `actionEvent.skillId` still pays the originally selected skill's anger cost and respects `blocked`.
+    if (!this.isGameEnded()) {
+      const activeSid = Number(extraEnv.actionEvent?.skillId || this.currentActionContext?.id || actor.selectedSkillId || 0);
+      if (activeSid > 0) {
+        const skillSrc = this.compiled.getSource('skill', activeSid);
+        if (skillSrc) {
+          for (const b of skillSrc.blocks) {
+            if (this.isGameEnded()) break;
+            if (b.hook === hook && b.args.target === 'this') {
+              this._runCandidate({
+                block: b,
+                ownerPet: actor,
+                selfPet: actor,
+                oppoPet: target,
+                skillId: activeSid,
+                instanceKey: `skill:${actor.pid}:${activeSid}:${b.id}`,
+                sourceObj: { skill: activeSid, pid: actor.pid },
+              }, extraEnv);
+            }
+          }
+        }
+      }
+    }
   }
 
   _firePetChangeHook(subjectPet, when, reason, nextPet) {
@@ -1890,8 +1959,13 @@ export class BattleEngine {
       reason,
     });
     const out = [];
+    const deferredSystem = [];
     for (const b of this._collectSystemBlocks('onPetChange', b => b.args.when === when && matchReason(b))) {
-      out.push(this._makeSystemCandidate(b, subjectPet, opponent));
+      const cand = this._makeSystemCandidate(b, subjectPet, opponent);
+      // Defer system:402 (clear abnormal/bad buffs on switch out) until after pet-owned out hooks
+      // so inherit/pass-on-switch effects can inspect outgoing buffs before removal.
+      if (when === 'out' && b.sourceId === 402) deferredSystem.push(cand);
+      else out.push(cand);
     }
     for (const entry of this._collectPetOwnedSources(subjectPet)) {
       for (const b of entry.src.blocks) {
@@ -1909,6 +1983,7 @@ export class BattleEngine {
         }
       }
     }
+    out.push(...deferredSystem);
     for (const cand of out) {
       if (this.isGameEnded()) break;
       if (!this._isCandidateStillValid(cand)) continue;
@@ -1920,10 +1995,18 @@ export class BattleEngine {
     const left = this.getActivePet(1);
     const right = this.getActivePet(2);
     const out = [];
+    const deferredSystem = [];
 
-    // 1. System effects first (e.g. system:101/102 on onGameStart, system:111/112 on onRoundEnd, system:701 on onTurnSelect)
+    // 1. System effects first (e.g. system:101/102 on onGameStart, system:111 on onRoundEnd, system:701 on onTurnSelect)
+    //    On `onRoundEnd`, defer `system:112` (buff round elapse) to run LAST so timed buffs like burn/poison/regen
+    //    execute their final-round `onRoundEnd` effects before expiring.
     for (const b of this._collectSystemBlocks(hook)) {
-      out.push(this._makeSystemCandidate(b, left, right));
+      const cand = this._makeSystemCandidate(b, left, right);
+      if (hook === 'onRoundEnd' && b.sourceId === 112) {
+        deferredSystem.push(cand);
+      } else {
+        out.push(cand);
+      }
     }
 
     // 2. Weather (runs once; weather onRoundEnd blocks iterate arena.fightingPets themselves)
@@ -1950,8 +2033,14 @@ export class BattleEngine {
       }
     }
 
+    // 4. Deferred system effects (e.g. system:112 buff round elapse at the very end of onRoundEnd)
+    for (const cand of deferredSystem) {
+      out.push(cand);
+    }
+
     for (const cand of out) {
       if (!ignoreEnd && this.isGameEnded()) break;
+      if (hook === 'onRoundEnd' && cand.ownerPet && cand.ownerPet.alive <= 0) continue;
       if (!this._isCandidateStillValid(cand)) continue;
       this._runCandidate(cand, {});
     }
@@ -2144,7 +2233,6 @@ export class BattleEngine {
       id: inst.id,
       name: inst.name,
       elapse: inst.elapse,
-      sticky: inst.sticky,
       defaultRound: inst.defaultRound,
       get maxCount() { return readInst().maxCount ?? 0; },
       get maxPoint() { return readInst().maxPoint ?? 0; },
@@ -2171,7 +2259,6 @@ export class BattleEngine {
       id,
       name: cfg.name,
       elapse: cfg.elapse,
-      sticky: cfg.sticky,
       defaultRound: cfg.defaultRound,
       get maxCount() { return find()?.maxCount ?? cfg.maxCount; },
       get maxPoint() { return find()?.maxPoint ?? cfg.maxPoint; },
@@ -2418,7 +2505,8 @@ export class BattleEngine {
     this.activeSkillForAction = activeSkill;
     try {
       for (const stage of PREVIEW_STAGES) {
-        if (['nullify', 'absorb', 'shield'].includes(stage) && (item.channel === 'pure' || item.ignoreShield > 0)) {
+        if (['nullify', 'absorb', 'shield'].includes(stage)
+          && (item.channel === 'pure' || item.channel === 'buff' || item.channel === 'recoil' || item.ignoreShield > 0)) {
           continue;
         }
         const evDmg = makeEventDamage();
@@ -2795,7 +2883,6 @@ export class BattleEngine {
           pointMerge: b.pointMerge,
           valueMerge: b.valueMerge,
           elapse: b.elapse,
-          sticky: b.sticky,
           vars: { ...b.vars },
         })),
         stats: isActive ? this.inspectPetAttrs(pet) : null,
@@ -2860,6 +2947,14 @@ export class BattleEngine {
     return out;
   }
 
+  _activeSkillLogName(skillId) {
+    const sid = Number(skillId || 0);
+    if (this.activeSkillForAction && this.activeSkillForAction.skillId === sid && this.activeSkillForAction.logName) {
+      return this.activeSkillForAction.logName;
+    }
+    return this.configStore.sourceName('skill', sid);
+  }
+
   _inferNonSystemSourceLabel(fallback = '') {
     const candidates = [
       this.currentExecutingSource,
@@ -2868,7 +2963,7 @@ export class BattleEngine {
     for (const src of candidates) {
       if (!src) continue;
       if (src.buff) return this.configStore.sourceName('buff', src.buff) || fallback;
-      if (src.skill) return this.configStore.sourceName('skill', src.skill) || fallback;
+      if (src.skill) return this._activeSkillLogName(src.skill) || fallback;
       if (src.emblem) return this.configStore.sourceName('emblem', src.emblem) || fallback;
       if (src.feature) return this.configStore.sourceName('feature', src.feature) || fallback;
       if (src.item) return this.configStore.sourceName('item', src.item) || fallback;
@@ -2881,7 +2976,7 @@ export class BattleEngine {
     const src = this.currentExecutingSource || this.arena.sourceStack.at(-1);
     if (!src) return fallback;
     if (src.buff) return this.configStore.sourceName('buff', src.buff) || fallback;
-    if (src.skill) return this.configStore.sourceName('skill', src.skill) || fallback;
+    if (src.skill) return this._activeSkillLogName(src.skill) || fallback;
     if (src.emblem) return this.configStore.sourceName('emblem', src.emblem) || fallback;
     if (src.feature) return this.configStore.sourceName('feature', src.feature) || fallback;
     if (src.item) return this.configStore.sourceName('item', src.item) || fallback;
@@ -2891,6 +2986,21 @@ export class BattleEngine {
       return name ? name.replace(/，/g, '·') : fallback;
     }
     return fallback;
+  }
+
+  _recordPendingMoveHpChange(side, kind, amount) {
+    const pm = this._pendingMoveEmit;
+    if (!pm || pm.emitted) return;
+    const change = Math.floor(Number(amount) || 0);
+    if (change <= 0) return;
+    if (kind === 'Heal') {
+      const existing = pm.hpChanges.find(h => h.side === side && h.kind === 'Heal');
+      if (existing) {
+        existing.change += change;
+        return;
+      }
+    }
+    pm.hpChanges.push({ side, kind, change });
   }
 
   _flushPendingMove() {
@@ -2910,6 +3020,7 @@ export class BattleEngine {
       miss: pm.record.hit === 0 ? 1 : 0,
       rate: pm.record.typeRate || 100,
       damages: pm.damages.length ? [...pm.damages] : [Math.max(0, pm.record.attackDamage > 0 ? pm.record.attackDamage : 0)],
+      hpChanges: pm.hpChanges.length ? pm.hpChanges.map(h => ({ ...h })) : null,
     });
   }
 

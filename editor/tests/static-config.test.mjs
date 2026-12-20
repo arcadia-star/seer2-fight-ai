@@ -62,5 +62,32 @@ assert.equal(isolated.exportJson(), exported);
 assert.ok(STATIC_CONFIG_SCHEMA_TS.includes('interface StaticConfigFile'));
 assert.equal(normalizeStaticConfig({}).monsters.length, 0);
 
+// Permanent buffs (elapse = 0) are always normalized to defaultRound = 1
+const normalizedBuffs = normalizeStaticConfig({
+  buffs: [
+    { id: 9901, name: '永久测试', elapse: 0, defaultRound: 5 },
+    { id: 9902, name: '时限测试', elapse: 1, defaultRound: 5 },
+  ],
+}).buffs;
+assert.equal(normalizedBuffs[0].elapse, 0);
+assert.equal(normalizedBuffs[0].defaultRound, 1);
+assert.equal(normalizedBuffs[1].elapse, 1);
+assert.equal(normalizedBuffs[1].defaultRound, 5);
+
+// Monster evolveFrom enforces strictly smaller ID (< id) and defaults to 0
+const normalizedMonsters = normalizeStaticConfig({
+  monsters: [
+    { id: 1, name: '初阶', evolveFrom: 1, moveIds: [10001, 10001] },
+    { id: 2, name: '二阶', evolveFrom: 1, moveIds: [10005] },
+    { id: 3, name: '异常', evolveFrom: 99, moveIds: [10009] },
+  ],
+}).monsters;
+assert.equal(normalizedMonsters[0].evolveFrom, 0);
+assert.deepEqual(normalizedMonsters[0].moveIds, [10001]);
+assert.equal(normalizedMonsters[1].evolveFrom, 1);
+assert.equal(normalizedMonsters[2].evolveFrom, 0);
+assert.equal(store.config.monsters.find((m) => m.id === 3)?.evolveFrom, 2);
+assert.equal(store.config.monsters.find((m) => m.id === 157)?.evolveFrom, 156);
+
 store2.clearLocalStorage();
 console.log('✓ 静态配置独立存储、XML 提取数据、本地持久化与独立导入导出通过');

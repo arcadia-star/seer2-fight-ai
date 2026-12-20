@@ -72,6 +72,7 @@ const EFFECT_GROUPS = {
     { value: 'skill-default-this', label: '默认时机（this）', hook: SKILL_DEFAULT_HOOK },
     { value: 'damage-attribute-this', label: '伤害属性（this）', hook: DAMAGE_ATTR_HOOK },
     { value: 'pet-attribute-this', label: '精灵属性（this）', hook: PET_ATTR_HOOK },
+    { value: 'turn-start-this', label: '轮次开始（this）', hook: TURN_START_HOOK },
     { value: 'skill-empty-effect', label: '空效果' },
   ],
   buff: [

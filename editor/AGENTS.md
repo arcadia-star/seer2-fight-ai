@@ -7,7 +7,7 @@
 # 印记使用约定
 
 - 常用的印记使用描述有“消耗”“清空”“转化”。目前仅在词条描述上区分这三种语义，实际函数暂不按这三种语义区分，也不要据此新增对应的函数分类。
-- 印记的数量和点数统一使用 `pet.buff(id).count`。部分扣减用 `pet.consumeBuff(id, count = n)`，全部扣减省略 `count`，明确移除用 `pet.removeBuff(id)`。印记耗尽时按 `count` 原因消失，`sticky` 印记可在 count 无效时保留。
+- 印记的数量、点数、数值分别使用 `count`、`point`、`value`。部分扣减用 `pet.consumeBuff(id, count = n)` 或 `pet.consumeBuff(id, point = n)`，全部扣减省略参数，明确移除用 `pet.removeBuff(id)`。印记耗尽时按 `count` / `point` 原因消失。
 - `consumeBuff` 返回实际扣减量。指定数量时必须足量扣减，额度不足或为非正数时返回 `0`，调用方直接用返回值 `> 0` 判断成功。
 - `count`、`round` 支持 `=` / `+=` / `-=` / `*=`，只更新已有印记。施加用 `pet.attachBuff(id)`，可追加 `count = 数量`、`round = 回合` 命名参数，顺序任意，省略时使用印记默认值。给双方施加时对 `self`、`oppo` 各调用一次。`onPetAttr` 中禁止修改印记，来源 `buff` 是只读视图。
 

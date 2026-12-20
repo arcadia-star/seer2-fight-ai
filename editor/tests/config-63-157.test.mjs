@@ -339,24 +339,26 @@ result=simulate(10531);assert.equal(result.marks['self:buff:03083'].count,1);ass
 // Yite effects preserve generic priority, base healing and domain upgrades.
 const yiteDomains=[
     [10531,3083,3084],[10542,3086,3087],[10552,3088,3089],[10594,3105,3106],[10798,3138,3139],
-    [11242,3220,3221],[11252,3226,3227],[11435,3281,3282],[12332,3484,3485],[12343,3489,3490],
+    [11242,3220,3221,5,10],[11252,3226,3227],[11435,3281,3282],[12332,3484,3485],[12343,3489,3490],
     [11231,3218,3219],[13372,3729,3730],[13506,3755,3756],[13634,3778,3779],
     [14431,3885,3886],[14548,3900,3899],[14576,3907,3908],
 ];
-for(const [id,base,upgraded] of yiteDomains){
+for(const [id,base,upgraded,baseVal,upgradedVal] of yiteDomains){
+    const slot = baseVal !== undefined ? 'value' : 'count';
     for(const target of [null,'self','oppo']){
         const marks=target?{[target+':buff:03081']:{count:1}}:{};
         result=simulate(id,{marks});
         const expected=target==='self'?upgraded:base,other=target==='self'?base:upgraded;
-        assert.equal(result.marks['self:buff:'+String(expected).padStart(5,'0')]?.count,1,id+' domain');
+        const expectedVal=target==='self'?(upgradedVal ?? 1):(baseVal ?? 1);
+        assert.equal(result.marks['self:buff:'+String(expected).padStart(5,'0')]?.[slot],expectedVal,id+' domain');
         assert.equal(result.marks['self:buff:'+String(other).padStart(5,'0')],undefined);
-        assert.equal(result.marks['oppo:buff:'+String(expected).padStart(5,'0')]?.count,1,id+' domain applies to both pets');
+        assert.equal(result.marks['oppo:buff:'+String(expected).padStart(5,'0')]?.[slot],expectedVal,id+' domain applies to both pets');
         assert.equal(result.marks['oppo:buff:'+String(other).padStart(5,'0')],undefined);
         if(target)assert.deepEqual(result.marks[target+':buff:03081'],{count:1},'领域判定不消耗印记');
     }
     result=simulate(id,{marks:{'self:buff:03081':{removed:true}}});
-    assert.equal(result.marks['self:buff:'+String(base).padStart(5,'0')]?.count,1,'印记不存在时不升级领域');
-    assert.equal(result.marks['oppo:buff:'+String(base).padStart(5,'0')]?.count,1);
+    assert.equal(result.marks['self:buff:'+String(base).padStart(5,'0')]?.[slot],baseVal ?? 1,'印记不存在时不升级领域');
+    assert.equal(result.marks['oppo:buff:'+String(base).padStart(5,'0')]?.[slot],baseVal ?? 1);
     assert.equal(result.marks['self:buff:'+String(upgraded).padStart(5,'0')],undefined);
     assert.equal(result.marks['oppo:buff:'+String(upgraded).padStart(5,'0')],undefined);
 }

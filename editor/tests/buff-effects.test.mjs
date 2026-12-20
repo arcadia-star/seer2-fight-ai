@@ -157,8 +157,8 @@ function world(id,options={}){
     oppo:{pid:2,hp:200,mhp:400,anger:20,weight:70,monsterId:2,type1:1,type2:0,...options.oppo}};
   const pets={self:{},oppo:{}};
   const key=target=>target===pets.self?'self':target===pets.oppo?'oppo':String(target);
-  const read=(target,id)=>marks.get(key(target)+':'+Number(id))||{count:0,point:0,value:0,round:0,elapse:1,sticky:0,maxCount:0,maxPoint:0,vars:makeVars()};
-  const ensure=(target,id)=>{const k=key(target)+':'+Number(id);if(!marks.has(k))marks.set(k,{count:0,point:0,value:0,round:0,elapse:1,sticky:0,maxCount:0,maxPoint:0,vars:makeVars()});return marks.get(k);};
+  const read=(target,id)=>marks.get(key(target)+':'+Number(id))||{count:0,point:0,value:0,round:0,elapse:1,maxCount:0,maxPoint:0,vars:makeVars()};
+  const ensure=(target,id)=>{const k=key(target)+':'+Number(id);if(!marks.has(k))marks.set(k,{count:0,point:0,value:0,round:0,elapse:1,maxCount:0,maxPoint:0,vars:makeVars()});return marks.get(k);};
   const state={hurt:null,stat:null,buff:null,eventBuff:null,action:{user:pets.self,id:10001,category:1,petType:1,ultimate:0,combo:1,...options.action},beforeAction:null,switch:null,endSnapshot:null};
   const queriedSkill={...state.action,...options.skill};
   const own=ensure(pets.self,id);
@@ -167,7 +167,6 @@ function world(id,options={}){
     point:options.point??0,
     value:options.value??0,
     round:options.round??3,
-    sticky:options.sticky??0,
   });
   for(const [k,mark]of Object.entries(options.marks||{})){
     const[target,markId]=k.split(':');
@@ -741,15 +740,6 @@ w=world(4002,{point:30});
 assert.equal(w.hurt(20),0);assert.equal(w.own.point,10);assert.equal(w.read(w.pets.self,3016).value,0);
 assert.equal(w.hurt(10),0);assert.equal(w.own.point,0);assert.equal(w.read(w.pets.self,3016).value,50);
 w.hurt(20);assert.equal(w.read(w.pets.self,3016).value,50);
-w=world(4002,{point:30,sticky:1});
-assert.equal(w.hurt(30),0);
-assert.equal(w.own.point,0);
-assert.equal(w.own.removed,undefined);
-assert.equal(w.pets.self.buff(4002).sticky,1);
-assert.equal(w.read(w.pets.self,3016).value,0);
-w.clear();
-assert.equal(w.own.removed,true);
-assert.equal(w.read(w.pets.self,3016).value,0);
 w=world(4002,{point:30});assert.equal(w.hurt(50),20);assert.equal(w.read(w.pets.self,3016).value,50);
 for(const clear of [w=>w.expire(), w=>w.clear(), w=>w.hurt(50,{ignoreShield:1}), w=>w.hurt(50,{type:4})]){
   w=world(4002,{point:30});clear(w);assert.equal(w.read(w.pets.self,3016).value,0);
@@ -780,12 +770,12 @@ assert.equal(w.hurt(50,{category:2}),50);assert.equal(w.own.point,80);
 assert.equal(w.hurt(30,{ignoreShield:1}),30);assert.equal(w.own.point,80);
 assert.equal(w.hurt(20,{type:4}),20);assert.equal(w.own.point,80);
 assert.equal(w.hurt(50),0);assert.equal(w.own.point,30);
-assert.equal(w.read(w.pets.self,3029).count,0,'护盾还未耗尽');
+assert.equal(w.read(w.pets.self,3029).value,0,'护盾还未耗尽');
 assert.equal(w.hurt(40),10);assert.equal(w.own.point,0);
-assert.equal(w.read(w.pets.self,3029).count,1,'点数亡语获得体重降低');
+assert.equal(w.read(w.pets.self,3029).value,50,'点数亡语获得体重降低');
 for(const remove of [world=>world.expire(),world=>world.clear()]){
   w=world(3028);w.start();remove(w);
-  assert.equal(w.read(w.pets.self,3029).count,0,'回合到期和清空层数不触发点数亡语');
+  assert.equal(w.read(w.pets.self,3029).value,0,'回合到期和清空层数不触发点数亡语');
 }
 for(const seed of [0,1]){
   w=world(3026,{marks:{'oppo:3004':{count:seed}}});assert.equal(w.hurt(80),0);assert.equal(w.pets.self.hp,seed?240:220);

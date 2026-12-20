@@ -8,9 +8,12 @@ export class ConfigStore {
     const demoMonstersById = new Map((demoData.monsters || []).map(m => [Number(m.id), m]));
     for (const m of staticConfig.monsters || []) {
       const dm = demoMonstersById.get(Number(m.id)) || {};
-      this.monstersById.set(Number(m.id), Object.freeze({
-        id: Number(m.id),
-        name: m.name || dm.defName || `精灵${m.id}`,
+      const id = Number(m.id);
+      const rawFrom = Number(m.evolveFrom ?? 0);
+      this.monstersById.set(id, Object.freeze({
+        id,
+        name: m.name || dm.defName || `精灵${id}`,
+        evolveFrom: rawFrom > 0 && rawFrom < id ? rawFrom : 0,
         type1: Number(m.type1 ?? 1),
         type2: Number(m.type2 ?? 0),
         hp: Number(m.hp ?? 60),
@@ -70,7 +73,6 @@ export class ConfigStore {
         name: b.name || db.name || `印记${id}`,
         tips: db.tips || '',
         elapse: Number(b.elapse ?? 0),
-        sticky: Number(b.sticky ?? 0),
         defaultRound: Number(b.defaultRound ?? 0),
         maxCount: Number(b.maxCount ?? 0),
         maxPoint: Number(b.maxPoint ?? 0),
@@ -84,7 +86,7 @@ export class ConfigStore {
       if (!this.buffsById.has(id)) {
         this.buffsById.set(id, Object.freeze({
           id, key: db.key, name: db.name || `印记${id}`, tips: db.tips || '',
-          elapse: 1, sticky: 0, defaultRound: 3, maxCount: 0, maxPoint: 0,
+          elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
           roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set',
         }));
       }
@@ -149,9 +151,9 @@ export class ConfigStore {
       buffs: this.buffs,
       characters: this.characters,
       items: this.items,
-      monster: (id) => this.monstersById.get(Number(id)) || { id: Number(id), name: '', type1: 1, type2: 0, hp: 60, atk: 60, def: 60, spk: 60, spf: 60, spd: 60, height: 50, weight: 50, moveIds: [] },
+      monster: (id) => this.monstersById.get(Number(id)) || { id: Number(id), name: '', evolveFrom: 0, type1: 1, type2: 0, hp: 60, atk: 60, def: 60, spk: 60, spf: 60, spd: 60, height: 50, weight: 50, moveIds: [] },
       skill: (id) => this.skillsById.get(Number(id)) || { id: Number(id), name: '', category: 1, type1: 1, power: 0, anger: 0, combo: 1, accuracy: 100, critical: 5, priority: 0 },
-      buff: (id) => this.buffsById.get(Number(id)) || { id: Number(id), name: '', elapse: 0, sticky: 0, defaultRound: 0, maxCount: 0, maxPoint: 0, roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set' },
+      buff: (id) => this.buffsById.get(Number(id)) || { id: Number(id), name: '', elapse: 0, defaultRound: 1, maxCount: 0, maxPoint: 0, roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set' },
       character: (id) => this.charactersById.get(Number(id)) || { id: Number(id), name: '', hp: 100, atk: 100, def: 100, spk: 100, spf: 100, spd: 100 },
       item: (id) => this.itemsById.get(Number(id)) || { id: Number(id), name: '' },
       typeRate: (atkType, defType) => {
@@ -159,6 +161,42 @@ export class ConfigStore {
         return rate === undefined ? 100 : rate;
       },
     });
+  }
+
+  /** Evolution chain from current monster back through anterior forms (`evolveFrom`). */
+  getEvolutionChain(monsterId) {
+    const chain = [];
+    const visited = new Set();
+    let curId = Number(monsterId || 0);
+    while (curId > 0 && !visited.has(curId)) {
+      visited.add(curId);
+      const m = this.monstersById.get(curId);
+      if (!m) break;
+      chain.push(m);
+      const nextId = Number(m.evolveFrom || 0);
+      if (nextId <= 0 || nextId >= curId) break;
+      curId = nextId;
+    }
+    return chain;
+  }
+
+  /** Map of learnable skillId -> owning monster (current form first, then anterior evolutions). */
+  getLearnableSkillOrigins(monsterId) {
+    const origins = new Map();
+    for (const m of this.getEvolutionChain(monsterId)) {
+      for (const sid of m.moveIds || []) {
+        const id = Number(sid);
+        if (id > 0 && !origins.has(id)) {
+          origins.set(id, m);
+        }
+      }
+    }
+    return origins;
+  }
+
+  /** All learnable skill IDs for a monster including anterior evolution forms. */
+  getLearnableSkillIds(monsterId) {
+    return [...this.getLearnableSkillOrigins(monsterId).keys()];
   }
 
   sourceName(kind, id) {

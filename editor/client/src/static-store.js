@@ -33,6 +33,7 @@ export type BuffMergeOp = 'set' | 'add' | 'nlt';
 export interface StaticMonster {
   id: number;
   name: string;
+  evolveFrom: number;
   type1: number;
   type2: number;
   hp: number;
@@ -63,7 +64,6 @@ export interface StaticBuff {
   id: number;
   name: string;
   elapse: number;
-  sticky: number;
   defaultRound: number;
   maxCount: number;
   maxPoint: number;
@@ -114,21 +114,37 @@ export function normalizeStaticConfig(raw = {}) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const byId = (a, b) => a.id - b.id;
 
-  const monsters = (Array.isArray(src.monsters) ? src.monsters : []).map((m) => ({
-    id: int(m?.id, 0),
-    name: str(m?.name ?? m?.defName, ''),
-    type1: int(m?.type1 ?? m?.type, 1),
-    type2: int(m?.type2, 0),
-    hp: int(m?.hp, 100),
-    atk: int(m?.atk, 100),
-    def: int(m?.def, 100),
-    spk: int(m?.spk, 100),
-    spf: int(m?.spf, 100),
-    spd: int(m?.spd, 100),
-    height: int(m?.height, 50),
-    weight: int(m?.weight, 20),
-    moveIds: Array.isArray(m?.moveIds) ? m.moveIds.map((x) => int(x, 0)).filter((x) => x > 0) : [],
-  })).filter((m) => m.id > 0).sort(byId);
+  const monsters = (Array.isArray(src.monsters) ? src.monsters : []).map((m) => {
+    const id = int(m?.id, 0);
+    const rawFrom = int(m?.evolveFrom, 0);
+    const moveIds = [];
+    const seenMoves = new Set();
+    if (Array.isArray(m?.moveIds)) {
+      for (const x of m.moveIds) {
+        const sid = int(x, 0);
+        if (sid > 0 && !seenMoves.has(sid)) {
+          seenMoves.add(sid);
+          moveIds.push(sid);
+        }
+      }
+    }
+    return {
+      id,
+      name: str(m?.name ?? m?.defName, ''),
+      evolveFrom: rawFrom > 0 && rawFrom < id ? rawFrom : 0,
+      type1: int(m?.type1 ?? m?.type, 1),
+      type2: int(m?.type2, 0),
+      hp: int(m?.hp, 100),
+      atk: int(m?.atk, 100),
+      def: int(m?.def, 100),
+      spk: int(m?.spk, 100),
+      spf: int(m?.spf, 100),
+      spd: int(m?.spd, 100),
+      height: int(m?.height, 50),
+      weight: int(m?.weight, 20),
+      moveIds,
+    };
+  }).filter((m) => m.id > 0).sort(byId);
 
   const skills = (Array.isArray(src.skills) ? src.skills : []).map((s) => ({
     id: int(s?.id, 0),
@@ -143,19 +159,21 @@ export function normalizeStaticConfig(raw = {}) {
     priority: int(s?.priority, 0),
   })).filter((s) => s.id > 0).sort(byId);
 
-  const buffs = (Array.isArray(src.buffs) ? src.buffs : []).map((b) => ({
-    id: int(b?.id, 0),
-    name: str(b?.name, ''),
-    elapse: int(b?.elapse, 1) ? 1 : 0,
-    sticky: int(b?.sticky, 0) ? 1 : 0,
-    defaultRound: int(b?.defaultRound, 3),
-    maxCount: int(b?.maxCount, 0),
-    maxPoint: int(b?.maxPoint, 0),
-    roundMerge: mergeOp(b?.roundMerge, 'set'),
-    countMerge: mergeOp(b?.countMerge, 'add'),
-    pointMerge: mergeOp(b?.pointMerge, 'add'),
-    valueMerge: mergeOp(b?.valueMerge, 'set'),
-  })).filter((b) => b.id > 0).sort(byId);
+  const buffs = (Array.isArray(src.buffs) ? src.buffs : []).map((b) => {
+    const elapse = int(b?.elapse, 1) ? 1 : 0;
+    return {
+      id: int(b?.id, 0),
+      name: str(b?.name, ''),
+      elapse,
+      defaultRound: elapse ? int(b?.defaultRound, 3) : 1,
+      maxCount: int(b?.maxCount, 0),
+      maxPoint: int(b?.maxPoint, 0),
+      roundMerge: mergeOp(b?.roundMerge, 'set'),
+      countMerge: mergeOp(b?.countMerge, 'add'),
+      pointMerge: mergeOp(b?.pointMerge, 'add'),
+      valueMerge: mergeOp(b?.valueMerge, 'set'),
+    };
+  }).filter((b) => b.id > 0).sort(byId);
 
   const characters = (Array.isArray(src.characters) ? src.characters : []).map((c) => ({
     id: int(c?.id, 0),
@@ -191,12 +209,13 @@ export function normalizeStaticConfig(raw = {}) {
 const numericFields = {
   monsters: ['type1', 'type2', 'hp', 'atk', 'def', 'spk', 'spf', 'spd', 'height', 'weight'],
   skills: ['category', 'type1', 'power', 'anger', 'combo', 'accuracy', 'critical', 'priority'],
-  buffs: ['elapse', 'sticky', 'defaultRound', 'maxCount'],
+  buffs: ['elapse', 'defaultRound', 'maxCount'],
   characters: ['hp', 'atk', 'def', 'spk', 'spf', 'spd'],
   items: [],
   typeRates: ['rate'],
 };
 const optionalNumericFields = {
+  monsters: ['evolveFrom'],
   buffs: ['maxPoint'],
 };
 const optionalMergeFields = {

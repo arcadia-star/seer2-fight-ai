@@ -17,7 +17,7 @@ npm run dev
 
 ## 条件与状态函数约定
 
-“基础定义 → 变量”（`#variables`）展示内置的 `self`、`oppo`、`arena` 结构体。`self.pid` 是只读的对战精灵标识，`self.alive` 是存活状态。使用 `self.hp` 读取体力、`oppo.type1` 和 `oppo.type2` 分别读取主属性和副属性、`self.atkStage` 读取物攻能力等级；命中、闪避等级分别为 `accuracyStage`、`evasionStage`，物防、特攻、特防、速度等级分别为 `defStage`、`spkStage`、`spfStage`、`spdStage`。存活状态、当前体力、最大体力、怒气和这七项能力等级支持 `+=`、`-=`、`=`，例如 `self.hp += 100`、`self.mhp = 500`、`oppo.defStage -= 1`；其他精灵字段只读。`self.buff(buff:1000).count` 读取印记数量或点数，`.round` 读取剩余回合。两项都支持直接写入，印记不存在时读取为零。可通过 `attach`、`clear`、`consume`、`remove` 等方法操作印记。`sticky` 是只读标记，表示数量耗尽时仍保留印记。`arena.weatherId` 读取当前天气，仅支持 `=` 修改，例如 `arena.weatherId = weather:20002`。`onPetAttr` 事件保持原有用途。
+“基础定义 → 变量”（`#variables`）展示内置的 `self`、`oppo`、`arena` 结构体。`self.pid` 是只读的对战精灵标识，`self.alive` 是存活状态。使用 `self.hp` 读取体力、`oppo.type1` 和 `oppo.type2` 分别读取主属性和副属性、`self.atkStage` 读取物攻能力等级；命中、闪避等级分别为 `accuracyStage`、`evasionStage`，物防、特攻、特防、速度等级分别为 `defStage`、`spkStage`、`spfStage`、`spdStage`。存活状态、当前体力、最大体力、怒气和这七项能力等级支持 `+=`、`-=`、`=`，例如 `self.hp += 100`、`self.mhp = 500`、`oppo.defStage -= 1`；其他精灵字段只读。`self.buff(buff:1000).count` 读取印记数量或点数，`.round` 读取剩余回合。两项都支持直接写入，印记不存在时读取为零。可通过 `attachBuff`、`consumeBuff`、`removeBuff` 等方法操作印记。`arena.weatherId` 读取当前天气，仅支持 `=` 修改，例如 `arena.weatherId = weather:20002`。`onPetAttr` 事件保持原有用途。
 
 `buff(buffId: number)` 接收数值 ID。代码中的 `buff:100` 是表示数字 `100` 的印记字面量，`buff:` 前缀用于标识印记、补全及名称展示；它不是字符串。配置中的关联 key 仍使用带前缀的文本。
 

@@ -462,9 +462,10 @@ export class AttrPipeline {
         cur = applyAttrOp(cur, settled.op, settled.value);
         const clamped = this._applyClamps(clampCandidates, cur, extraEnv);
         cur = clamped.value;
+        const shown = displayOperand(settled.op, settled.value);
         modifiers.push({
           op: settled.op,
-          value: Math.floor(settled.value),
+          value: shown,
           isLazy: true,
           settled: true,
           active: true,
@@ -475,7 +476,7 @@ export class AttrPipeline {
           sourceName: settled.sourceName,
           sourceLabel: settled.sourceLabel,
           description: settled.description || '',
-          formatted: formatModifierValue({ op: settled.op, value: Math.floor(settled.value), isLazy: true, settled: true }),
+          formatted: formatModifierValue({ op: settled.op, value: shown, isLazy: true, settled: true }),
         });
         for (const c of clamped.applied) modifiers.push({ ...c, formatted: formatModifierValue(c) });
       }

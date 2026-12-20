@@ -16,7 +16,7 @@ const labels=(code,hookCode)=>complete(code,hookCode).map(item=>item.label);
 const check=(code,hook='onSkillDefault')=>validateBlock(ws,null,createBlock({
   hook, code, args: hook === 'onSkillDefault' ? { target: 'this', when: 'hit' } : hook === 'onTurnStart' ? { target: 'self' } : hook === 'onDamageAttr' ? { target: 'self', direction: 'taken', channel: 'any', stage: 'calculate' } : {},
 }));
-const recordKeys=['round','turn','movePid','enemyPid','skill','category','attackDamage','damage','hit','combo','critical','typeRate'];
+const recordKeys=['round','turn','movePid','enemyPid','skill','selectedSkill','category','attackDamage','damage','hit','combo','critical','typeRate'];
 assert.deepEqual(TURN_RECORD_FIELDS.map(field=>field.key),recordKeys);
 assert.deepEqual(APPEARED_RECORD_FIELDS.map(field=>[field.key,field.type]),[['round','i32'],['pid','i32']]);
 assert.ok(APPEARED_RECORD_FIELDS.every(field=>!field.operators));

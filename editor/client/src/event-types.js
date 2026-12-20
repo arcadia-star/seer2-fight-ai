@@ -210,7 +210,7 @@ export function attributePolicy(hookCode, args, hook) {
 }
 
 export function skillEventTargets(kind, hook) {
-  if (hook === PET_ATTR_HOOK || hook === STATE_CHANGE_HOOK || hook === PET_CHANGE_HOOK || hook === TURN_START_HOOK || hook === TURN_END_HOOK) return ['self', 'oppo'];
+  if (hook === PET_ATTR_HOOK || hook === STATE_CHANGE_HOOK || hook === PET_CHANGE_HOOK || hook === TURN_END_HOOK) return ['self', 'oppo'];
   if (kind === 'skill') return ['this'];
   return ['buff', 'emblem', 'feature', 'weather'].includes(kind) ? ['self', 'oppo'] : ['this', 'self', 'oppo'];
 }

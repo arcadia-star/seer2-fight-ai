@@ -85,7 +85,8 @@ export const APPEARED_RECORD_FIELDS = [
 
 const writableTurnRecordFields = new Set(['hit', 'combo', 'critical', 'typeRate']);
 export const CURRENT_TURN_RECORD_FIELDS = [
-  ['round', '回合'], ['turn', '轮次'], ['movePid', '行动方'], ['enemyPid', '目标方'], ['skill', '技能', 'skill'],
+  ['round', '回合'], ['turn', '轮次'], ['movePid', '行动方'], ['enemyPid', '目标方'], ['skill', '实际执行的技能', 'skill'],
+  ['selectedSkill', '原本选择的技能', 'skill'],
   ['category', '技能类型，使用 skillCategory: 枚举', 'skillCategory'],
   ['attackDamage', '本轮次攻击伤害通道的实际掉血；-1 未判定，>=0 伤害值'],
   ['damage', '本轮次全部通道合计的实际掉血；-1 未判定，>=0 伤害值'],
@@ -145,9 +146,9 @@ export const BUFF_FIELDS = [
   ...BUFF_CONFIG_FIELDS,
   { key: 'vars', description: '运行时自定义变量，随印记生命周期创建与销毁，未写入字段默认 0', type: BUFF_VARS_TYPE },
   ...[
-    ['round', '印记剩余回合（非负；elapse = 1 时 <= 0 到期消失）'],
-    ['count', '印记个数 / 层数（非负 >= 0，受 maxCount 约束；<= 0 时若非粘滞则消失；对应客户端角标）'],
-    ['point', '印记点数（如护盾抵挡值、空气值、蓄力池；不限符号但通常为正，受 maxPoint 约束；扣至 <= 0 时若非粘滞则消失；对应客户端描述 y）'],
+    ['round', '印记剩余回合（非负；<= 0 到期消失，永久印记 elapse = 0 且默认 round = 1）'],
+    ['count', '印记个数 / 层数（非负 >= 0，受 maxCount 约束；扣至 <= 0 消失；对应客户端角标）'],
+    ['point', '印记点数（如护盾抵挡值、空气值、音波值；不限符号但通常为正，受 maxPoint 约束；扣至 <= 0 消失；对应客户端描述 y）'],
     ['value', '印记数值（如易伤百分比、威力变化 ±y；正负不限，不因 <= 0 消失；对应客户端描述 y）'],
   ].map(([key, description]) => ({
     key, description, type: 'number', operators: ['=', '+=', '-=', '*='], blocked: ['onPetAttr'],

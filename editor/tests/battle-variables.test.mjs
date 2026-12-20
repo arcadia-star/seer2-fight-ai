@@ -244,7 +244,7 @@ for (const code of ['arena.weatherId = ', 'if (arena.weatherId === ', 'arena.wea
 assert.ok(!complete('arena.weatherId += ').some(item => item.label.startsWith('weather:')));
 assert.deepEqual(labels('changeAttr(add,self.h'), ['height', 'hp', 'mhp', 'weight',
   'attachBuff', 'hasBuff', 'hasEmblem']);
-assert.deepEqual(labels('config.buff(buff:01003).st'), ['sticky']);
+assert.deepEqual(labels('config.buff(buff:01003).el'), ['elapse']);
 assert.deepEqual(new Set(labels('oppo.buff(\n buff:01003\n).')), new Set(buffFields));
 assert.deepEqual(new Set(labels('self.buff(self.buff(buff:01003).count).')), new Set(buffFields));
 assert.deepEqual(labels('self.unknown.'), [], '未知成员不退回全局函数提示');
@@ -268,7 +268,7 @@ const previewCode = 'let t1 = self.buff(buff:01003).count + oppo.buff(buff:01004
   '/* self.buff(buff:01003).count */\n"self.buff(buff:01003).count"';
 const rendered = renderObject(ws, { effects: [createBlock({ hook: 'onSkillDefault', code: previewCode })] });
 assert.match(rendered, /count \+ oppo.buff\(buff:01004\).count\/\/buff:01003 中毒;buff:01004 流血/);
-assert.ok(check('config.buff(buff:01003).sticky = 1').some(item => item.message.includes('只读')));
+assert.ok(check('config.buff(buff:01003).elapse = 1').some(item => item.message.includes('只读')));
 for (const options of ['', ', count = 2', ', round = 2', ', point = 50', ', value = -30', ', value = 10, valueOp = add', ', round = 3, roundOp = nlt', ', count = 0, round = max(2, 3)', ', round = 2, count = -1']) {
   assert.deepEqual(check(`oppo.attachBuff(1003${options});`), []);
 }

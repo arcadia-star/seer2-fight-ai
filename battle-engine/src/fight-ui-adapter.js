@@ -336,15 +336,15 @@ export function buildPetItemBadges(pet) {
   return items;
 }
 
-function formatBuffTipsText(b) {
+export function formatBuffTipsText(b) {
   let text = String(b.tips || '');
   if (!text) return '';
-  const numVal = b.point ? b.point : (b.value ? b.value : null);
+  const numVal = b.point ? b.point : (b.value ? b.value : (b.count ? b.count : null));
   if (numVal !== null && text.includes('y')) {
-    text = text.replace('y', String(numVal));
+    text = text.replace(/(?<![A-Za-z])y(?![A-Za-z])/g, String(numVal));
   }
   if (b.round > 0 && text.includes('x')) {
-    text = text.replace('x', String(b.round));
+    text = text.replace(/(?<![A-Za-z])x(?![A-Za-z])/g, String(b.round));
   }
   return text;
 }
@@ -363,7 +363,7 @@ export function buildRealBuffData(b) {
   if ((b.value ?? 0) !== 0) {
     meta.push(`数值：${b.value}`);
   }
-  meta.push(b.round > 0 ? `剩余 ${b.round} 回合` : '持续到战斗结束');
+  meta.push(b.elapse === 0 ? '持续到战斗结束' : (b.round > 0 ? `剩余 ${b.round} 回合` : '持续到战斗结束'));
   lines.push(`<font color='#7DD3FC'>${escHtml(meta.join('　'))}</font>`);
   const renderedTips = formatBuffTipsText(b);
   if (renderedTips) {
@@ -567,7 +567,7 @@ export function timelineToFrames(timeline, configStore) {
       frames.push({
         data: buildArenaData(ev.state, configStore),
         change: ev.side === 1 ? { left: 1, right: 0 } : { left: 0, right: 1 },
-        smooth: 1,
+        smooth: 2,
         ...attachLogs([
           `<font color='#FFFFFF'>[${ev.round}]</font> <font color='#38BDF8'>${sideLabel}</font> <font color='#FFFFFF'>换上</font> <font color='#FDE047'>${escHtml(ev.inName)}</font>`,
         ]),
@@ -584,6 +584,7 @@ export function timelineToFrames(timeline, configStore) {
         angerPayment: ev.preAnger !== ev.postCostAnger
           ? { side: ev.side, before: ev.preAnger, after: ev.postCostAnger }
           : null,
+        ...(ev.hpChanges && ev.hpChanges.length ? { hpChanges: ev.hpChanges } : {}),
         move: {
           side: ev.side,
           skill: ev.skillName,

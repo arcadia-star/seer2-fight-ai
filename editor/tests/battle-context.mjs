@@ -90,12 +90,12 @@ export function buffView(read, onWrite = () => {}, {
     const mark = active();
     if (!mark) return 0;
     const old = { ...mark };
-    const amount = (old.count ?? 0) > 0 ? old.count : ((old.point ?? 0) > 0 ? old.point : (!old.sticky ? 1 : 0));
+    const amount = (old.count ?? 0) > 0 ? old.count : ((old.point ?? 0) > 0 ? old.point : 1);
     if ((old.count ?? 0) > 0) mark.count = 0;
     else if ((old.point ?? 0) > 0) mark.point = 0;
     const endReason = reason === 'remove' ? 'remove' : ((old.count ?? 0) > 0 ? 'count' : ((old.point ?? 0) > 0 ? 'point' : 'count'));
     onChange(reason === 'remove' ? 'remove' : 'clear', amount);
-    if (reason === 'remove' || !mark.sticky) disappear(mark, old, endReason);
+    disappear(mark, old, endReason);
     return amount;
   };
   const attach = (options = {}) => {
@@ -134,7 +134,7 @@ export function buffView(read, onWrite = () => {}, {
     return primary;
   };
   const writableFields = ['round', 'count', 'point', 'value'];
-  for (const field of ['round', 'count', 'point', 'value', 'elapse', 'sticky', 'defaultRound', 'maxCount', 'maxPoint', 'roundMerge', 'countMerge', 'pointMerge', 'valueMerge']) {
+  for (const field of ['round', 'count', 'point', 'value', 'elapse', 'defaultRound', 'maxCount', 'maxPoint', 'roundMerge', 'countMerge', 'pointMerge', 'valueMerge']) {
     Object.defineProperty(view, field, { enumerable: true,
       get: () => active()?.[field] ?? 0,
       ...(!writableFields.includes(field) ? {} : { set: value => {
@@ -144,7 +144,7 @@ export function buffView(read, onWrite = () => {}, {
         mark[field] = field === 'count' ? Math.max(0, value) : value;
         onWrite(field, mark[field]);
         if (field === 'round' && mark.round <= 0) disappear(mark, old, 'round');
-        else if ((field === 'count' || field === 'point') && mark[field] <= 0 && !mark.sticky) disappear(mark, old, field);
+        else if ((field === 'count' || field === 'point') && mark[field] <= 0) disappear(mark, old, field);
       } }),
     });
   }
@@ -162,7 +162,7 @@ export function buffView(read, onWrite = () => {}, {
       const old = { ...mark };
       mark[field] -= amount;
       onChange('consume', amount);
-      if (mark[field] <= 0 && !mark.sticky) disappear(mark, old, field);
+      if (mark[field] <= 0) disappear(mark, old, field);
       return amount;
     },
     attach,

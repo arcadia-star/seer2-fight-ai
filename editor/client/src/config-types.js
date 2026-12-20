@@ -7,8 +7,7 @@ export const BUFF_CONFIG_FIELDS = [
   { key: 'id', description: '印记 ID，使用 buff: 标记', type: 'i32', enumType: 'buff' },
   { key: 'name', description: '印记名称', type: 'string' },
   { key: 'elapse', description: '是否随回合流逝（0 永久，1 每回合 -1）', type: 'i32' },
-  { key: 'sticky', description: '是否粘滞（count / point 归零时不消失）', type: 'i32' },
-  { key: 'defaultRound', description: '默认持续回合数（省略 round 施加时使用）', type: 'i32' },
+  { key: 'defaultRound', description: '默认持续回合数（省略 round 施加时使用；永久印记通常为 1）', type: 'i32' },
   { key: 'maxCount', description: '默认最大个数 / 层数上限（0 表示无上限）', type: 'i32' },
   { key: 'maxPoint', description: '默认最大点数上限（0 表示无上限）', type: 'i32' },
   { key: 'roundMerge', description: '重复施加时回合默认合并方式（set 覆盖 / add 叠加 / nlt 取较大），默认 set', type: 'BuffMergeOp' },
@@ -33,6 +32,7 @@ export const SKILL_CONFIG_FIELDS = [
 export const MONSTER_CONFIG_FIELDS = [
   { key: 'id', description: '精灵形态配置 ID', type: 'i32' },
   { key: 'name', description: '精灵名称', type: 'string' },
+  { key: 'evolveFrom', description: '进化自（前向进化形态 ID，0 表示初始形态）', type: 'i32' },
   { key: 'type1', description: '主属性，使用 petType: 标记', type: 'i32', enumType: 'petType' },
   { key: 'type2', description: '副属性，使用 petType: 标记', type: 'i32', enumType: 'petType' },
   { key: 'hp', description: '体力种族值', type: 'i32' },

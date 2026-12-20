@@ -79,7 +79,7 @@ SkillAction（一次技能出手，对应 #onSkillDefault + TurnRecord）
 | `fixed` | 命中 | 命中 | 命中 | 命中（`ignoreShield` 跳过） | 命中 | 否 | 是 |
 | `percent` | 命中 | 命中 | 命中 | 命中（`ignoreShield` 跳过） | 命中 | 否 | 是 |
 | `pure` | **跳过** *(需显式 `channel = pure`)* | **跳过** | **跳过** *(需显式 `channel = pure`)* | **跳过** *(真实伤害穿盾穿吸收)* | 命中 | 否 | 否 |
-| `buff` | 命中 | 跳过 | 命中 | 命中（默认可挡） | 命中 | 否 | 否 |
+| `buff` | **跳过** *(需显式 `channel = buff`)* | **跳过** | 命中 | **跳过** *(印记伤害不吃抵挡/吸收/护盾)* | 命中 | 否 | 否 |
 | `recoil` | **跳过** *(需显式 `channel = recoil`)* | **跳过** | **跳过** *(需显式 `channel = recoil`)* | **跳过** | 命中 | **否** | **否** |
 | `reflect` | **跳过** *(需显式 `channel = reflect`)* | **跳过** | **跳过** *(需显式 `channel = reflect`)* | 命中（`ignoreShield` 跳过） | 命中 | **否** | **否** |
 

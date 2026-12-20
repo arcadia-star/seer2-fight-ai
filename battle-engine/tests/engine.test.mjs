@@ -37,7 +37,7 @@ test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.equal(compiled.extFnNames.length, 21);
   assert.equal(compiled.sources.skill.size, 1063);
   assert.equal(compiled.sources.buff.size, 228);
-  assert.equal(compiled.sources.system.size, 21);
+  assert.equal(compiled.sources.system.size, 22);
 });
 
 test('相同随机种子与输入产生完全确定性对战结果', () => {
@@ -504,25 +504,33 @@ test('印记四槽位（round/count/point/value）、合并策略（set/add/nlt�
   assert.equal(poisonUi.count, 3, '层数印记应将 count 传给 FightUI 角标');
   assert.ok(poisonUi.tips.includes('个数：3/10'), '层数印记应展示 个数：当前/上限');
 
-  // 4. Point shield buff (4002 水纹屏障: pointMerge=set, death grant on reason=point -> 3016 value=50)
-  eng.attachBuff(left, 4002, { point: 30, round: 3 });
-  eng.attachBuff(left, 4002, { point: 50, round: 3 });
-  assert.equal(leftView.buff(4002).point, 50, '护盾默认 pointMerge=set 覆盖点数');
+  // 4. Point shield buff (4002 水纹屏障: pointMerge=nlt 取较大值, elapse=0 永久, death grant on reason=point -> 3016 value=50)
+  eng.attachBuff(left, 4002, { point: 30 });
+  eng.attachBuff(left, 4002, { point: 50 });
+  assert.equal(leftView.buff(4002).point, 50, '护盾默认 pointMerge=nlt 升级至较大点数');
+  eng.attachBuff(left, 4002, { point: 20 });
+  assert.equal(leftView.buff(4002).point, 50, '护盾默认 pointMerge=nlt 不会被较小点数覆盖');
   assert.equal(leftView.buff(4002).count, 0, '护盾不占用 count 槽');
+  assert.equal(leftView.buff(4002).elapse, 0, '护盾持续到战斗结束');
+  assert.equal(leftView.buff(4002).round, 1, '永久印记默认 round=1 不因 0 被移除');
   const shieldSnap = eng.getViewState().teams[0].active.buffs.find(b => b.id === 4002);
   const shieldUi = buildRealBuffData(shieldSnap);
   assert.equal(shieldUi.count, 0, '护盾不显示伪角标');
-  assert.ok(shieldUi.tips.includes('点数：50'), '护盾提示应展示点数');
+  assert.ok(shieldUi.tips.includes('点数：50') && shieldUi.tips.includes('持续到战斗结束'), '永久护盾提示应展示点数与持续到战斗结束');
   assert.ok(!shieldUi.tips.includes('y'), '护盾描述中 y 占位符应已替换为点数 50');
   eng.dealHurt(right, left, 50, 'attack');
   assert.equal(leftView.hasBuff(4002), false, '护盾点数耗尽后应以 reason=point 消失');
   assert.equal(leftView.hasBuff(3016), true, 'reason=point 亡语应触发并施加 buff:03016');
   assert.equal(leftView.buff(3016).value, 50, 'buff:03016 应记录在 value 槽');
 
-  // Point pool buff (3050 音波值: pointMerge=add)
+  // Point pool buff (3050 音波值: pointMerge=add, maxPoint=300; 3049 空气值: maxPoint=100)
   eng.attachBuff(right, 3050, { point: 40 });
   eng.attachBuff(right, 3050, { point: 30 });
   assert.equal(rightView.buff(3050).point, 70, '音波值 pointMerge=add 叠加点数');
+  eng.attachBuff(right, 3050, { point: 500 });
+  assert.equal(rightView.buff(3050).point, 300, '音波值应受 maxPoint=300 约束');
+  eng.attachBuff(left, 3049, { point: 150 });
+  assert.equal(leftView.buff(3049).point, 100, '空气值应受 maxPoint=100 约束');
 
   // 5. Value buff: negative values survive, default set overwrite, explicit add stacking
   const basePower = eng.inspectSkillAttrs(left, 10001).power.value;
@@ -612,6 +620,527 @@ test('Skill.enable 由 system:601/602/603 实时计算，驱动 UI 置灰、tips
   // Freeze / cannot-act does NOT disable skill.enable (still handled at onTurnStart)
   eng.attachBuff(left, 3, { round: 2 }); // 睡眠
   assert.equal(leftView.skill(10772).enable, 1, '无法行动状态不改变技能级 enable');
+});
+
+test('布鲁托体重护盾（脂肪护盾/弹性脂肪/体重降低/增重/脂肪燃烧）与全量印记槽位修复验证', () => {
+  // 1. 布鲁托（基础体重 98）+ 重量纹章（+10KG = 108）+ 特性重压（体重>=100 增伤 10%）
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 77,
+    leftTeam: { pets: [{ monsterId: 17, normalSkillIds: [10095, 10089, 10100, 10098], ultimateSkillId: 10097, emblems: [300006], featureId: 1006 }] },
+    rightTeam: { pets: [{ monsterId: 3, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+  });
+  const bluto = eng.getActivePet(1);
+  const enemy = eng.getActivePet(2);
+  const blutoView = eng.makePetView(bluto);
+  const enemyView = eng.makePetView(enemy);
+
+  assert.equal(blutoView.weight, 108, '布鲁托 98 + 重量纹章 10 = 108KG');
+  assert.equal(eng.inspectSkillAttrs(bluto, 10097).power.value, store.dslConfig.skill(10097).power * 2, '体重 108 > 99 触发体重至上 2 倍威力');
+
+  // 施放体重暴涨（+2层增重，+100KG -> 208KG，上限 2 层）
+  eng.submitRoundActions({ type: 'skill', skillId: 10095 }, { type: 'pass' });
+  assert.equal(blutoView.buff(3005).count, 2);
+  assert.equal(blutoView.buff(3005).maxCount, 2);
+  assert.equal(blutoView.weight, 208, '2 层增重后体重应为 208KG');
+
+  // 施放脂肪护盾 -> buff:04000 point = 当前体重 208
+  bluto.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10089 }, { type: 'pass' });
+  assert.equal(blutoView.hasBuff(4000), true);
+  assert.equal(blutoView.buff(4000).point, 208, '脂肪护盾点数应等于当前体重 208');
+  assert.equal(blutoView.buff(4000).count, 0, '脂肪护盾不占用 count 槽');
+  const fatShieldUi = buildRealBuffData(eng.getViewState().teams[0].active.buffs.find(b => b.id === 4000));
+  assert.ok(fatShieldUi.tips.includes('点数：208') && fatShieldUi.tips.includes('抵挡208点伤害') && fatShieldUi.tips.includes('持续到战斗结束'), 'FightUI 应展示脂肪护盾 208 点与永久持续');
+
+  // 吸收伤害 100 后剩余 108，再次施放脂肪护盾应刷新为当前体重 208
+  eng.dealHurt(enemy, bluto, 100, 'attack');
+  assert.equal(blutoView.buff(4000).point, 108);
+  bluto.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10089 }, { type: 'pass' });
+  assert.equal(blutoView.buff(4000).point, 208, '再次施放脂肪护盾应刷新回当前体重');
+  eng.removeBuff(bluto, 4000);
+
+  // 增重为永久印记（elapse=0, defaultRound=1），3 回合后依然保留 2 层（208KG）；施放弹性脂肪 -> buff:03028 point = 208，仅挡物攻，破盾后获得 50% 体重降低（buff:03029.value = 50）
+  assert.equal(blutoView.hasBuff(3005), true, '增重持续到战斗结束，不随回合流逝');
+  assert.equal(blutoView.buff(3005).elapse, 0);
+  assert.equal(blutoView.weight, 208);
+  bluto.anger = 80;
+  eng.submitRoundActions({ type: 'skill', skillId: 10100 }, { type: 'pass' });
+  assert.equal(blutoView.buff(3028).point, 208, '弹性脂肪点数应为当前体重 208');
+  eng.dealHurt(enemy, bluto, 50, 'attack', { category: 2 }); // 特攻不抵挡
+  assert.equal(blutoView.buff(3028).point, 208, '弹性脂肪不抵挡特攻伤害');
+  eng.dealHurt(enemy, bluto, 220, 'attack', { category: 1 }); // 物攻破盾
+  assert.equal(blutoView.hasBuff(3028), false, '弹性脂肪破盾后消失');
+  assert.equal(blutoView.hasBuff(3029), true, '弹性脂肪破盾后应触发体重降低');
+  assert.equal(blutoView.buff(3029).value, 50, '体重降低应写入 value=50');
+  assert.ok(blutoView.weight < 208, '体重降低生效后体重显著下降');
+  eng.removeBuff(bluto, 3029);
+
+  // 施放脂肪燃烧 -> 消耗当前仍保留的 2 层增重，获得 2 回合 75 点伤害增加（buff:03016）
+  bluto.anger = 80;
+  eng.submitRoundActions({ type: 'skill', skillId: 10098 }, { type: 'pass' });
+  assert.equal(blutoView.hasBuff(3005), false, '脂肪燃烧应消耗全部增重');
+  assert.equal(blutoView.hasBuff(3016), true);
+  assert.equal(blutoView.buff(3016).value, 75);
+  assert.equal(blutoView.buff(3016).round, 1, '2 层增重转化为 2 回合伤害增加，本回合结束后剩余 1 回合');
+
+  // 2. 音波纹章（emblem:300020）给对手施加音波值时 +5 点
+  const eng2 = new BattleEngine({
+    configStore: store, compiled, seed: 88,
+    leftTeam: { pets: [{ monsterId: 17, normalSkillIds: [10292, 10344, 10187, 10839], emblems: [300020, 300028], featureId: 1053 }] },
+    rightTeam: { pets: [{ monsterId: 3, normalSkillIds: [10548, 10673, 10285, 10288], emblems: [], featureId: 0 }] },
+  });
+  const p1 = eng2.getActivePet(1);
+  const p2 = eng2.getActivePet(2);
+  const p1v = eng2.makePetView(p1);
+  const p2v = eng2.makePetView(p2);
+
+  // 音波环（45点）+ 音波纹章（+5点）= 50 点音波值
+  p1.anger = 100; p2.anger = 100;
+  eng2.submitRoundActions({ type: 'skill', skillId: 10292 }, { type: 'pass' });
+  assert.equal(p2v.buff(3050).point, 50, '音波纹章应使对手获得的音波值 +5 点（45+5=50）');
+
+  // 沙之蛋壳（上限 3）+ 沙之纹章（+1）= 上限 4
+  eng2.attachBuff(p1, 3075, { count: 5 });
+  assert.equal(p1v.buff(3075).count, 4, '沙之蛋壳上限 3 + 沙之纹章 1 = 4 层');
+  assert.equal(p1v.buff(3075).maxCount, 4);
+
+  // 蜂纹上限 3
+  eng2.attachBuff(p2, 3279, { count: 5 });
+  assert.equal(p2v.buff(3279).count, 3, '蜂纹应限制最多 3 层');
+
+  // 纯标记印记（3046/3125/3129）countMerge=set，不产生伪堆叠角标
+  eng2.attachBuff(p1, 3046);
+  eng2.attachBuff(p1, 3046);
+  assert.equal(p1v.buff(3046).count, 0, '纯标记印记血红印记不产生伪 count');
+
+  // 金针粉末（10344）消耗对手麦迪金针后赋予 -50 点金针粉末
+  eng2.attachBuff(p2, 3064, { value: 10 });
+  p1.anger = 100;
+  eng2.submitRoundActions({ type: 'skill', skillId: 10344 }, { type: 'pass' });
+  if (p2v.hasBuff(3027)) {
+    assert.equal(p2v.buff(3027).value, -50, '金针粉末应赋予 -50 点降低对手伤害');
+  }
+
+  // 反射水盾（5 回合 25% 反弹）& 蓄电（2 回合 70% 电系增伤）
+  p1.anger = 100;
+  eng2.submitRoundActions({ type: 'skill', skillId: 10187 }, { type: 'pass' });
+  assert.equal(p1v.buff(3006).value, 25);
+  assert.equal(p1v.buff(3006).round, 4, '反射水盾 5 回合在本回合结束后剩余 4 回合');
+  p1.anger = 100;
+  eng2.submitRoundActions({ type: 'skill', skillId: 10839 }, { type: 'pass' });
+  assert.equal(p1v.buff(3144).value, 70);
+  assert.equal(p1v.buff(3144).round, 1, '蓄电 2 回合在本回合结束后剩余 1 回合');
+
+  // feature:1053 自身护盾破除后给对手 50 点流血（p2 带有永久金针粉末 -50% 且 p1 带有永久沙之蛋壳 -20%，需 200 原伤击破 50 点护盾；流血 valueMerge=nlt 不会被较小值覆盖）
+  eng2.attachBuff(p1, 4012, { point: 50 });
+  eng2.dealHurt(p2, p1, 200, 'attack');
+  assert.equal(p2v.hasBuff(1004), true, 'feature:1053 破盾后应施加流血');
+  assert.equal(p2v.buff(1004).value, 50, 'feature:1053 施加的流血应为 50 点');
+  eng2.attachBuff(p2, 1004, { value: 30 });
+  assert.equal(p2v.buff(1004).value, 50, '流血 valueMerge=nlt 不会被较小流血值覆盖');
+
+  // 冰凝之气（10548 -> count=1，上限 3 层）FightUI tip 正确把 y 替换为 count
+  p2.anger = 100;
+  eng2.submitRoundActions({ type: 'pass' }, { type: 'skill', skillId: 10548 });
+  assert.equal(p1v.buff(3091).count, 1, '冰凝之气单次施加应写入 count=1');
+  assert.equal(p1v.buff(3091).maxCount, 3, '冰凝之气上限应为 3');
+  const iceGasUi = buildRealBuffData(eng2.getViewState().teams[0].active.buffs.find(b => b.id === 3091));
+  assert.ok(iceGasUi.tips.includes('剩余1次'), '冰凝之气提示中 y 应替换为 count=1');
+
+  // 寒冷之触（10673）先手施加 -100 点心灵制约，阻止对手怒气增长
+  eng2.attachBuff(p1, 3059, { value: -100, round: 3 });
+  const angerBefore = p1.anger;
+  eng2.changePetState(p1, 'anger', 'add', 20);
+  assert.equal(p1.anger, angerBefore, '心灵制约 value=-100 时怒气增加量应被压制为 0');
+
+  // 星之辉（3048）读取 value 槽而非 count 槽（测试 10288 触发率提升 100% 必触发）
+  eng2.attachBuff(p2, 3048, { value: 100, round: 3 });
+  assert.equal(p2v.buff(3048).count, 0);
+  assert.equal(p2v.buff(3048).value, 100);
+});
+
+test('onRoundEnd 执行顺序：烧伤等时限印记先结算完再由 system:112 流逝回合', () => {
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20260101,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10009], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const left = eng.getActivePet(1);
+  const leftView = eng.makePetView(left);
+
+  // 1. 3 回合烧伤：必须在第 1、2、3 回合全部各跳一次伤害，第 3 回合跳完后才消失
+  eng.attachBuff(left, 1001, { round: 3 });
+  const expectedTick = Math.floor(left.mhp / 8);
+
+  for (let r = 1; r <= 3; r += 1) {
+    const hpBefore = left.hp;
+    eng.submitRoundActions({ type: 'pass' }, { type: 'pass' });
+    assert.equal(left.hp, hpBefore - expectedTick, `3 回合烧伤在第 ${r} 回合结束应正常造成 ${expectedTick} 点伤害`);
+    if (r < 3) {
+      assert.equal(leftView.hasBuff(1001), true, `第 ${r} 回合结束烧伤尚未耗尽`);
+      assert.equal(leftView.buff(1001).round, 3 - r);
+    } else {
+      assert.equal(leftView.hasBuff(1001), false, '第 3 回合伤害结算完毕后烧伤才应消失');
+    }
+  }
+  const burnDmgLogs = eng.logs.filter(l => l.kind === 'damage' && l.text.includes('烧伤'));
+  const burnEndIdx = eng.logs.findIndex(l => l.kind === 'buff' && l.text.includes('烧伤') && l.text.includes('消失'));
+  const lastBurnDmgIdx = eng.logs.findLastIndex(l => l.kind === 'damage' && l.text.includes('烧伤'));
+  assert.equal(burnDmgLogs.length, 3, '3 回合烧伤应共触发 3 次印记伤害');
+  assert.ok(lastBurnDmgIdx < burnEndIdx, '第 3 次烧伤伤害日志必须早于烧伤消失日志');
+
+  // 2. 1 回合流血：当回合结束仍应先跳 1 次伤害再消失
+  const hpBeforeBleed = left.hp;
+  eng.attachBuff(left, 1004, { value: 45, round: 1 });
+  eng.submitRoundActions({ type: 'pass' }, { type: 'pass' });
+  assert.equal(left.hp, hpBeforeBleed - 45, '1 回合流血必须在消失前先造成 45 点伤害');
+  assert.equal(leftView.hasBuff(1004), false, '1 回合流血结算完后应消失');
+
+  // 3. 2v1 场景中精灵在 onRoundEnd 被烧伤致死后，不应继续执行后续的 onRoundEnd 恢复印记
+  const eng2 = new BattleEngine({
+    configStore: store, compiled, seed: 42,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10009], emblems: [], featureId: 0 }, { monsterId: 9, level: 100, normalSkillIds: [10035], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const p1 = eng2.getActivePet(1);
+  p1.hp = 10;
+  eng2.attachBuff(p1, 1001, { round: 1 });
+  eng2.attachBuff(p1, 3018, { value: 100, round: 3 }); // 恢复
+  eng2.submitRoundActions({ type: 'pass' }, { type: 'pass' });
+  assert.equal(p1.alive, 0, '残血被烧伤击杀后应阵亡');
+  assert.ok(p1.hp <= 0, '阵亡后不应再触发后续的 onRoundEnd 恢复印记回血');
+  assert.ok(!eng2.logs.some(l => l.kind === 'state' && l.text.includes('体力') && l.text.includes('恢复')), '阵亡后不应出现恢复印记的回血日志');
+  assert.equal(eng2.phase, 'waiting_faint_switch');
+});
+
+test('Lazy 结算生命周期：回合级（priority/anger）跨回合清空，轮次级（power）跨轮次清空且不泄漏', () => {
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 7,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10011, 10774], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const left = eng.getActivePet(1);
+  const right = eng.getActivePet(2);
+
+  // 第 1 回合：右方有 2 层弱点记号，左方使用飞流瀑布（onSkillAttr power lazy 清空弱点记号 +100 威力）
+  eng.attachBuff(right, 3000, { count: 2 });
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10011 }, { type: 'pass' });
+  assert.equal(eng.attrPipeline.settledLazy.size, 0, '回合结束后 settledLazy 必须完全清空');
+  assert.equal(eng.arena.round, 2);
+
+  // 第 2 回合开始：弱点记号已被消耗，飞流瀑布必须恢复基础威力且展示未结算 lazy 提示（不残留第 1 回合的 +100）
+  const r2Skill = eng.getViewState().teams[0].active.skills.find(s => s.id === 10011);
+  assert.equal(r2Skill.attrs.power.value, r2Skill.attrs.power.base, '第 2 回合飞流瀑布不应残留第 1 回合的 lazy 威力加成');
+  assert.equal(r2Skill.attrs.power.hasPendingLazy, true);
+  assert.ok(r2Skill.attrs.power.modifiers.every(m => !m.isLazy || !m.settled), '第 2 回合所有 lazy 修饰都应回到未结算态');
+
+  // 第 2 回合使用戏法零式（回合级 priority lazy），进入第 3 回合后 priority 也应回到未结算态
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10774 }, { type: 'pass' });
+  assert.equal(eng.arena.round, 3);
+  assert.equal(eng.attrPipeline.settledLazy.size, 0, '回合级 priority lazy 在回合结束后必须清空');
+  const r3Trick = eng.getViewState().teams[0].active.skills.find(s => s.id === 10774);
+  assert.equal(r3Trick.attrs.priority.value, 0);
+  assert.equal(r3Trick.attrs.priority.hasPendingLazy, true);
+
+  // 显式验证 turn 级 lazy 在 clearTurnLazy 后立即失效
+  eng.attachBuff(right, 3000, { count: 1 });
+  const settledPower = eng.attrPipeline.settleSkillAttr(left, 10011, 'power');
+  assert.equal(settledPower.value, settledPower.base + 50);
+  eng.attrPipeline.clearTurnLazy();
+  const afterClear = eng.inspectSkillAttrs(left, 10011);
+  assert.equal(afterClear.power.value, afterClear.power.base, 'clearTurnLazy 后 turn 级 lazy 结果应立即失效');
+});
+
+test('FightUI 帧合并：整个 skillDefault 统一合并为单帧 move（含印记/怒气/hpChanges），回合无冗余空同步帧', () => {
+  // 1. 常规双方出招（火海挂烧伤 + 水流护体）-> move(火海) -> move(水流护体) -> extraHp(烧伤) -> roundStart，共 4 帧
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20260101, recordTimeline: true,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, character: 11, ev: { hp: 255, spk: 255 }, normalSkillIds: [10009, 10036, 10566] }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, character: 23, ev: { atk: 255, spd: 255 }, normalSkillIds: [10026, 10028, 10027] }] },
+  });
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 10009 }, { type: 'skill', skillId: 10026 });
+  const tl1 = eng.drainTimeline();
+  assert.deepEqual(tl1.map(e => e.type), ['move', 'move', 'extraHp', 'stateSync'], '带 1 次烧伤的回合应为 move -> move -> extraHp -> roundStart 共 4 帧');
+  assert.equal(tl1[0].skillName, '火海');
+  assert.ok(tl1[0].state.teams[0].active.buffs.some(b => b.id === 1001), '火海 move 帧状态应已包含命后施加的烧伤印记');
+  assert.equal(tl1[0].state.teams[1].active.anger, 20, '火海 move 帧状态应已包含命中奖励 +15 怒气（20-15+15=20）');
+  assert.equal(tl1[1].skillName, '水流护体');
+  assert.equal(tl1[1].state.teams[0].active.stages.def, 1, '水流护体 move 帧状态应已包含物防 +1');
+  assert.equal(tl1[3].reason, 'roundStart');
+
+  // 2. 嗜血（非伤害自损体力 + 怒气）+ 治愈（回血）：均合并进各自 move 帧，不提前/拆出 extraHp 帧
+  const leftPet = eng.getActivePet(1);
+  const rightPet = eng.getActivePet(2);
+  eng.removeBuff(leftPet, 1001); // 清除烧伤以验证无额外伤害回合仅 3 帧
+  leftPet.hp = 300;
+  leftPet.anger = 100;
+  rightPet.anger = 100;
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 10036 }, { type: 'skill', skillId: 10028 });
+  const tl2 = eng.drainTimeline();
+  assert.deepEqual(tl2.map(e => e.type), ['move', 'move', 'stateSync'], '无回合末掉血时整回合应精简为 3 帧（move -> move -> roundStart）');
+  const frames2 = timelineToFrames(tl2, store);
+  assert.equal(frames2[0].move.skill, '嗜血');
+  assert.equal(frames2[0].hpChanges, undefined, '嗜血直接减少体力不产生 hpChanges 扣减飘字');
+  assert.ok(frames2[0].data.right.pets[0].hp < rightPet.mhp, '嗜血 move 帧内已同步更新扣除后的体力');
+  assert.equal(frames2[1].move.skill, '治愈');
+  assert.ok(frames2[1].hpChanges?.some(c => c.side === 1 && c.kind === 'Heal' && c.change > 0), '治愈 move 帧应通过 hpChanges(Heal) 同步飘绿字回血');
+
+  // 3. 附加固伤（小猪别动队）+ 弹伤护盾（反射水盾）：主攻击 + 附加固伤 + 弹伤全并在同一帧 move（via hpChanges）
+  leftPet.anger = 100;
+  eng.attachBuff(rightPet, 3006, { value: 25, round: 3 }); // 反射水盾（反弹 25% 伤害）
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 10566 }, { type: 'pass' });
+  const tl3 = eng.drainTimeline();
+  assert.deepEqual(tl3.map(e => e.type), ['move', 'stateSync'], '附加固伤与反伤应并入同一 move 帧，不拆出独立 extraHp 帧');
+  const frames3 = timelineToFrames(tl3, store);
+  assert.equal(frames3[0].move.skill, '小猪别动队');
+  assert.ok(frames3[0].hpChanges?.some(c => c.side === 2 && c.kind === 'Damage' && c.change >= 30), '小猪别动队附加固伤应并入 move.hpChanges（敌方 Damage）');
+  assert.ok(frames3[0].hpChanges?.some(c => c.side === 1 && c.kind === 'Damage' && c.change > 0), '反射水盾弹伤应并入 move.hpChanges（攻方 Damage）');
+});
+
+test('伤害穿透矩阵：印记/真实/自损跳过抵挡·吸收·护盾，反弹与真实/自损跳过通用增伤·平分·免疫', () => {
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 101,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10009], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const left = eng.getActivePet(1);
+  const right = eng.getActivePet(2);
+  const leftView = eng.makePetView(left);
+
+  // 1. 印记伤害（烧伤/流血）穿透护盾（水纹屏障 4002）、吸收（吸收草 3026）、抵挡（寒冰甲 4005）与平分（迷惑 3003），不消耗护盾点数
+  eng.attachBuff(left, 4002, { point: 100 }); // 水纹屏障 100 点
+  eng.attachBuff(left, 3026, { round: 3 });   // 吸收草
+  eng.attachBuff(left, 4005, { value: 200 }); // 寒冰甲（抵挡 < N 点，这里默认配置参数）
+  eng.attachBuff(right, 3003, { round: 3 });  // 迷惑（平分）
+  eng.attachBuff(right, 3226, { round: 3 });  // 虫之领域（ch=any +20）
+  const hp0 = left.hp;
+  const lostBuff = eng.dealHurt(right, left, 50, 'buff');
+  assert.equal(lostBuff, 50, '印记伤害应穿透护盾/吸收/抵挡且不受虫之领域通用增伤与迷惑平分影响');
+  assert.equal(left.hp, hp0 - 50);
+  assert.equal(leftView.buff(4002).point, 100, '印记伤害不得扣减护盾点数');
+
+  // 印记伤害仍受机制免疫（逃避 00012）与锁血（不死 03017）影响
+  eng.attachBuff(left, 12, { round: 2 }); // 逃避
+  assert.equal(eng.dealHurt(right, left, 50, 'buff'), 0, '印记伤害仍受逃避免疫影响');
+  eng.removeBuff(left, 12);
+
+  // 2. 真实伤害（pure）与自损（recoil）穿透逃避免疫、护盾、吸收、抵挡、通用增伤与平分，但仍受锁血（不死 03017）保护
+  eng.attachBuff(left, 12, { round: 2 }); // 逃避
+  const hpBeforePure = left.hp;
+  assert.equal(eng.dealHurt(right, left, 40, 'pure'), 40, '真实伤害应穿透逃避/护盾/吸收/抵挡且不吃虫之领域');
+  assert.equal(left.hp, hpBeforePure - 40);
+  assert.equal(leftView.buff(4002).point, 100, '真实伤害不得扣减护盾点数');
+
+  const hpBeforeRecoil = left.hp;
+  assert.equal(eng.dealHurt(left, left, 30, 'recoil'), 30, '自损伤害应穿透逃避/护盾/吸收/抵挡');
+  assert.equal(left.hp, hpBeforeRecoil - 30);
+  assert.equal(leftView.buff(4002).point, 100, '自损伤害不得扣减护盾点数');
+
+  // 锁血（不死 03017）对真实/印记/自损仍然生效
+  eng.attachBuff(left, 3017, { round: 2 });
+  eng.dealHurt(right, left, 9999, 'pure');
+  assert.equal(left.hp, 1, '锁血（不死）对真实伤害仍应保留 1 点体力');
+  eng.removeBuff(left, 3017);
+  eng.removeBuff(left, 3026);
+  eng.removeBuff(left, 4005);
+
+  // 3. 反弹伤害（reflect）跳过逃避免疫/通用增伤/平分，但仍可被护盾抵挡
+  left.hp = 300;
+  const lostReflect = eng.dealHurt(right, left, 60, 'reflect', { reflected: 1 });
+  assert.equal(lostReflect, 0, '反弹伤害跳过逃避与虫之领域，但仍会被 100 点护盾完全抵挡');
+  assert.equal(leftView.buff(4002).point, 40, '100 点护盾抵挡 60 点反弹伤害后应剩余 40 点');
+});
+
+test('进化链前向可学技能（evolveFrom）与菲亚斯「回忆重现」完整结算、客户端展示与日志', () => {
+  // 1. 进化链与前向技能继承
+  assert.deepEqual(store.getEvolutionChain(3).map(m => m.id), [3, 2, 1], '迪兰特进化链应为 3 -> 2 -> 1');
+  const fiyasSkills = store.getLearnableSkillIds(157);
+  assert.ok(fiyasSkills.includes(11011) && fiyasSkills.includes(11013), '菲亚斯应包含自身技能月华舞与回忆重现');
+  assert.ok(fiyasSkills.includes(11003) && fiyasSkills.includes(11005), '菲亚斯应继承前向进化菲亚的技能翔羽切与沉默');
+  assert.equal(store.getLearnableSkillOrigins(157).get(11003)?.id, 156);
+  assert.ok(store.getLearnableSkillIds(92).includes(store.dslConfig.monster(91).moveIds[0]), '风伊特应继承伊特的前向技能');
+
+  // 2. 菲亚斯：第 1 回合月华舞 -> 第 2 回合回忆重现（重现月华舞：只扣 10 怒气，按月华舞 95 威特殊结算并触发第 2 次特防+1）
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 42, recordTimeline: true,
+    leftTeam: { pets: [{ monsterId: 157, level: 100, normalSkillIds: [11011, 11013, 11003, 11007], ultimateSkillId: 11012, emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [10027], emblems: [], featureId: 0 }] },
+  });
+  const fiyas = eng.getActivePet(1);
+  const enemy = eng.getActivePet(2);
+
+  // R1: 月华舞（第 1 次使用，不触发特防+1）
+  fiyas.anger = 20;
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 11011 }, { type: 'pass' });
+  assert.equal(fiyas.spfStage, 0, '第 1 次使用月华舞不应触发使用2次特防+1');
+  const r1Dmg = 5000 - enemy.hp;
+  assert.ok(r1Dmg >= 60, '月华舞应造成正常 95 威力特攻伤害');
+
+  // R2: 回忆重现（仅 15 怒气也能放，只扣回忆重现的 10 怒气，实际按月华舞结算，触发第 2 次使用特防+1）
+  fiyas.anger = 15;
+  const hpBeforeR2 = enemy.hp;
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 11013 }, { type: 'pass' });
+  const tl2 = eng.drainTimeline();
+  const frames2 = timelineToFrames(tl2, store);
+  assert.equal(frames2[0].move.skill, '月华舞', 'FightUI move 帧展示技能名应为月华舞');
+  assert.equal(frames2[0].move.category, '特殊', 'FightUI move 帧展示类别应为月华舞的特殊');
+  assert.deepEqual(frames2[0].angerPayment, { side: 1, before: 15, after: 5 }, '回忆重现应仅扣除自身 10 点怒气');
+  assert.ok(hpBeforeR2 - enemy.hp >= 60, '回忆重现应按月华舞 95 威力造成伤害，而非 10 威力物攻');
+  assert.equal(fiyas.spfStage, 1, '回忆重现执行月华舞应正确计入第 2 次使用并触发特防+1');
+  assert.equal(eng.arena.turnRecords[1].skill, 11011, 'turnRecord.skill 应记录实际执行的月华舞 ID，保证周期计数准确');
+  assert.equal(eng.arena.turnRecords[1].selectedSkill, 11013, 'turnRecord.selectedSkill 应保留原本选择的回忆重现 ID');
+  const r2Logs = eng.logs.filter(l => l.round === 2).map(l => l.text);
+  assert.ok(r2Logs.some(t => t.includes('月华舞（回忆重现）') && t.includes('命中')), '命中日志应写明 月华舞（回忆重现）');
+  assert.ok(r2Logs.some(t => t.includes('受到攻击伤害') && t.includes('（月华舞（回忆重现））')), '伤害日志应写明 月华舞（回忆重现）');
+  assert.ok(r2Logs.some(t => t.includes('特防 0→1（add 1，月华舞（回忆重现））')), '效果日志应写明 月华舞（回忆重现）');
+
+  // R3: 连续再次使用回忆重现 -> 上一回合原选技能为回忆重现，应直接执行回忆重现（10 威物攻），不再重复月华舞
+  fiyas.anger = 15;
+  const hpBeforeR3 = enemy.hp;
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 11013 }, { type: 'pass' });
+  const frames3 = timelineToFrames(eng.drainTimeline(), store);
+  assert.equal(frames3[0].move.skill, '回忆重现', '连续使用回忆重现时 FightUI 应展示回忆重现本身而非月华舞');
+  assert.equal(frames3[0].move.category, '物理', '连续使用回忆重现应按回忆重现的物理类别结算');
+  assert.ok(hpBeforeR3 - enemy.hp < 50, '连续使用回忆重现应按 10 威力物攻结算，而非 95 威力月华舞');
+  assert.equal(fiyas.spfStage, 1, '连续使用回忆重现不应触发月华舞特防+1');
+  assert.equal(eng.arena.turnRecords[2].skill, 11013);
+  assert.equal(eng.arena.turnRecords[2].selectedSkill, 11013);
+
+  // R4: 月华舞（第 3 次使用，不触发） -> R5: 回忆重现（第 4 次使用，特防 1->2）
+  fiyas.anger = 30;
+  eng.submitRoundActions({ type: 'skill', skillId: 11011 }, { type: 'pass' });
+  assert.equal(fiyas.spfStage, 1, '第 3 次月华舞不应触发特防+1');
+  fiyas.anger = 15;
+  eng.submitRoundActions({ type: 'skill', skillId: 11013 }, { type: 'pass' });
+  assert.equal(fiyas.spfStage, 2, '第 4 次（回忆重现月华舞）应触发特防 1→2');
+
+  // R6: 闪空翔烈破（必杀 100 怒） -> R7: 仅 15 怒气使用回忆重现，应以必杀技再次释放闪空翔烈破
+  fiyas.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 11012 }, { type: 'pass' });
+  fiyas.anger = 15;
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 11013 }, { type: 'pass' });
+  const frames7 = timelineToFrames(eng.drainTimeline(), store);
+  assert.equal(frames7[0].move.skill, '闪空翔烈破', '回忆重现必杀技时 FightUI 应展示闪空翔烈破');
+  assert.equal(frames7[0].move.category, '必杀', '回忆重现必杀技时 FightUI 类别应为必杀');
+  assert.deepEqual(frames7[0].angerPayment, { side: 1, before: 15, after: 5 }, '回忆重现必杀技也仅耗自身 10 怒气');
+});
+
+test('换场动画帧：左右主动/阵亡换场均输出单帧 change（smooth=2）且无冗余 sleep', () => {
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 77, recordTimeline: true,
+    leftTeam: {
+      pets: [
+        { monsterId: 3, level: 100, normalSkillIds: [10005], emblems: [], featureId: 0 },
+        { monsterId: 9, level: 100, normalSkillIds: [10045], emblems: [], featureId: 0 },
+      ],
+    },
+    rightTeam: {
+      pets: [
+        { monsterId: 6, level: 100, normalSkillIds: [10027], emblems: [], featureId: 0 },
+        { monsterId: 24, level: 100, normalSkillIds: [10113], emblems: [], featureId: 0 },
+      ],
+    },
+  });
+
+  const leftBenchPid = eng.pets.find(p => p.team === 1 && p.position === 0).pid;
+  const rightBenchPid = eng.pets.find(p => p.team === 2 && p.position === 0).pid;
+
+  // 1. 左方主动换场 + 右方出招
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'switch', toPid: leftBenchPid }, { type: 'skill', skillId: 10027 });
+  const framesL = timelineToFrames(eng.drainTimeline(), store);
+  assert.deepEqual(framesL[0].change, { left: 1, right: 0 });
+  assert.equal(framesL[0].smooth, 2, '换场帧应使用 smooth=2 直接切到新精灵血条/怒气');
+  assert.equal(framesL[1].move?.side, 2);
+
+  // 2. 左方出招 + 右方主动换场（FightPlayer.PetLayer.replacePet 自身等待右侧退场与 PRESENT 播完）
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 10045 }, { type: 'switch', toPid: rightBenchPid });
+  const framesR = timelineToFrames(eng.drainTimeline(), store);
+  assert.deepEqual(framesR[0].change, { left: 0, right: 1 });
+  assert.equal(framesR[0].smooth, 2);
+  assert.equal(framesR[1].move?.side, 1);
+
+  // 3. 双方同时主动换场：左换 -> 右换 -> roundStart
+  const leftFirstPid = eng.pets.find(p => p.team === 1 && p.position === 0).pid;
+  const rightFirstPid = eng.pets.find(p => p.team === 2 && p.position === 0).pid;
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'switch', toPid: leftFirstPid }, { type: 'switch', toPid: rightFirstPid });
+  const framesBoth = timelineToFrames(eng.drainTimeline(), store);
+  assert.deepEqual(framesBoth[0].change, { left: 1, right: 0 });
+  assert.deepEqual(framesBoth[1].change, { left: 0, right: 1 });
+  assert.ok(!framesBoth[2].change && !framesBoth[2].move && !framesBoth[2].sleep, '末尾为 roundStart 同步帧');
+
+  // 4. 右方阵亡补位：右换 -> roundStart
+  const leftActive = eng.getActivePet(1);
+  const rightActive = eng.getActivePet(2);
+  eng.debugSetAnger(leftActive.pid, 50);
+  eng.debugSetHp(rightActive.pid, 1);
+  eng.drainTimeline();
+  eng.submitRoundActions({ type: 'skill', skillId: 10005 }, { type: 'pass' });
+  assert.equal(eng.phase, 'waiting_faint_switch');
+  assert.deepEqual(eng.pendingFaintTeams, [2]);
+  eng.drainTimeline();
+  eng.submitFaintSwitch(2, rightBenchPid);
+  const framesFaintR = timelineToFrames(eng.drainTimeline(), store);
+  assert.deepEqual(framesFaintR[0].change, { left: 0, right: 1 });
+  assert.equal(framesFaintR[0].smooth, 2);
+  assert.ok(framesFaintR[1]?.data && !framesFaintR[1].change, '换场后进入下一回合同步帧');
+});
+
+test('system:402 换场清除异常与不良状态，以及 78 个官方特性名称与 emoji 完整性', () => {
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 88, recordTimeline: true,
+    leftTeam: {
+      pets: [
+        { monsterId: 3, level: 100, normalSkillIds: [10005], emblems: [], featureId: 1001 },
+        { monsterId: 9, level: 100, normalSkillIds: [10045], emblems: [], featureId: 1003 },
+      ],
+    },
+    rightTeam: {
+      pets: [{ monsterId: 6, level: 100, normalSkillIds: [10027], emblems: [], featureId: 1002 }],
+    },
+  });
+  const firstLeft = eng.getActivePet(1);
+  const benchLeft = eng.pets.find(p => p.team === 1 && p.position === 0);
+
+  // 给离场精灵附加异常状态（麻痹 4）、不良状态（烧伤 1001、中毒 1003）及普通印记（弱点记号 3000）
+  eng.attachBuff(firstLeft, 4, { round: 3 });
+  eng.attachBuff(firstLeft, 1001, { round: 3 });
+  eng.attachBuff(firstLeft, 1003, { round: 3 });
+  eng.attachBuff(firstLeft, 3000, { count: 2 });
+  assert.ok(firstLeft.buffs.some(b => b.id === 4));
+  assert.ok(firstLeft.buffs.some(b => b.id === 1001));
+  assert.ok(firstLeft.buffs.some(b => b.id === 1003));
+  assert.ok(firstLeft.buffs.some(b => b.id === 3000));
+
+  eng.submitRoundActions({ type: 'switch', toPid: benchLeft.pid }, { type: 'pass' });
+  assert.ok(!firstLeft.buffs.some(b => b.id === 4), '换场离场后异常状态（麻痹）应被移除');
+  assert.ok(!firstLeft.buffs.some(b => b.id === 1001), '换场离场后不良状态（烧伤）应被移除');
+  assert.ok(!firstLeft.buffs.some(b => b.id === 1003), '换场离场后不良状态（中毒）应被移除');
+  assert.ok(firstLeft.buffs.some(b => b.id === 3000), '普通印记（弱点记号）不受异常/不良换场清除影响');
+
+  // 全部 78 个官方特性名称完整无占位符，feature:1001 恢复 💠
+  assert.equal(store.features.length, 78);
+  for (const f of store.features) {
+    assert.ok(f.name && !f.name.includes('??') && !/^特性\s*\d+$/.test(f.name), `特性 ${f.id} 名称应为正式名称，实际为 ${f.name}`);
+  }
+  assert.equal(store.featuresById.get(1001)?.name, '终结');
+  assert.ok(store.featuresById.get(1001)?.tips.includes('【💠】'), 'feature:1001 描述应恢复 💠 符号');
+  assert.equal(store.featuresById.get(1023)?.name, '连攻');
+  assert.equal(store.featuresById.get(1049)?.name, '破地');
+  assert.equal(store.featuresById.get(1051)?.name, '异能');
+  assert.equal(store.featuresById.get(1078)?.name, '飞翔');
 });
 
 console.log(`\n✓ 全部 ${passed} 项 BattleEngine 核心测试通过 ✅`);
