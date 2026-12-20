@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ConfigStore } from '../src/config-store.js';
-import { compileWorkspace } from '../src/compiler.js';
-import { BattleEngine } from '../src/engine.js';
+import { initFightWasm, loadWasmWorkspace, BattleEngine } from '../src/wasm-engine.js';
 import {
   PET_INFO_ITEM_ID,
   FEATURE_ITEM_ID_BASE,
@@ -17,11 +15,13 @@ import {
   timelineToFrames,
 } from '../src/fight-ui-adapter.js';
 
+const wasmBytes = fs.readFileSync(new URL('../wasm/seer2_fight_wasm.wasm', import.meta.url));
+await initFightWasm(wasmBytes);
+
 const demo = JSON.parse(fs.readFileSync(new URL('../../editor/client/data/demo.json', import.meta.url), 'utf8'));
 const staticConfig = JSON.parse(fs.readFileSync(new URL('../../editor/client/data/static-config.json', import.meta.url), 'utf8'));
 
-const store = new ConfigStore(demo, staticConfig);
-const compiled = compileWorkspace(demo);
+const { configStore: store, compiled } = loadWasmWorkspace(demo, staticConfig);
 
 let passed = 0;
 function test(name, fn) {

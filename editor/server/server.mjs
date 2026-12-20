@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../client');
 const BATTLE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../battle-engine');
+const FIGHT_UI_PUBLIC = process.env.FIGHT_UI_PUBLIC
+  ? path.resolve(process.env.FIGHT_UI_PUBLIC)
+  : path.resolve(BATTLE_ROOT, '../../ruffle-porject/seer2-fight-ui/public');
 const portArg = process.argv.find((a) => a.startsWith('--port='));
 const PORT = Number(process.env.PORT ?? (portArg ? portArg.slice('--port='.length) : 5178));
 
@@ -24,7 +27,68 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.swf': 'application/x-shockwave-flash',
+  '.mp3': 'audio/mpeg',
+  '.map': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
 };
+
+const s2ResCache = new Map();
+const S2_CACHE_MAX = 256;
+
+function proxySeer2Resource(res, relPath) {
+  const cleanRel = relPath.replace(/^\/+/, '').replace(/\.\./g, '');
+  if (!cleanRel) {
+    res.writeHead(400);
+    res.end('Bad Request');
+    return;
+  }
+  const cached = s2ResCache.get(cleanRel);
+  if (cached) {
+    res.writeHead(cached.status, {
+      'Content-Type': cached.contentType,
+      'Cache-Control': 'public, max-age=86400',
+    });
+    res.end(cached.body);
+    return;
+  }
+  const upstreamUrl = `http://seer2.61.com/res/${cleanRel}`;
+  const reqUp = http.get(upstreamUrl, { timeout: 8000 }, (upRes) => {
+    const chunks = [];
+    upRes.on('data', (c) => chunks.push(c));
+    upRes.on('end', () => {
+      const body = Buffer.concat(chunks);
+      const status = upRes.statusCode || 502;
+      const ext = path.extname(cleanRel).toLowerCase();
+      const contentType = MIME[ext] || upRes.headers['content-type'] || 'application/octet-stream';
+      if (status === 200 || status === 404) {
+        if (s2ResCache.size >= S2_CACHE_MAX) {
+          const firstKey = s2ResCache.keys().next().value;
+          s2ResCache.delete(firstKey);
+        }
+        s2ResCache.set(cleanRel, { status, contentType, body });
+      }
+      res.writeHead(status, {
+        'Content-Type': contentType,
+        'Cache-Control': status === 200 ? 'public, max-age=86400' : 'no-cache',
+      });
+      res.end(body);
+    });
+  });
+  reqUp.on('timeout', () => {
+    reqUp.destroy();
+    if (!res.headersSent) {
+      res.writeHead(504, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Upstream timeout');
+    }
+  });
+  reqUp.on('error', (err) => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end(`Upstream error: ${err.message}`);
+    }
+  });
+}
 
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -104,6 +168,27 @@ const server = http.createServer(async (req, res) => {
     if (rel === '/battle') {
       res.writeHead(302, { Location: '/battle/' });
       res.end();
+      return;
+    }
+    if (rel.startsWith('/fight-ui/')) {
+      const sub = rel.slice('/fight-ui/'.length);
+      const fightUiPath = path.resolve(FIGHT_UI_PUBLIC, sub);
+      if (!fightUiPath.startsWith(FIGHT_UI_PUBLIC + path.sep)) {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('403 越权访问');
+        return;
+      }
+      const buf = await readFile(fightUiPath);
+      res.writeHead(200, {
+        'Content-Type': MIME[path.extname(fightUiPath).toLowerCase()] || 'application/octet-stream',
+        'Cache-Control': 'no-cache',
+      });
+      res.end(buf);
+      return;
+    }
+    if (rel.startsWith('/s2res/')) {
+      const sub = rel.slice('/s2res/'.length);
+      proxySeer2Resource(res, sub);
       return;
     }
     if (rel.startsWith('/battle/')) {

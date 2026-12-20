@@ -1,0 +1,1485 @@
+use crate::compiler::CompiledWorkspace;
+use crate::config::{CharacterCfg, ConfigFallback, DslConfigStore, SourceKind};
+use crate::engine::{BattleEngine, PetSetupSpec};
+use crate::model::{
+    ActiveSkillAction, ActionContextData, AttachBuffOpts, AttrModifierRecord, BattleAction,
+    BattlePhase, DamageItem, ItemInst, LogEntry, NumVal, PetState, StatBlock, TurnRecord, Value,
+    make_source_label,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PartialStatBlock {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atk: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub def: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spk: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spf: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spd: Option<i32>,
+}
+
+impl PartialStatBlock {
+    pub fn to_stat_block(&self, default_val: i32) -> StatBlock {
+        StatBlock {
+            hp: self.hp.unwrap_or(default_val),
+            atk: self.atk.unwrap_or(default_val),
+            def: self.def.unwrap_or(default_val),
+            spk: self.spk.unwrap_or(default_val),
+            spf: self.spf.unwrap_or(default_val),
+            spd: self.spd.unwrap_or(default_val),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemSetupInput {
+    pub id: i32,
+    #[serde(default = "default_item_count")]
+    pub count: i32,
+}
+
+fn default_item_count() -> i32 {
+    1
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PetSetupInput {
+    pub monster_id: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub character: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sex: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mhp: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iv: Option<PartialStatBlock>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ev: Option<PartialStatBlock>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_ids: Option<Vec<i32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_skill_ids: Option<Vec<i32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ultimate_skill_id: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feature_id: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emblems: Option<Vec<i32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<Vec<ItemSetupInput>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub specific_atk: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub specific_def: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub specific_spk: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub specific_spf: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub specific_spd: Option<i32>,
+}
+
+impl PetSetupInput {
+    pub fn to_spec(&self) -> PetSetupSpec {
+        let skill_ids = if self.normal_skill_ids.is_some() || self.ultimate_skill_id.is_some() {
+            let mut seen = HashSet::new();
+            let mut list: Vec<i32> = self
+                .normal_skill_ids
+                .as_deref()
+                .unwrap_or(&[])
+                .iter()
+                .copied()
+                .filter(|&sid| sid > 0)
+                .take(4)
+                .filter(|&sid| seen.insert(sid))
+                .collect();
+            if let Some(ult) = self.ultimate_skill_id {
+                if ult > 0 && seen.insert(ult) {
+                    list.push(ult);
+                }
+            }
+            list
+        } else if let Some(sids) = &self.skill_ids {
+            let mut seen = HashSet::new();
+            sids.iter()
+                .copied()
+                .filter(|&sid| sid > 0 && seen.insert(sid))
+                .take(5)
+                .collect()
+        } else {
+            vec![]
+        };
+
+        PetSetupSpec {
+            monster_id: self.monster_id,
+            name: self.name.clone(),
+            level: self.level.unwrap_or(100),
+            character: self.character.unwrap_or(1),
+            height: self.height.unwrap_or(0),
+            weight: self.weight.unwrap_or(0),
+            sex: self.sex.unwrap_or(2),
+            hp: self.hp.unwrap_or(0),
+            mhp: self.mhp.unwrap_or(0),
+            iv: self
+                .iv
+                .as_ref()
+                .map(|b| b.to_stat_block(120))
+                .unwrap_or_else(|| StatBlock::filled(120)),
+            ev: self
+                .ev
+                .as_ref()
+                .map(|b| b.to_stat_block(0))
+                .unwrap_or_else(|| StatBlock::filled(0)),
+            skill_ids,
+            feature_id: self.feature_id,
+            emblems: self.emblems.clone(),
+            items: self
+                .items
+                .as_deref()
+                .unwrap_or(&[])
+                .iter()
+                .map(|it| (it.id, it.count))
+                .collect(),
+            specific_atk: self.specific_atk,
+            specific_def: self.specific_def,
+            specific_spk: self.specific_spk,
+            specific_spf: self.specific_spf,
+            specific_spd: self.specific_spd,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SideSetupInput {
+    #[serde(default)]
+    pub pets: Vec<PetSetupInput>,
+}
+
+fn default_seed() -> u32 {
+    20260101
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BattleSetup {
+    #[serde(default = "default_seed")]
+    pub seed: u32,
+    #[serde(default)]
+    pub weather_id: i32,
+    pub left_team: SideSetupInput,
+    pub right_team: SideSetupInput,
+    #[serde(default)]
+    pub record_timeline: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum ReplayActionRecord {
+    Round {
+        #[serde(default)]
+        left: BattleAction,
+        #[serde(default)]
+        right: BattleAction,
+    },
+    FaintSwitch {
+        team: i32,
+        #[serde(rename = "toPid")]
+        to_pid: i32,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplaySnapshot {
+    pub file_type: String,
+    pub version: u32,
+    pub seed: u32,
+    #[serde(default)]
+    pub weather_id: i32,
+    pub left_team: SideSetupInput,
+    pub right_team: SideSetupInput,
+    #[serde(default)]
+    pub actions: Vec<ReplayActionRecord>,
+    #[serde(default)]
+    pub debug_modified: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimpleMetaView {
+    pub id: i32,
+    pub name: String,
+    pub tips: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StagesView {
+    pub atk: i32,
+    pub def: i32,
+    pub spk: i32,
+    pub spf: i32,
+    pub spd: i32,
+    pub hit: i32,
+    pub eva: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuffViewState {
+    pub id: i32,
+    pub name: String,
+    pub tips: String,
+    pub round: i32,
+    pub count: i32,
+    pub point: i32,
+    pub value: i32,
+    pub max_count: i32,
+    pub max_point: i32,
+    pub round_merge: String,
+    pub count_merge: String,
+    pub point_merge: String,
+    pub value_merge: String,
+    pub elapse: i32,
+    pub vars: BTreeMap<String, i32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PetAttrView {
+    pub key: String,
+    pub label: String,
+    pub suffix: String,
+    pub stage: i32,
+    pub value: i32,
+    pub base: i32,
+    pub modifiers: Vec<AttrModifierRecord>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillAttrView {
+    pub key: String,
+    pub label: String,
+    pub suffix: String,
+    pub value: i32,
+    pub base: i32,
+    pub has_pending_lazy: bool,
+    pub modifiers: Vec<AttrModifierRecord>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RatePreviewView {
+    pub rate: NumVal,
+    pub mode: String,
+    pub has_lazy: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttackPreviewView {
+    pub min: i32,
+    pub max: i32,
+    pub crit_min: Option<i32>,
+    pub crit_max: Option<i32>,
+    pub guaranteed_crit: bool,
+    pub can_crit: bool,
+    pub type_rate: NumVal,
+    pub has_attr_lazy: bool,
+    pub has_damage_lazy: bool,
+    pub modifiers: Vec<AttrModifierRecord>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BonusDamagePreviewView {
+    pub channel: String,
+    pub label: String,
+    pub damage: i32,
+    pub has_pending_lazy: bool,
+    pub modifiers: Vec<AttrModifierRecord>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DamagePreviewView {
+    pub hit: RatePreviewView,
+    pub crit: Option<RatePreviewView>,
+    pub attack: Option<AttackPreviewView>,
+    pub bonuses: Vec<BonusDamagePreviewView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillViewState {
+    pub id: i32,
+    pub name: String,
+    pub tips: String,
+    pub category: i32,
+    pub is_ultimate: bool,
+    pub type1: i32,
+    pub vars: BTreeMap<String, i32>,
+    pub attrs: Option<BTreeMap<String, SkillAttrView>>,
+    pub damage_preview: Option<DamagePreviewView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PetViewState {
+    pub pid: i32,
+    pub team: i32,
+    pub position: i32,
+    pub monster_id: i32,
+    pub name: String,
+    pub sex: i32,
+    pub type1: i32,
+    pub type2: i32,
+    pub level: i32,
+    pub character: CharacterCfg,
+    pub alive: i32,
+    pub hp: i32,
+    pub mhp: i32,
+    pub anger: i32,
+    pub stages: StagesView,
+    pub feature: Option<SimpleMetaView>,
+    pub emblems: Vec<SimpleMetaView>,
+    pub items: Vec<ItemInst>,
+    pub buffs: Vec<BuffViewState>,
+    pub stats: Option<BTreeMap<String, PetAttrView>>,
+    pub skills: Vec<SkillViewState>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamViewState {
+    pub team: i32,
+    pub active: Option<PetViewState>,
+    pub pets: Vec<PetViewState>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewState {
+    pub phase: BattlePhase,
+    pub pending_faint_teams: Vec<i32>,
+    pub round: i32,
+    pub turn: i32,
+    pub end: i32,
+    pub seed: u32,
+    pub rng_calls: u64,
+    pub action_count: usize,
+    pub debug_modified: bool,
+    pub weather: Option<SimpleMetaView>,
+    pub teams: Vec<TeamViewState>,
+    pub turn_records: Vec<TurnRecord>,
+    pub logs: Vec<LogEntry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiMoveHpChange {
+    pub side: i32,
+    pub kind: String,
+    pub change: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum UiTimelineEvent {
+    #[serde(rename_all = "camelCase")]
+    Switch {
+        side: i32,
+        out_name: String,
+        in_name: String,
+        reason: String,
+        round: i32,
+        engine_logs: Vec<LogEntry>,
+        state: ViewState,
+    },
+    #[serde(rename_all = "camelCase")]
+    Move {
+        side: i32,
+        actor_name: String,
+        skill_id: i32,
+        skill_name: String,
+        category: i32,
+        pre_anger: i32,
+        post_cost_anger: i32,
+        critical: i32,
+        miss: i32,
+        rate: i32,
+        damages: Vec<i32>,
+        hp_changes: Option<Vec<UiMoveHpChange>>,
+        round: i32,
+        engine_logs: Vec<LogEntry>,
+        state: ViewState,
+    },
+    #[serde(rename_all = "camelCase")]
+    Blocked {
+        side: i32,
+        actor_name: String,
+        round: i32,
+        engine_logs: Vec<LogEntry>,
+        state: ViewState,
+    },
+    #[serde(rename_all = "camelCase")]
+    ExtraHp {
+        side: i32,
+        pid: i32,
+        pet_name: String,
+        position: i32,
+        change_hp: i32,
+        is_damage: bool,
+        label: String,
+        round: i32,
+        engine_logs: Vec<LogEntry>,
+        state: ViewState,
+    },
+    #[serde(rename_all = "camelCase")]
+    StateSync {
+        reason: String,
+        round: i32,
+        engine_logs: Vec<LogEntry>,
+        state: ViewState,
+    },
+    #[serde(rename_all = "camelCase")]
+    End {
+        winner: i32,
+        round: i32,
+        engine_logs: Vec<LogEntry>,
+        state: ViewState,
+    },
+}
+
+impl UiTimelineEvent {
+    pub fn engine_logs_mut(&mut self) -> &mut Vec<LogEntry> {
+        match self {
+            UiTimelineEvent::Switch { engine_logs, .. }
+            | UiTimelineEvent::Move { engine_logs, .. }
+            | UiTimelineEvent::Blocked { engine_logs, .. }
+            | UiTimelineEvent::ExtraHp { engine_logs, .. }
+            | UiTimelineEvent::StateSync { engine_logs, .. }
+            | UiTimelineEvent::End { engine_logs, .. } => engine_logs,
+        }
+    }
+}
+
+const PET_ATTR_META: &[(&str, &str, &str, Option<&str>)] = &[
+    ("atk", "物攻", "", Some("atk")),
+    ("def", "物防", "", Some("def")),
+    ("spk", "特攻", "", Some("spk")),
+    ("spf", "特防", "", Some("spf")),
+    ("spd", "速度", "", Some("spd")),
+    ("evasionRate", "闪避率", "%", Some("eva")),
+    ("level", "等级", "", None),
+    ("height", "身高", "", None),
+    ("weight", "体重", "", None),
+    ("sex", "性别", "", None),
+    ("type1", "主属性", "", None),
+    ("type2", "副属性", "", None),
+];
+
+const SKILL_ATTR_META: &[(&str, &str, &str)] = &[
+    ("category", "类别", ""),
+    ("type1", "属性", ""),
+    ("enable", "可用", ""),
+    ("power", "威力", ""),
+    ("anger", "怒气", ""),
+    ("priority", "先制", ""),
+    ("combo", "连击", ""),
+    ("accuracyRate", "命中率", "%"),
+    ("accuracy", "必中", ""),
+    ("criticalRate", "暴击率", "%"),
+    ("critical", "必暴", ""),
+    ("ignoreShield", "无视护盾", ""),
+    ("oppoDefStage", "对手物防级", ""),
+    ("oppoSpfStage", "对手特防级", ""),
+];
+
+fn num_one_decimal(v: f64) -> NumVal {
+    let clamped = v.clamp(0.0, 100.0);
+    let rounded = (clamped * 10.0).round() / 10.0;
+    if rounded.fract().abs() <= 1e-9 {
+        NumVal::Int(rounded as i32)
+    } else {
+        NumVal::Float(rounded)
+    }
+}
+
+fn num_clean_f64(v: f64) -> NumVal {
+    if v.is_finite() && v.fract().abs() <= 1e-9 {
+        NumVal::Int(v as i32)
+    } else {
+        NumVal::Float(v)
+    }
+}
+
+struct DamagePreviewPipelineResult {
+    damage: i32,
+    modifiers: Vec<AttrModifierRecord>,
+    has_pending_lazy: bool,
+}
+
+impl BattleEngine {
+    /// Construct and immediately start a battle from a serializable `BattleSetup`.
+    pub fn from_setup(
+        config_store: Arc<DslConfigStore>,
+        compiled: Arc<CompiledWorkspace>,
+        fallback: Option<Arc<dyn ConfigFallback>>,
+        setup: BattleSetup,
+    ) -> Result<Self, String> {
+        if setup.left_team.pets.is_empty() || setup.left_team.pets.len() > 6 {
+            return Err("队伍 1 精灵数量必须为 1~6 只".to_string());
+        }
+        if setup.right_team.pets.is_empty() || setup.right_team.pets.len() > 6 {
+            return Err("队伍 2 精灵数量必须为 1~6 只".to_string());
+        }
+        let left_specs: Vec<PetSetupSpec> = setup.left_team.pets.iter().map(|p| p.to_spec()).collect();
+        let right_specs: Vec<PetSetupSpec> = setup.right_team.pets.iter().map(|p| p.to_spec()).collect();
+        let mut eng = BattleEngine::new(
+            config_store,
+            compiled,
+            fallback,
+            setup.seed,
+            setup.weather_id,
+            &left_specs,
+            &right_specs,
+        );
+        eng.record_ui_timeline = setup.record_timeline;
+        eng.initial_setup = Some(BattleSetup {
+            seed: eng.rng.initial_seed,
+            ..setup
+        });
+        eng.start_battle();
+        Ok(eng)
+    }
+
+    /// Reconstruct a deterministic battle state by replaying up to `up_to_step` actions.
+    pub fn from_replay(
+        config_store: Arc<DslConfigStore>,
+        compiled: Arc<CompiledWorkspace>,
+        fallback: Option<Arc<dyn ConfigFallback>>,
+        replay: ReplaySnapshot,
+        up_to_step: Option<usize>,
+        record_timeline: bool,
+    ) -> Result<Self, String> {
+        let setup = BattleSetup {
+            seed: if replay.seed == 0 { 1 } else { replay.seed },
+            weather_id: replay.weather_id,
+            left_team: replay.left_team,
+            right_team: replay.right_team,
+            record_timeline,
+        };
+        let mut eng = Self::from_setup(config_store, compiled, fallback, setup)?;
+        let limit = up_to_step
+            .map(|u| u.min(replay.actions.len()))
+            .unwrap_or(replay.actions.len());
+        for step in replay.actions.into_iter().take(limit) {
+            if eng.phase == BattlePhase::Ended {
+                break;
+            }
+            match step {
+                ReplayActionRecord::Round { left, right }
+                    if eng.phase == BattlePhase::WaitingInput =>
+                {
+                    eng.submit_round_actions(left, right)?;
+                }
+                ReplayActionRecord::FaintSwitch { team, to_pid }
+                    if eng.phase == BattlePhase::WaitingFaintSwitch =>
+                {
+                    eng.submit_faint_switch(team, to_pid)?;
+                }
+                _ => {}
+            }
+        }
+        Ok(eng)
+    }
+
+    pub fn export_replay(&self) -> ReplaySnapshot {
+        let (seed, weather_id, left_team, right_team) = match &self.initial_setup {
+            Some(s) => (
+                s.seed,
+                s.weather_id,
+                s.left_team.clone(),
+                s.right_team.clone(),
+            ),
+            None => (
+                self.rng.initial_seed,
+                self.arena.weather_id,
+                SideSetupInput::default(),
+                SideSetupInput::default(),
+            ),
+        };
+        ReplaySnapshot {
+            file_type: "seer2-battle-replay".to_string(),
+            version: 1,
+            seed,
+            weather_id,
+            left_team,
+            right_team,
+            actions: self.action_history.clone(),
+            debug_modified: self.debug_modified,
+        }
+    }
+
+    pub fn inspect_pet_attrs(&mut self, pid: i32) -> BTreeMap<String, PetAttrView> {
+        let mut out = BTreeMap::new();
+        for &(key, label, suffix, stage_key) in PET_ATTR_META {
+            let res = self.read_pet_attr(pid, key);
+            let stage = match (stage_key, self.pet(pid)) {
+                (Some("atk"), Some(p)) => p.atk_stage,
+                (Some("def"), Some(p)) => p.def_stage,
+                (Some("spk"), Some(p)) => p.spk_stage,
+                (Some("spf"), Some(p)) => p.spf_stage,
+                (Some("spd"), Some(p)) => p.spd_stage,
+                (Some("eva"), Some(p)) => p.evasion_stage,
+                _ => 0,
+            };
+            out.insert(
+                key.to_string(),
+                PetAttrView {
+                    key: key.to_string(),
+                    label: label.to_string(),
+                    suffix: suffix.to_string(),
+                    stage,
+                    value: res.value,
+                    base: res.base,
+                    modifiers: res.modifiers,
+                },
+            );
+        }
+        out
+    }
+
+    pub fn inspect_skill_attrs(&mut self, pid: i32, skill_id: i32) -> BTreeMap<String, SkillAttrView> {
+        let mut out = BTreeMap::new();
+        for &(key, label, suffix) in SKILL_ATTR_META {
+            let res = self.read_skill_attr(pid, skill_id, key, false);
+            out.insert(
+                key.to_string(),
+                SkillAttrView {
+                    key: key.to_string(),
+                    label: label.to_string(),
+                    suffix: suffix.to_string(),
+                    value: res.value,
+                    base: res.base,
+                    has_pending_lazy: res.has_pending_lazy,
+                    modifiers: res.modifiers,
+                },
+            );
+        }
+        out
+    }
+
+    fn preview_damage_pipeline(
+        &mut self,
+        item: &DamageItem,
+        initial_amount: f64,
+        action_context: ActionContextData,
+        active_skill: ActiveSkillAction,
+    ) -> DamagePreviewPipelineResult {
+        const PREVIEW_STAGES: [&str; 6] = [
+            "calculate",
+            "immune",
+            "nullify",
+            "absorb",
+            "shield",
+            "survive",
+        ];
+        let mut cur = initial_amount.max(0.0);
+        let mut raw_damage = cur;
+        let mut modifiers = Vec::new();
+        let mut has_pending_lazy = false;
+
+        let prev_dmg_ctx = self.current_damage_ctx.replace(item.clone());
+        let prev_action_ctx = self.current_action.replace(action_context);
+        let prev_active_skill = self.active_skill_for_action.replace(active_skill);
+
+        for stage in PREVIEW_STAGES {
+            if matches!(stage, "nullify" | "absorb" | "shield")
+                && (matches!(item.channel.as_str(), "pure" | "buff" | "recoil")
+                    || item.ignore_shield > 0)
+            {
+                continue;
+            }
+            let ev_dmg = crate::model::EventDamageData {
+                source_pid: item.source_pid,
+                target_pid: item.target_pid,
+                source_buff_id: item.source_buff_id,
+                channel: item.channel.clone(),
+                category: item.category,
+                pet_types: item.pet_types.clone(),
+                critical: item.critical,
+                ignore_shield: item.ignore_shield,
+                reflected: item.reflected,
+                split: item.split,
+                base_damage: item.base_damage.floor() as i32,
+                raw_damage: raw_damage.floor() as i32,
+                damage: cur.floor() as i32,
+            };
+            let cands = self.collect_damage_candidates_pub(item, stage);
+            for cand in cands {
+                if !self.is_candidate_still_valid_pub(&cand) {
+                    continue;
+                }
+                let mut regs = Vec::new();
+                self.read_only_aborted = false;
+                self.run_candidate_pub(
+                    &cand,
+                    None,
+                    None,
+                    Some(ev_dmg.clone()),
+                    None,
+                    None,
+                    false,
+                    Some(&mut regs),
+                );
+                if self.read_only_aborted {
+                    self.read_only_aborted = false;
+                    continue;
+                }
+                for reg in regs {
+                    let source_label =
+                        make_source_label(cand.block.source_kind, &cand.block.source_name);
+                    let cond_ok = match &reg.condition_fn {
+                        Some(cf) => {
+                            self.read_only_aborted = false;
+                            let v = self.run_closure_with_source_pub(
+                                &cand.source_obj,
+                                cf,
+                                vec![Value::Num(cur)],
+                            );
+                            if self.read_only_aborted {
+                                self.read_only_aborted = false;
+                                false
+                            } else {
+                                v.is_truthy()
+                            }
+                        }
+                        None => true,
+                    };
+                    if !cond_ok {
+                        continue;
+                    }
+                    if reg.is_lazy {
+                        has_pending_lazy = true;
+                        modifiers.push(AttrModifierRecord {
+                            op: reg.op.as_str().to_string(),
+                            value: None,
+                            is_lazy: true,
+                            settled: false,
+                            active: true,
+                            ok: None,
+                            reason: None,
+                            is_clamp: None,
+                            condition_passed: Some(true),
+                            changed: None,
+                            stage: Some(stage.to_string()),
+                            source_kind: cand.block.source_kind.as_str().to_string(),
+                            source_id: cand.block.source_id,
+                            source_name: cand.block.source_name.clone(),
+                            source_label,
+                            description: reg.description.clone(),
+                            formatted: String::new(),
+                        });
+                        continue;
+                    }
+                    let operand = match &reg.value_fn {
+                        Some(vf) => {
+                            self.read_only_aborted = false;
+                            let v = self.run_closure_with_source_pub(
+                                &cand.source_obj,
+                                vf,
+                                vec![Value::Num(cur)],
+                            );
+                            if self.read_only_aborted {
+                                self.read_only_aborted = false;
+                                continue;
+                            }
+                            v.as_f64()
+                        }
+                        None => reg.amount.unwrap_or(0.0),
+                    };
+                    if !operand.is_finite() {
+                        continue;
+                    }
+                    let before = cur;
+                    cur = reg.op.apply(cur, operand).max(0.0);
+                    let shown = NumVal::display_operand(reg.op, operand);
+                    modifiers.push(AttrModifierRecord {
+                        op: reg.op.as_str().to_string(),
+                        value: Some(shown),
+                        is_lazy: false,
+                        settled: true,
+                        active: true,
+                        ok: None,
+                        reason: None,
+                        is_clamp: None,
+                        condition_passed: Some(true),
+                        changed: Some((cur - before).abs() > 1e-9),
+                        stage: Some(stage.to_string()),
+                        source_kind: cand.block.source_kind.as_str().to_string(),
+                        source_id: cand.block.source_id,
+                        source_name: cand.block.source_name.clone(),
+                        source_label,
+                        description: reg.description.clone(),
+                        formatted: String::new(),
+                    });
+                }
+            }
+            if stage == "calculate" {
+                raw_damage = cur.max(0.0);
+                if raw_damage <= 0.0 && !has_pending_lazy {
+                    self.current_damage_ctx = prev_dmg_ctx;
+                    self.current_action = prev_action_ctx;
+                    self.active_skill_for_action = prev_active_skill;
+                    return DamagePreviewPipelineResult {
+                        damage: 0,
+                        modifiers,
+                        has_pending_lazy,
+                    };
+                }
+            } else if cur <= 0.0 {
+                cur = 0.0;
+            }
+        }
+
+        self.current_damage_ctx = prev_dmg_ctx;
+        self.current_action = prev_action_ctx;
+        self.active_skill_for_action = prev_active_skill;
+
+        DamagePreviewPipelineResult {
+            damage: cur.floor().max(0.0) as i32,
+            modifiers,
+            has_pending_lazy,
+        }
+    }
+
+    pub fn estimate_skill_damage(
+        &mut self,
+        pid: i32,
+        skill_id: i32,
+        precomputed_attrs: Option<&BTreeMap<String, SkillAttrView>>,
+    ) -> Option<DamagePreviewView> {
+        let pet_alive = self.pet(pid).map(|p| p.alive > 0).unwrap_or(false);
+        if !pet_alive {
+            return None;
+        }
+        let oppo_pid = self.opponent_pid(pid)?;
+        let oppo_alive = self.pet(oppo_pid).map(|p| p.alive > 0).unwrap_or(false);
+        if !oppo_alive {
+            return None;
+        }
+
+        self.enter_read_only();
+        let owned_attrs;
+        let attrs = match precomputed_attrs {
+            Some(a) => a,
+            None => {
+                owned_attrs = self.inspect_skill_attrs(pid, skill_id);
+                &owned_attrs
+            }
+        };
+
+        let sk_cfg = self.skill_cfg(skill_id);
+        let category = attrs.get("category").map(|a| a.value).unwrap_or(sk_cfg.category);
+        let type1 = attrs.get("type1").map(|a| a.value).unwrap_or(sk_cfg.type1);
+        let power_info = attrs.get("power");
+        let combo_info = attrs.get("combo");
+        let power = power_info.map(|a| a.value).unwrap_or(0);
+        let combo = combo_info.map(|a| a.value).unwrap_or(1).max(1);
+
+        let acc_info = attrs.get("accuracy");
+        let acc_rate_info = attrs.get("accuracyRate");
+        let acc = acc_info.map(|a| a.value).unwrap_or(0);
+        let acc_rate = acc_rate_info.map(|a| a.value).unwrap_or(100);
+        let oppo_eva_rate = self.read_pet_attr(oppo_pid, "evasionRate").value;
+
+        let (pet_acc_stage, pet_type1, pet_type2) = self
+            .pet(pid)
+            .map(|p| (p.accuracy_stage, p.type1, p.type2))
+            .unwrap_or((0, 1, 0));
+        let (oppo_eva_stage, oppo_def_stage_cur, oppo_spf_stage_cur, oppo_type1, oppo_type2) = self
+            .pet(oppo_pid)
+            .map(|p| (p.evasion_stage, p.def_stage, p.spf_stage, p.type1, p.type2))
+            .unwrap_or((0, 0, 0, 1, 0));
+
+        let (hit_rate, hit_mode) = if acc > 0 {
+            (NumVal::Int(100), "guaranteed".to_string())
+        } else if acc < 0 {
+            (NumVal::Int(0), "miss".to_string())
+        } else {
+            let net_stage = (pet_acc_stage - oppo_eva_stage).clamp(-6, 6);
+            let stage_acc = (acc_rate as f64) * (3.0 + (net_stage.max(0) as f64))
+                / (3.0 - (net_stage.min(0) as f64));
+            let raw_hit = stage_acc * ((100 - oppo_eva_rate) as f64) / 100.0;
+            (num_one_decimal(raw_hit), "normal".to_string())
+        };
+        let hit = RatePreviewView {
+            rate: hit_rate,
+            mode: hit_mode,
+            has_lazy: acc_info.map(|a| a.has_pending_lazy).unwrap_or(false)
+                || acc_rate_info.map(|a| a.has_pending_lazy).unwrap_or(false),
+        };
+
+        let crit_info = attrs.get("critical");
+        let crit_rate_info = attrs.get("criticalRate");
+        let crit = crit_info.map(|a| a.value).unwrap_or(0);
+        let crit_rate = crit_rate_info.map(|a| a.value).unwrap_or(0);
+        let ignore_shield = attrs.get("ignoreShield").map(|a| a.value).unwrap_or(0);
+        let oppo_def_stage = attrs
+            .get("oppoDefStage")
+            .map(|a| a.value)
+            .unwrap_or(oppo_def_stage_cur);
+        let oppo_spf_stage = attrs
+            .get("oppoSpfStage")
+            .map(|a| a.value)
+            .unwrap_or(oppo_spf_stage_cur);
+
+        let is_attack = matches!(category, 1 | 2 | 80 | 81);
+        let crit_preview = if is_attack {
+            let (c_rate, crit_mode) = if crit > 0 {
+                (NumVal::Int(100), "guaranteed".to_string())
+            } else if crit < 0 {
+                (NumVal::Int(0), "forbidden".to_string())
+            } else {
+                (num_one_decimal(crit_rate as f64), "normal".to_string())
+            };
+            Some(RatePreviewView {
+                rate: c_rate,
+                mode: crit_mode,
+                has_lazy: crit_info.map(|a| a.has_pending_lazy).unwrap_or(false)
+                    || crit_rate_info.map(|a| a.has_pending_lazy).unwrap_or(false),
+            })
+        } else {
+            None
+        };
+
+        let action_context = ActionContextData {
+            user_pid: pid,
+            id: skill_id,
+            category,
+            pet_type: type1,
+            ultimate: if category == 80 || category == 81 { 1 } else { 0 },
+            default_combo: combo,
+        };
+        let active_skill = ActiveSkillAction {
+            pid,
+            skill_id,
+            log_name: sk_cfg.name.clone(),
+        };
+
+        let attack = if is_attack {
+            let self_atk = self.read_pet_attr(pid, "atk").value as f64;
+            let self_spk = self.read_pet_attr(pid, "spk").value as f64;
+            let self_level = self.read_pet_attr(pid, "level").value as f64;
+            let mut eff_def = self.read_pet_attr(oppo_pid, "def").value as f64;
+            if oppo_def_stage != oppo_def_stage_cur {
+                eff_def = (eff_def
+                    * (2.0 - oppo_def_stage_cur.min(0) as f64)
+                    * (2.0 + oppo_def_stage.max(0) as f64)
+                    / (2.0 + oppo_def_stage_cur.max(0) as f64)
+                    / (2.0 - oppo_def_stage.min(0) as f64))
+                    .max(1.0);
+            }
+            let mut eff_spf = self.read_pet_attr(oppo_pid, "spf").value as f64;
+            if oppo_spf_stage != oppo_spf_stage_cur {
+                eff_spf = (eff_spf
+                    * (2.0 - oppo_spf_stage_cur.min(0) as f64)
+                    * (2.0 + oppo_spf_stage.max(0) as f64)
+                    / (2.0 + oppo_spf_stage_cur.max(0) as f64)
+                    / (2.0 - oppo_spf_stage.min(0) as f64))
+                    .max(1.0);
+            }
+            let (atk_val, def_val) = if category == 2 {
+                (self_spk, eff_spf)
+            } else if category == 1 {
+                (self_atk, eff_def)
+            } else if self_spk - eff_spf > self_atk - eff_def {
+                (self_spk, eff_spf)
+            } else {
+                (self_atk, eff_def)
+            };
+
+            let mut type_rate = self.type_rate(type1, oppo_type1) as f64;
+            if oppo_type2 > 0 {
+                type_rate = type_rate * (self.type_rate(type1, oppo_type2) as f64) / 100.0;
+            }
+            let stab_rate = if pet_type1 == type1 || pet_type2 == type1 {
+                150.0
+            } else {
+                100.0
+            };
+            let level_rate = self_level * 8.0 / 10.0 + 4.0;
+            let base = (atk_val * (power as f64) / def_val.max(1.0) + 2.0) * level_rate / 100.0
+                * stab_rate
+                / 100.0
+                * type_rate
+                / 100.0;
+
+            let per_hit = |mult: f64| -> f64 {
+                let v = base * mult;
+                if type_rate > 0.0 {
+                    v.max(1.0)
+                } else {
+                    v
+                }
+            };
+            let raw_min = per_hit(217.0 / 255.0) * (combo as f64);
+            let raw_max = per_hit(1.0) * (combo as f64);
+            let crit_raw_min = per_hit((217.0 / 255.0) * 2.0) * (combo as f64);
+            let crit_raw_max = per_hit(2.0) * (combo as f64);
+
+            let hurt_cat = if category == 80 || category == 81 {
+                3
+            } else {
+                category
+            };
+            let make_atk_item = |base_damage: f64, crit_count: i32| DamageItem {
+                source_pid: pid,
+                target_pid: oppo_pid,
+                source_buff_id: 0,
+                source_label: sk_cfg.name.clone(),
+                channel: "attack".to_string(),
+                category: hurt_cat,
+                pet_types: vec![type1],
+                critical: crit_count,
+                ignore_shield,
+                reflected: 0,
+                split: 0,
+                base_damage,
+            };
+
+            let guaranteed_crit = crit > 0;
+            let can_crit = guaranteed_crit || (crit == 0 && crit_rate > 0);
+            let mut normal_min = 0;
+            let mut normal_max = 0;
+            let mut crit_min = 0;
+            let mut crit_max = 0;
+            let mut sample_res: Option<DamagePreviewPipelineResult> = None;
+
+            if !guaranteed_crit {
+                let rmin = self.preview_damage_pipeline(
+                    &make_atk_item(raw_min, 0),
+                    raw_min,
+                    action_context.clone(),
+                    active_skill.clone(),
+                );
+                let rmax = self.preview_damage_pipeline(
+                    &make_atk_item(raw_max, 0),
+                    raw_max,
+                    action_context.clone(),
+                    active_skill.clone(),
+                );
+                normal_min = rmin.damage;
+                normal_max = rmax.damage;
+                sample_res = Some(rmax);
+            }
+            if can_crit {
+                let rcmin = self.preview_damage_pipeline(
+                    &make_atk_item(crit_raw_min, combo),
+                    crit_raw_min,
+                    action_context.clone(),
+                    active_skill.clone(),
+                );
+                let rcmax = self.preview_damage_pipeline(
+                    &make_atk_item(crit_raw_max, combo),
+                    crit_raw_max,
+                    action_context.clone(),
+                    active_skill.clone(),
+                );
+                crit_min = rcmin.damage;
+                crit_max = rcmax.damage;
+                if sample_res.is_none() {
+                    sample_res = Some(rcmax);
+                }
+            }
+
+            let (has_damage_lazy, modifiers) = match sample_res {
+                Some(s) => (s.has_pending_lazy, s.modifiers),
+                None => (false, vec![]),
+            };
+            Some(AttackPreviewView {
+                min: if guaranteed_crit { crit_min } else { normal_min },
+                max: if guaranteed_crit { crit_max } else { normal_max },
+                crit_min: if can_crit { Some(crit_min) } else { None },
+                crit_max: if can_crit { Some(crit_max) } else { None },
+                guaranteed_crit,
+                can_crit,
+                type_rate: num_clean_f64(type_rate),
+                has_attr_lazy: power_info.map(|a| a.has_pending_lazy).unwrap_or(false)
+                    || combo_info.map(|a| a.has_pending_lazy).unwrap_or(false),
+                has_damage_lazy,
+                modifiers,
+            })
+        } else {
+            None
+        };
+
+        // Bonus skill channels (fixed / percent / pure)
+        let mut bonuses = Vec::new();
+        let bonus_chs: Vec<(&'static str, &'static str, i32)> =
+            if let Some(compiled_skill) = self.compiled.get_source(SourceKind::Skill, skill_id) {
+                [
+                    ("fixed", "固定伤害", 21),
+                    ("percent", "百分比伤害", 22),
+                    ("pure", "真实伤害", 23),
+                ]
+                .into_iter()
+                .filter(|&(ch, _, _)| {
+                    compiled_skill.blocks.iter().any(|b| {
+                        b.hook == "onDamageAttr"
+                            && b.args.target == "this"
+                            && b.args.stage == "calculate"
+                            && b.args.channel == ch
+                    })
+                })
+                .collect()
+            } else {
+                vec![]
+            };
+
+        for (ch, label, def_cat) in bonus_chs {
+            let bonus_item = DamageItem {
+                source_pid: pid,
+                target_pid: oppo_pid,
+                source_buff_id: 0,
+                source_label: sk_cfg.name.clone(),
+                channel: ch.to_string(),
+                category: def_cat,
+                pet_types: vec![],
+                critical: 0,
+                ignore_shield: 0,
+                reflected: 0,
+                split: 0,
+                base_damage: 0.0,
+            };
+            let res = self.preview_damage_pipeline(
+                &bonus_item,
+                0.0,
+                action_context.clone(),
+                active_skill.clone(),
+            );
+            if res.damage > 0 || res.has_pending_lazy || !res.modifiers.is_empty() {
+                bonuses.push(BonusDamagePreviewView {
+                    channel: ch.to_string(),
+                    label: label.to_string(),
+                    damage: res.damage,
+                    has_pending_lazy: res.has_pending_lazy,
+                    modifiers: res.modifiers,
+                });
+            }
+        }
+
+        self.exit_read_only();
+        Some(DamagePreviewView {
+            hit,
+            crit: crit_preview,
+            attack,
+            bonuses,
+        })
+    }
+
+    fn build_pet_view_state(&mut self, pid: i32) -> Option<PetViewState> {
+        let p: PetState = self.pet(pid)?.clone();
+        let is_active = p.position == 1;
+        let feature = if p.feature_id > 0 {
+            self.config_store
+                .features_by_id
+                .get(&p.feature_id)
+                .map(|f| SimpleMetaView {
+                    id: f.id,
+                    name: f.name.clone(),
+                    tips: f.tips.clone(),
+                })
+        } else {
+            None
+        };
+        let emblems: Vec<SimpleMetaView> = p
+            .emblems
+            .iter()
+            .map(|&eid| {
+                self.config_store
+                    .emblems_by_id
+                    .get(&eid)
+                    .map(|e| SimpleMetaView {
+                        id: e.id,
+                        name: e.name.clone(),
+                        tips: e.tips.clone(),
+                    })
+                    .unwrap_or_else(|| SimpleMetaView {
+                        id: eid,
+                        name: format!("纹章{}", eid),
+                        tips: String::new(),
+                    })
+            })
+            .collect();
+        let buffs: Vec<BuffViewState> = p
+            .buffs
+            .iter()
+            .filter(|b| !b.removed)
+            .map(|b| {
+                let cfg = self.buff_cfg(b.id);
+                let vars: BTreeMap<String, i32> =
+                    b.vars.iter().map(|(k, &v)| (k.clone(), v)).collect();
+                BuffViewState {
+                    id: b.id,
+                    name: b.name.clone(),
+                    tips: cfg.tips,
+                    round: b.round,
+                    count: b.count,
+                    point: b.point,
+                    value: b.value,
+                    max_count: b.max_count,
+                    max_point: b.max_point,
+                    round_merge: b.round_merge.clone(),
+                    count_merge: b.count_merge.clone(),
+                    point_merge: b.point_merge.clone(),
+                    value_merge: b.value_merge.clone(),
+                    elapse: b.elapse,
+                    vars,
+                }
+            })
+            .collect();
+
+        let stats = if is_active {
+            Some(self.inspect_pet_attrs(pid))
+        } else {
+            None
+        };
+
+        let mut skills = Vec::with_capacity(p.skill_ids.len());
+        for &sid in &p.skill_ids {
+            let cfg = self.skill_cfg(sid);
+            let attrs = if is_active {
+                Some(self.inspect_skill_attrs(pid, sid))
+            } else {
+                None
+            };
+            let damage_preview = if is_active {
+                self.estimate_skill_damage(pid, sid, attrs.as_ref())
+            } else {
+                None
+            };
+            let vars: BTreeMap<String, i32> = p
+                .skill_vars
+                .get(&sid)
+                .map(|m| m.iter().map(|(k, &v)| (k.clone(), v)).collect())
+                .unwrap_or_default();
+            skills.push(SkillViewState {
+                id: cfg.id,
+                name: cfg.name,
+                tips: cfg.tips,
+                category: cfg.category,
+                is_ultimate: cfg.category == 80 || cfg.category == 81,
+                type1: cfg.type1,
+                vars,
+                attrs,
+                damage_preview,
+            });
+        }
+
+        Some(PetViewState {
+            pid: p.pid,
+            team: p.team,
+            position: p.position,
+            monster_id: p.monster_id,
+            name: p.name,
+            sex: p.sex,
+            type1: p.type1,
+            type2: p.type2,
+            level: p.init.level,
+            character: self.character_cfg(p.init.character),
+            alive: p.alive,
+            hp: p.hp,
+            mhp: p.mhp,
+            anger: p.anger,
+            stages: StagesView {
+                atk: p.atk_stage,
+                def: p.def_stage,
+                spk: p.spk_stage,
+                spf: p.spf_stage,
+                spd: p.spd_stage,
+                hit: p.accuracy_stage,
+                eva: p.evasion_stage,
+            },
+            feature,
+            emblems,
+            items: p.items,
+            buffs,
+            stats,
+            skills,
+        })
+    }
+
+    pub fn get_view_state(&mut self) -> ViewState {
+        let weather = if self.arena.weather_id > 0 {
+            self.config_store
+                .weathers_by_id
+                .get(&self.arena.weather_id)
+                .map(|w| SimpleMetaView {
+                    id: w.id,
+                    name: w.name.clone(),
+                    tips: w.tips.clone(),
+                })
+        } else {
+            None
+        };
+
+        let mut teams = Vec::with_capacity(2);
+        for t in [1, 2] {
+            let pids: Vec<i32> = self
+                .pets
+                .iter()
+                .filter(|p| p.team == t)
+                .map(|p| p.pid)
+                .collect();
+            let active_pid = self.active_pid(t);
+            let mut pet_views = Vec::with_capacity(pids.len());
+            for pid in pids {
+                if let Some(v) = self.build_pet_view_state(pid) {
+                    pet_views.push(v);
+                }
+            }
+            let active = active_pid.and_then(|apid| {
+                pet_views.iter().find(|p| p.pid == apid).cloned()
+            });
+            teams.push(TeamViewState {
+                team: t,
+                active,
+                pets: pet_views,
+            });
+        }
+
+        ViewState {
+            phase: self.phase,
+            pending_faint_teams: self.pending_faint_teams.clone(),
+            round: self.arena.round,
+            turn: self.arena.turn,
+            end: self.arena.end,
+            seed: self.rng.initial_seed,
+            rng_calls: self.rng.calls,
+            action_count: self.action_history.len(),
+            debug_modified: self.debug_modified,
+            weather,
+            teams,
+            turn_records: self.arena.turn_records.clone(),
+            logs: self.logs.clone(),
+        }
+    }
+
+    pub fn drain_unsynced_logs(&mut self) -> Vec<LogEntry> {
+        self.drain_timeline_logs_internal()
+    }
+
+    pub fn drain_ui_timeline(&mut self) -> Vec<UiTimelineEvent> {
+        let mut out = std::mem::take(&mut self.ui_timeline);
+        let trailing = self.drain_timeline_logs_internal();
+        if !trailing.is_empty() {
+            if let Some(last) = out.last_mut() {
+                last.engine_logs_mut().extend(trailing);
+            }
+        }
+        out
+    }
+
+    // =========================================================================
+    // Sandbox / Training Panel Debug Helpers
+    // =========================================================================
+    pub fn debug_set_hp(&mut self, pid: i32, hp: i32) {
+        let info = if let Some(p) = self.pet_mut(pid) {
+            p.hp = hp.min(p.mhp);
+            p.alive = if p.hp > 0 { 1 } else { 0 };
+            Some((p.name.clone(), p.hp, p.mhp))
+        } else {
+            None
+        };
+        if let Some((name, cur, mhp)) = info {
+            self.debug_modified = true;
+            self.invalidate_attr_cache();
+            self.push_log("phase", format!("[沙盒] {} 体力调整为 {}/{}", name, cur, mhp));
+        }
+    }
+
+    pub fn debug_set_anger(&mut self, pid: i32, anger: i32) {
+        let info = if let Some(p) = self.pet_mut(pid) {
+            p.anger = anger.clamp(0, 100);
+            Some((p.name.clone(), p.anger))
+        } else {
+            None
+        };
+        if let Some((name, cur)) = info {
+            self.debug_modified = true;
+            self.invalidate_attr_cache();
+            self.push_log("phase", format!("[沙盒] {} 怒气调整为 {}/100", name, cur));
+        }
+    }
+
+    pub fn debug_set_stage(&mut self, pid: i32, attr: &str, val: i32) {
+        let clamped = val.clamp(-6, 6);
+        if let Some(p) = self.pet_mut(pid) {
+            match attr {
+                "atk" => p.atk_stage = clamped,
+                "def" => p.def_stage = clamped,
+                "spk" => p.spk_stage = clamped,
+                "spf" => p.spf_stage = clamped,
+                "spd" => p.spd_stage = clamped,
+                "hit" => p.accuracy_stage = clamped,
+                "eva" => p.evasion_stage = clamped,
+                _ => return,
+            }
+            self.invalidate_attr_cache();
+        }
+    }
+
+    pub fn debug_attach_buff(&mut self, pid: i32, buff_id: i32, opts: AttachBuffOpts) {
+        if self.pet(pid).is_none() {
+            return;
+        }
+        self.debug_modified = true;
+        self.attach_buff(pid, buff_id, opts, Some(pid));
+    }
+
+    pub fn debug_remove_buff(&mut self, pid: i32, buff_id: i32) {
+        if self.pet(pid).is_none() {
+            return;
+        }
+        self.debug_modified = true;
+        self.remove_buff(pid, buff_id);
+    }
+
+    pub fn debug_set_weather(&mut self, weather_id: i32) {
+        self.debug_modified = true;
+        self.arena.weather_id = weather_id;
+        self.invalidate_attr_cache();
+        let name = if weather_id > 0 {
+            self.source_name(SourceKind::Weather, weather_id)
+        } else {
+            "无天气".to_string()
+        };
+        self.push_log("weather", format!("[沙盒] 天气切换为「{}」", name));
+    }
+}

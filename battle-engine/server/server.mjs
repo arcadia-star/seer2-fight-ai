@@ -40,7 +40,7 @@ function sendFile(res, filePath) {
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.wasm' ? 'public, max-age=3600' : 'no-cache',
+      'Cache-Control': 'no-cache',
     });
     res.end(content);
   });
@@ -129,7 +129,7 @@ const server = http.createServer((req, res) => {
   }
 
   let rel = pathname === '/' ? '/client/index.html' : pathname;
-  if (!rel.startsWith('/client/') && !rel.startsWith('/src/')) {
+  if (!rel.startsWith('/client/') && !rel.startsWith('/src/') && !rel.startsWith('/wasm/')) {
     rel = `/client${rel}`;
   }
   const fullPath = path.resolve(ENGINE_ROOT, '.' + rel);

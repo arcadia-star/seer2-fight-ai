@@ -5,6 +5,7 @@
   "private": true,
   "description": "Deterministic Seer2 DSL battle engine and live attribute-breakdown battle UI",
   "scripts": {
+    "build:wasm": "node scripts/build-wasm.mjs",
     "dev": "node server/server.mjs",
     "test": "node tests/engine.test.mjs"
   }

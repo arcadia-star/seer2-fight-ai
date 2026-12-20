@@ -1,6 +1,4 @@
-import { ConfigStore } from '../src/config-store.js';
-import { compileWorkspace } from '../src/compiler.js';
-import { BattleEngine } from '../src/engine.js';
+import { initFightWasm, loadWasmWorkspace, BattleEngine } from '../src/wasm-engine.js';
 import {
   PET_TYPE_MAP,
   PET_TYPE_COLORS,
@@ -491,6 +489,7 @@ function handleFightUiOperate(data) {
 function startBattleFromSetup() {
   if (!ui.setupTeams[0].length || !ui.setupTeams[1].length) return;
   const seed = resolveBattleSeed();
+  engine?.free?.();
   engine = new BattleEngine({
     configStore,
     compiled,
@@ -521,6 +520,7 @@ function startBattleFromSetup() {
 function enterReplay(replay, upToStep = null) {
   const totalSteps = Array.isArray(replay.actions) ? replay.actions.length : 0;
   const step = upToStep === null ? totalSteps : Math.max(0, Math.min(totalSteps, upToStep));
+  engine?.free?.();
   engine = BattleEngine.fromReplay({ configStore, compiled, replay, upToStep: step });
   engine.recordTimeline = true;
   engine.drainTimeline();
@@ -2281,13 +2281,14 @@ function handleIncomingConfig(demoData, staticConfig, { source = 'editor-live', 
   }
   if (ui.pendingUpdate && fp === lastPendingFingerprint) return;
   try {
-    const nextStore = new ConfigStore(demoData, staticConfig);
-    const nextCompiled = compileWorkspace(demoData);
+    const { configStore: nextStore, compiled: nextCompiled } = loadWasmWorkspace(demoData, staticConfig);
     ui.liveSyncError = '';
 
     if (!configStore || ui.screen === 'setup') {
+      const prevCompiled = compiled;
       configStore = nextStore;
       compiled = nextCompiled;
+      prevCompiled?.free?.();
       lastAppliedFingerprint = fp;
       lastPendingFingerprint = '';
       ui.configSource = source;
@@ -2427,6 +2428,7 @@ window.addEventListener('storage', (e) => {
 
 async function bootstrap() {
   try {
+    await initFightWasm();
     await reloadConfigFromBestSource({ notify: false });
     if (!loadSetupFromStorage()) applyPreset('trick', false);
     else render();
