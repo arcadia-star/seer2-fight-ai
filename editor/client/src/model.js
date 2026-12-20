@@ -1219,8 +1219,9 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
     if (block.hookArgs.when && !whens.includes(block.hookArgs.when)) {
       out.push({ severity: 'error', scope: 'hookArgs', message: `onBuffChange(phase = ${buffChangePhase}) 的 when 仅允许 ${whens.join(' / ')}` });
     }
-    if (buffChangePhase === 'before' && !['round', 'count', 'maxCount'].includes(attr)) {
-      out.push({ severity: 'error', scope: 'hookArgs', message: 'onBuffChange(phase = before) 必须指定 attr 为 round、count 或 maxCount' });
+    const beforeAttrs = buffChangeOptions('before', 'attr');
+    if (buffChangePhase === 'before' && !beforeAttrs.includes(attr)) {
+      out.push({ severity: 'error', scope: 'hookArgs', message: `onBuffChange(phase = before) 必须指定 attr 为 ${beforeAttrs.join(' / ')}` });
     } else if (buffChangePhase === 'after' && attr !== 'none') {
       out.push({ severity: 'error', scope: 'hookArgs', message: 'onBuffChange(phase = after) 不需要指定 attr' });
     }
@@ -1581,7 +1582,7 @@ export function validateEffect(ws, effect, kind = effectKind(ws, effect)) {
   return out;
 }
 
-/** 印记点数可以为负数；其余默认参数继续限定为非负整数。 */
+/** 印记点数（point）和数值（value）可以为负数；个数/层数（count）与其余默认参数继续限定为非负整数。 */
 export function paramAllowsNegative(effect, param) {
   if (param?.type !== 'default') return false;
   const placeholders = [`$${param.key}`, `{{${param.key}}}`];
@@ -1590,7 +1591,7 @@ export function paramAllowsNegative(effect, param) {
       const method = call.name.split('.').at(-1);
       if (method === 'attachBuff' && call.args?.slice(1).some(arg => {
         const option = readBuffOption(arg);
-        return option?.name === 'count' && placeholders.includes(option.value.replace(/\s/g, ''));
+        return (option?.name === 'point' || option?.name === 'value') && placeholders.includes(option.value.replace(/\s/g, ''));
       })) return true;
       const countIndex = { attachWithCountBuff: 1, attachWithRoundCountBuff: 2,
         attachWithCount: 0, attachWithRoundCount: 1 }[method] ?? -1;

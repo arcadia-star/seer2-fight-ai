@@ -236,7 +236,7 @@ for(const rule of genderRules){
             .map(([state,delta])=>[state,genderStates[state]+delta]));
         const expectedMarks=structuredClone(genderMarks);
         const buff=rule.buffs?.[gender];
-        if(buff){expectedMarks['self:'+buff[0]].count+=buff[1];expectedMarks['self:'+buff[0]].removed=false;}
+        if(buff){expectedMarks['self:'+buff[0]].value=buff[1];expectedMarks['self:'+buff[0]].removed=false;}
         assert.deepEqual(levels,expectedLevels,rule.id+' 能力变化');
         assert.deepEqual(marks,expectedMarks,rule.id+' 印记点数');
         assert.equal(attributes.power,rule.powerGender===gender?130:100,rule.id+' 威力');
@@ -354,8 +354,8 @@ for(const [id,base,upgraded] of yiteDomains){
         assert.equal(result.marks['oppo:buff:'+String(other).padStart(5,'0')],undefined);
         if(target)assert.deepEqual(result.marks[target+':buff:03081'],{count:1},'领域判定不消耗印记');
     }
-    result=simulate(id,{marks:{'self:buff:03081':{count:0,value:10,round:2}}});
-    assert.equal(result.marks['self:buff:'+String(base).padStart(5,'0')]?.count,1,'数量为零时不升级领域');
+    result=simulate(id,{marks:{'self:buff:03081':{removed:true}}});
+    assert.equal(result.marks['self:buff:'+String(base).padStart(5,'0')]?.count,1,'印记不存在时不升级领域');
     assert.equal(result.marks['oppo:buff:'+String(base).padStart(5,'0')]?.count,1);
     assert.equal(result.marks['self:buff:'+String(upgraded).padStart(5,'0')],undefined);
     assert.equal(result.marks['oppo:buff:'+String(upgraded).padStart(5,'0')],undefined);
@@ -389,7 +389,7 @@ assert.equal(yiteFieldIds.length,35);
 for(const id of yiteFieldIds){
     assertYiteField({['self:'+id]:{count:1}},Number(id.slice(5)));
     assertYiteField({['oppo:'+id]:{count:1}});
-    assertYiteField({['self:'+id]:{count:0,value:10,round:2}});
+    assertYiteField({['self:'+id]:{removed:true}});
 }
 assertYiteField({});
 assertYiteField({'self:buff:01004':{count:1}});
@@ -530,7 +530,7 @@ result=simulate(13366,{turn:1});assert.equal(result.attributes.criticalAssert,un
 result=simulate(13366,{turn:2,previousDamage:149});assert.equal(result.attributes.criticalAssert,1);
 result=simulate(13366,{turn:2,previousDamage:-1});assert.equal(result.attributes.criticalAssert,undefined);
 for(const previousDamage of [149,150,151]){result=simulate(13367,{turn:2,previousDamage});assert.equal(result.dealt,previousDamage>150?150:100);}
-result=simulate(10795);assert.equal(result.marks['oppo:buff:03137'].count,-1);
+result=simulate(10795);assert.equal(result.marks['oppo:buff:03137'].value,-1);
 result=simulate(10805);assert.equal(result.pets.self.hp,300);assert.equal(result.marks['self:buff:03140'].count,1);
 result=simulate(11399);assert.equal(result.pets.self.hp,300);assert.equal(result.pets.oppo.anger,120);
 result=simulate(11433,{weather:'weather:20012'});assert.equal(result.pets.self.anger,130,'古战场天气恢复30点怒气，无需印记');
@@ -538,12 +538,12 @@ result=simulate(11433,{weather:'weather:20001',marks:{'self:buff:20012':{count:1
 assert.equal(result.pets.self.anger,100,'古战场印记不能代替天气条件');
 result=simulate(11433);assert.equal(result.pets.self.anger,100,'没有古战场天气时不恢复怒气');
 for(const count of [0,1,3]){
-    const converted=simulate(10098,{marks:{'self:buff:03005':{count,round:2}}});
-    assert.equal(converted.marks['self:buff:03005'].count,0);
+    const converted=simulate(10098,{marks:count>0?{'self:buff:03005':{count,round:2}}:{}});
+    if(count>0)assert.equal(converted.marks['self:buff:03005'].count,0);
     assert.equal(converted.marks['self:buff:03016']?.round??0,count);
-    assert.equal(converted.marks['self:buff:03016']?.count??0,count>0?75:0);
-    const poisoned=simulate(10044,{marks:{'self:buff:03019':{count,round:2},'oppo:buff:01004':{count:1,round:4}}});
-    assert.equal(poisoned.marks['oppo:buff:01004'].count,51);
+    assert.equal(converted.marks['self:buff:03016']?.value??0,count>0?75:0);
+    const poisoned=simulate(10044,{marks:{...(count>0?{'self:buff:03019':{count,round:2}}:{}),'oppo:buff:01004':{value:1,round:4}}});
+    assert.equal(poisoned.marks['oppo:buff:01004'].value,50);
     assert.equal(poisoned.marks['oppo:buff:01004'].round,4+count);
 }
 result=simulate(10042,{damage:40,marks:{'self:buff:03019':{count:1,value:90}},beforeDefault:state=>{
@@ -574,33 +574,34 @@ for(const id of soundWaveIds){
     assert.equal(typeof skill.reviewed,'boolean');
 }
 for(const id of soundWaveIds)for(const value of [0,1,40,120])for(const anger of [0,25,100]){
-    const marks={'oppo:buff:03050':{count:value,round:3},'self:buff:03050':{count:90,round:4}};
+    const marks={...(value>0?{'oppo:buff:03050':{point:value,round:3}}:{}),'self:buff:03050':{point:90,round:4}};
     const outcome=simulate(id,{marks,oppo:{anger},beforeDefault:state=>{
-        assert.equal(state.marks['oppo:buff:03050'].count,value,id+' only consumes in the default hook');
+        if(value>0)assert.equal(state.marks['oppo:buff:03050'].point,value,id+' only consumes in the default hook');
         assert.equal(state.pets.self.hp,200);
         assert.equal(state.pets.oppo.hp,200);
     }});
-    assert.equal(outcome.marks['oppo:buff:03050'].count,0);
+    if(value>0)assert.equal(outcome.marks['oppo:buff:03050'].point,0);
     assert.deepEqual(outcome.marks['self:buff:03050'],marks['self:buff:03050']);
     assert.equal(outcome.pets.self.hp,200+(id===10295?value*2:0));
     assert.equal(outcome.pets.oppo.hp,200-(id===10303?value*2:0));
     assert.equal(outcome.pets.self.anger,100+(id===10741?Math.min(value,anger):0));
     assert.equal(outcome.pets.oppo.anger,anger-(id===10741?Math.min(value,anger):0));
-    assert.equal(outcome.marks['oppo:buff:03051']?.count??0,id===10296?value:0);
-    assert.equal(outcome.marks['self:buff:04003']?.count??0,id===10299?value:0);
+    assert.equal(outcome.marks['oppo:buff:03051']?.value??0,id===10296?value:0);
+    assert.equal(outcome.marks['self:buff:04003']?.point??0,id===10299?value:0);
     assert.deepEqual(outcome.levels,{});
     assert.equal(outcome.dealt,100,'音波的体力扣减不计为附加伤害');
 }
 for(const id of soundWaveIds)for(const [initial,current] of [[0,40],[40,0],[40,75]]){
-    const outcome=simulate(id,{marks:{'oppo:buff:03050':{count:initial,round:3}},beforeDefault:state=>{
-        assert.equal(state.marks['oppo:buff:03050'].count,initial);
-        state.marks['oppo:buff:03050'].count=current;
+    const outcome=simulate(id,{marks:initial>0?{'oppo:buff:03050':{point:initial,round:3}}:{},beforeDefault:state=>{
+        assert.equal(state.marks['oppo:buff:03050']?.point??0,initial);
+        if(current>0)state.marks['oppo:buff:03050']={point:current,round:3};
+        else delete state.marks['oppo:buff:03050'];
     }});
-    assert.equal(outcome.marks['oppo:buff:03050'].count,0);
+    assert.equal(outcome.marks['oppo:buff:03050']?.point??0,0);
     assert.equal(outcome.pets.self.hp,200+(id===10295?2*current:0));
     assert.equal(outcome.pets.oppo.hp,200-(id===10303?2*current:0));
-    assert.equal(outcome.marks['oppo:buff:03051']?.count??0,id===10296?current:0);
-    assert.equal(outcome.marks['self:buff:04003']?.count??0,id===10299?current:0);
+    assert.equal(outcome.marks['oppo:buff:03051']?.value??0,id===10296?current:0);
+    assert.equal(outcome.marks['self:buff:04003']?.point??0,id===10299?current:0);
     assert.equal(outcome.pets.self.anger,100+(id===10741?current:0));
     assert.equal(outcome.pets.oppo.anger,100-(id===10741?current:0));
 }
@@ -609,7 +610,7 @@ for(const id of soundWaveIds)for(const [initial,current] of [[0,40],[40,0],[40,7
     const original=skill.effects;
     try{
         skill.effects=[...original,structuredClone(original[0])];
-        const outcome=simulate(10295,{marks:{'oppo:buff:03050':{count:40}}});
+        const outcome=simulate(10295,{marks:{'oppo:buff:03050':{point:40}}});
         assert.equal(outcome.pets.self.hp,280,'重复引用音波逐次消耗，不能重复使用已消耗的数值');
     }finally{skill.effects=original;}
 }
@@ -624,13 +625,13 @@ for(const id of drunkIds){
 const drinkConsumers=new Set([10641,10645,10648]);
 const drunkStates={'self:atk':-1,'self:spk':2,'self:spf':2,'oppo:spf':-2,'self:spd':1,'oppo:spd':3};
 for(const id of drunkIds)for(const [mild,strong] of [[0,0],[2,0],[0,3],[2,3]]){
-    const marks={'self:buff:03117':{count:mild,round:2},'self:buff:03118':{count:strong,round:3},
+    const marks={...(mild>0?{'self:buff:03117':{count:mild,round:2}}:{}),...(strong>0?{'self:buff:03118':{count:strong,round:3}}:{}),
         'oppo:buff:03117':{count:4},'oppo:buff:03118':{count:5},
-        'self:buff:03018':{count:11,round:4},'self:buff:01005':{count:2},'oppo:buff:01005':{count:4}};
+        'self:buff:03018':{value:11,round:4},'self:buff:01005':{count:2},'oppo:buff:01005':{count:4}};
     const active=Boolean(mild||strong),consumes=drinkConsumers.has(id);
     const outcome=simulate(id,{marks,states:drunkStates,beforeDefault:state=>{
-        assert.equal(state.marks['self:buff:03117'].count,mild);
-        assert.equal(state.marks['self:buff:03118'].count,strong);
+        assert.equal(state.marks['self:buff:03117']?.count??0,mild);
+        assert.equal(state.marks['self:buff:03118']?.count??0,strong);
         assert.deepEqual(state.levels,{},'默认事件之前不写能力等级');
     }});
     const deltas={};
@@ -645,20 +646,21 @@ for(const id of drunkIds)for(const [mild,strong] of [[0,0],[2,0],[0,3],[2,3]]){
     assert.equal(outcome.attributes.hitAssert,id===10644?1:undefined,'稀里糊涂的必中独立保留');
     assert.equal(outcome.attributes.combo,id===10647?(strong?3:mild?2:1):1);
     assert.deepEqual(outcome.ranges,id===10647?[...(mild&&!strong?[[2,3]]:[]),...(strong?[[3,5]]:[])]:[]);
-    assert.equal(outcome.marks['self:buff:03018'].count,11+(id===10641&&active?25:0));
+    assert.equal(outcome.marks['self:buff:03018'].value,id===10641&&active?25:11);
     const upgrading=id===10639&&active;
-    assert.equal(outcome.marks['self:buff:03117'].count,upgrading?0:id===10639?1:consumes&&!strong?0:mild);
-    assert.equal(outcome.marks['self:buff:03118'].count,upgrading?strong+1:consumes&&strong?0:strong);
+    assert.equal(outcome.marks['self:buff:03117']?.count??0,upgrading?0:id===10639?1:consumes&&!strong?0:mild);
+    assert.equal(outcome.marks['self:buff:03118']?.count??0,upgrading?strong+1:consumes&&strong?0:strong);
     assert.deepEqual(outcome.marks['oppo:buff:03117'],marks['oppo:buff:03117']);
     assert.deepEqual(outcome.marks['oppo:buff:03118'],marks['oppo:buff:03118']);
 }
 for(const id of [10641,10645,10648])for(const [initial,current] of [[0,2],[2,0],[2,3]]){
-    const outcome=simulate(id,{marks:{'self:buff:03117':{count:initial,round:2}},beforeDefault:state=>{
-        assert.equal(state.marks['self:buff:03117'].count,initial);
-        state.marks['self:buff:03117'].count=current;
+    const outcome=simulate(id,{marks:initial>0?{'self:buff:03117':{count:initial,round:2}}:{},beforeDefault:state=>{
+        assert.equal(state.marks['self:buff:03117']?.count??0,initial);
+        if(current>0)state.marks['self:buff:03117']={count:current,round:2};
+        else delete state.marks['self:buff:03117'];
     }});
-    assert.equal(outcome.marks['self:buff:03117'].count,0);
-    assert.equal(outcome.marks['self:buff:03018']?.count??0,id===10641&&current>0?25:0);
+    assert.equal(outcome.marks['self:buff:03117']?.count??0,0);
+    assert.equal(outcome.marks['self:buff:03018']?.value??0,id===10641&&current>0?25:0);
     const stat=id===10645?'spf':id===10648?'spd':null;
     assert.deepEqual(outcome.levels,stat&&current>0?{['self:'+stat]:-1,['oppo:'+stat]:-1}:{});
 }
@@ -681,8 +683,8 @@ result=simulate(10073,{marks:{'oppo:buff:03004':{count:1}},states:{'oppo:def':3,
 assert.equal(result.attributes.oppoDefStage,0);assert.equal(result.attributes.oppoSpfStage,0);assert.deepEqual(result.levels,{},'忽略强化不能清除强化');
 result=simulate(10073,{marks:{'self:buff:03004':{count:1}}});assert.equal(result.attributes.oppoDefStage,undefined);
 result=simulate(10093,{self:{weight:120},oppo:{weight:20},damage:40});assert.equal(result.dealt,160);
-result=simulate(10115,{marks:{'oppo:buff:01004':{count:3,round:2}}});
-assert.deepEqual(result.marks['oppo:buff:01004'],{count:6,round:2},'流血层数翻倍，回合不变');
+result=simulate(10115,{marks:{'oppo:buff:01004':{value:3,round:2}}});
+assert.deepEqual(result.marks['oppo:buff:01004'],{value:6,round:2},'流血数值翻倍，回合不变');
 result=simulate(10115);assert.equal(result.marks['oppo:buff:01004'],undefined,'更新不存在的印记不创建记录');
 for(const count of [1,2,5]){
     result=simulate(11426,{marks:{'oppo:buff:03279':{count,round:4}}});
@@ -694,21 +696,21 @@ assert.equal(result.marks['oppo:buff:03279'].count,0,'已清空的印记不被�
 result=simulate(10082,{marks:{'oppo:buff:01003':{count:1,round:3}}});
 assert.deepEqual(result.marks['oppo:buff:01003'],{count:1,round:5},'回合加法保持原先的作用目标');
 result=simulate(10082);assert.equal(result.marks['oppo:buff:01003'],undefined);
-result=simulate(10161,{damage:40,marks:{'self:buff:03049':{count:90},'oppo:buff:03049':{count:200}}});
-assert.equal(result.dealt,130);assert.equal(result.marks['self:buff:03049'].count,0);
-assert.equal(result.marks['oppo:buff:03049'].count,200);
-result=simulate(10168,{hitStreak:1});assert.equal(result.marks['self:buff:03001'].count,10);
-result=simulate(10168,{hitStreak:2,marks:{'self:buff:03001':{count:15,round:0}}});assert.equal(result.marks['self:buff:03001'].count,20);
-result=simulate(10168,{hitStreak:3,marks:{'self:buff:03001':{count:20,round:0}}});assert.equal(result.marks['self:buff:03001'].count,20);
+result=simulate(10161,{damage:40,marks:{'self:buff:03049':{point:90},'oppo:buff:03049':{point:200}}});
+assert.equal(result.dealt,130);assert.equal(result.marks['self:buff:03049'].point,0);
+assert.equal(result.marks['oppo:buff:03049'].point,200);
+result=simulate(10168,{hitStreak:1});assert.equal(result.marks['self:buff:03001'].value,10);
+result=simulate(10168,{hitStreak:2,marks:{'self:buff:03001':{value:15,round:0}}});assert.equal(result.marks['self:buff:03001'].value,20);
+result=simulate(10168,{hitStreak:3,marks:{'self:buff:03001':{value:20,round:0}}});assert.equal(result.marks['self:buff:03001'].value,20);
 result=simulate(10168);assert.equal(result.marks['self:buff:03001'],undefined);
 result=simulate(10278,{oppo:{weight:80},damage:100});assert.equal(result.dealt,80,'造成体重值伤害，与附加伤害区分');
-result=simulate(10299,{marks:{'oppo:buff:03050':{count:60},'self:buff:03050':{count:90}}});
-assert.equal(result.marks['oppo:buff:03050'].count,0);
-assert.equal(result.marks['self:buff:03050'].count,90);assert.equal(result.marks['self:buff:04003'].count,60);
+result=simulate(10299,{marks:{'oppo:buff:03050':{point:60},'self:buff:03050':{point:90}}});
+assert.equal(result.marks['oppo:buff:03050'].point,0);
+assert.equal(result.marks['self:buff:03050'].point,90);assert.equal(result.marks['self:buff:04003'].point,60);
 result=simulate(10299);assert.equal(result.marks['self:buff:04003'],undefined);
-result=simulate(10303,{marks:{'oppo:buff:03050':{count:60},'self:buff:03050':{count:90}}});
+result=simulate(10303,{marks:{'oppo:buff:03050':{point:60},'self:buff:03050':{point:90}}});
 assert.equal(result.pets.oppo.hp,80);assert.equal(result.pets.self.hp,200);assert.equal(result.dealt,100);
-assert.equal(result.marks['oppo:buff:03050'].count,0);assert.equal(result.marks['self:buff:03050'].count,90);
+assert.equal(result.marks['oppo:buff:03050'].point,0);assert.equal(result.marks['self:buff:03050'].point,90);
 for(const [marks,combo,damage] of [
     [{},1,100], [{'self:buff:03053':{count:1}},3,100], [{'self:buff:03054':{count:1}},1,200],
     [{'self:buff:03053':{count:1},'self:buff:03054':{count:1}},3,200],
@@ -723,8 +725,8 @@ for(const [rollResults,def,spf] of [[ [true,false],-1,undefined ],[ [false,true]
     assert.equal(result.levels['oppo:def'],def);assert.equal(result.levels['oppo:spf'],spf);
 }
 assert.deepEqual(ws.objects.find(s=>s.key==='skill:10774').effects.map(item=>item.hookCode),['onSkillAttr','onSkillDefault']);
-assert.equal(simulate(10774,{random:1}).marks['oppo:buff:03013'].count,15);
-assert.equal(simulate(10774,{random:2}).marks['self:buff:03016'].count,50);
+assert.equal(simulate(10774,{random:1}).marks['oppo:buff:03013'].value,15);
+assert.equal(simulate(10774,{random:2}).marks['self:buff:03016'].value,50);
 assert.equal(simulate(10774,{random:3}).attributes.priority,1);
 assert.equal(simulate(10774,{random:4,self:{hp:40,mhp:400}}).marks['self:buff:03023'].count,1);
 assert.deepEqual(ws.objects.find(s=>s.key==='skill:10049').effects,[{

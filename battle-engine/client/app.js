@@ -7,6 +7,13 @@ import {
   petTypeName,
   skillCategoryName,
 } from '../src/constants.js';
+import {
+  buildStartFrame,
+  buildSnapshotFrame,
+  timelineToFrames,
+  formatEngineLogsToHtml,
+} from '../src/fight-ui-adapter.js';
+import { FightUiBridge } from './fight-ui-bridge.js';
 
 const STORAGE_KEY = 'seer2-battle-setup-v2';
 const EDITOR_DSL_STORAGE_KEY = 'seer2-effect-editor-v1';
@@ -36,7 +43,7 @@ const EV_PRESETS = [
 ];
 
 const CORE_SKILL_ATTRS = ['power', 'anger', 'priority', 'combo', 'accuracyRate', 'criticalRate'];
-const EXTRA_SKILL_ATTRS = ['accuracy', 'critical', 'ignoreShield', 'oppoDefStage', 'oppoSpfStage'];
+const EXTRA_SKILL_ATTRS = ['enable', 'accuracy', 'critical', 'ignoreShield', 'oppoDefStage', 'oppoSpfStage'];
 const DISPLAY_PET_STATS = ['atk', 'def', 'spk', 'spf', 'spd', 'evasionRate'];
 
 const esc = (s) => String(s ?? '')
@@ -45,11 +52,17 @@ const esc = (s) => String(s ?? '')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
+const appTop = document.getElementById('app-top');
 const appRoot = document.getElementById('app');
+const fightUiShell = document.getElementById('fight-ui-shell');
+const fightUiStageBar = document.getElementById('fight-ui-stage-bar');
+const fightUiMount = document.getElementById('fight-ui-player-mount');
+const fightUiOverlay = document.getElementById('fight-ui-status-overlay');
 
 let configStore = null;
 let compiled = null;
 let engine = null;
+let fightUi = null;
 
 // UI State
 const ui = {
@@ -65,6 +78,11 @@ const ui = {
   toastTimer: null,
 
   // Battle UI state
+  viewMode: 'fight-ui', // 'fight-ui' | 'data'
+  autoRightOpponent: true,
+  manualPickSide: 1, // 1 = left picks (normal), 2 = right picks (left/right swapped in FightUI)
+  fightUiPlaying: false,
+  fightUiRemaining: 0,
   selectedActions: { 1: null, 2: null },
   expandedPetStat: { 1: null, 2: null },
   expandedBuff: { 1: null, 2: null },
@@ -74,8 +92,10 @@ const ui = {
   showSandbox: false,
   sandboxBuffTeam: 1,
   sandboxBuffId: 3013,
-  sandboxBuffCount: 15,
-  sandboxBuffRound: 3,
+  sandboxBuffRound: '3',
+  sandboxBuffCount: '',
+  sandboxBuffPoint: '',
+  sandboxBuffValue: '15',
 
   // Replay timeline state
   replaySource: null, // full replay JSON when scrubbing/viewing replay
@@ -260,6 +280,201 @@ function resolveBattleSeed() {
   return generated;
 }
 
+function ensureFightUiBridge() {
+  if (fightUi) return fightUi;
+  fightUi = new FightUiBridge({
+    mountEl: fightUiMount,
+    overlayEl: fightUiOverlay,
+    onOperate: handleFightUiOperate,
+    onError: (msg) => showToast(msg),
+    onQueueChange: ({ playing, remaining }) => {
+      ui.fightUiPlaying = playing;
+      ui.fightUiRemaining = remaining;
+      updateFightUiStageBar();
+    },
+  });
+  return fightUi;
+}
+
+function isFightUiSwapped() {
+  return !ui.autoRightOpponent && ui.manualPickSide === 2;
+}
+
+function getFightUiIdleOpts(state = engine?.getViewState()) {
+  if (!state) return { inputAllowed: false, showPetPanel: false };
+  const pickSide = isFightUiSwapped() ? 2 : 1;
+  const waitingPickFaint = state.phase === 'waiting_faint_switch' && state.pendingFaintTeams.includes(pickSide);
+  return {
+    inputAllowed: state.phase === 'waiting_input' || waitingPickFaint,
+    showPetPanel: waitingPickFaint,
+  };
+}
+
+function syncFightUiSnapshot(smooth = 1, logs = null, { logsReset = false } = {}) {
+  if (!engine || ui.screen !== 'battle' || ui.viewMode !== 'fight-ui') return;
+  const bridge = ensureFightUiBridge();
+  const state = engine.getViewState();
+  const swapSides = isFightUiSwapped();
+  let frameLogs = logs;
+  if (logsReset && !frameLogs) {
+    frameLogs = formatEngineLogsToHtml(state.logs);
+    engine.drainUnsyncedLogs?.();
+  } else if (!frameLogs && typeof engine.drainUnsyncedLogs === 'function') {
+    const unsynced = engine.drainUnsyncedLogs();
+    if (unsynced.length) frameLogs = formatEngineLogsToHtml(unsynced);
+  }
+  bridge.pushSnapshot(
+    buildSnapshotFrame(state, configStore, { smooth, logs: frameLogs, logsReset, swapSides }),
+    getFightUiIdleOpts(state),
+  );
+}
+
+function isSkillEnabled(pet, sk) {
+  if (!pet || pet.alive <= 0 || !sk) return false;
+  if (sk.attrs?.enable) return sk.attrs.enable.value > 0;
+  return pet.anger >= (sk.attrs?.anger?.value ?? 0);
+}
+
+function pickAutoRightAction() {
+  if (!engine) return { type: 'pass' };
+  const state = engine.getViewState();
+  const rightActive = state.teams[1].active;
+  if (!rightActive || rightActive.alive <= 0) return { type: 'pass' };
+  const usable = rightActive.skills.filter(s => isSkillEnabled(rightActive, s));
+  if (usable.length > 0) {
+    const pick = usable[Math.floor(Math.random() * usable.length)];
+    return { type: 'skill', skillId: pick.id };
+  }
+  return { type: 'pass' };
+}
+
+function runRoundWithActions(leftAction, rightAction, { restoreFromSwap = false } = {}) {
+  if (!engine || engine.phase !== 'waiting_input') return;
+  const preState = restoreFromSwap ? engine.getViewState() : null;
+  ui.manualPickSide = 1;
+  engine.drainTimeline();
+  engine.submitRoundActions(leftAction, rightAction);
+  // If AI opponent fainted and left did not, auto-replace right bench pet right away so player keeps flowing
+  if (ui.autoRightOpponent && engine.phase === 'waiting_faint_switch' && engine.pendingFaintTeams.includes(2)) {
+    const rightBench = engine.pets.find(p => p.team === 2 && p.position === 0 && p.alive > 0);
+    if (rightBench) {
+      engine.submitFaintSwitch(2, rightBench.pid);
+    }
+  }
+  const tl = engine.drainTimeline();
+  syncReplayToLive();
+  pickDefaultActions();
+  if (ui.viewMode === 'fight-ui') {
+    const bridge = ensureFightUiBridge();
+    const state = engine.getViewState();
+    const frames = [];
+    if (preState) {
+      // Restore normal left/right orientation immediately before playing round animations
+      frames.push(buildSnapshotFrame(preState, configStore, { smooth: 2, swapSides: false }));
+    }
+    const tlFrames = timelineToFrames(tl, configStore);
+    if (tlFrames.length) frames.push(...tlFrames);
+    else frames.push(buildSnapshotFrame(state, configStore, { smooth: 1, swapSides: false }));
+
+    // In manual dual-control, if ONLY right team needs a faint replacement, flip to right side after animation
+    if (!ui.autoRightOpponent && state.phase === 'waiting_faint_switch'
+      && !state.pendingFaintTeams.includes(1) && state.pendingFaintTeams.includes(2)) {
+      ui.manualPickSide = 2;
+      frames.push(buildSnapshotFrame(state, configStore, { smooth: 2, swapSides: true }));
+    }
+    bridge.enqueueFrames(frames, getFightUiIdleOpts(state));
+  }
+  render();
+}
+
+function handleFightUiOperate(data) {
+  if (!engine || ui.screen !== 'battle') return;
+  if (data.escape > 0) {
+    ui.manualPickSide = 1;
+    ui.screen = 'setup';
+    return render();
+  }
+  const state = engine.getViewState();
+  const activeSide = isFightUiSwapped() ? 2 : 1;
+  const activePet = state.teams[activeSide - 1].active;
+
+  if (data.skill > 0) {
+    if (engine.phase !== 'waiting_input') return;
+    if (!activePet || activePet.alive <= 0) return;
+    const sk = activePet.skills.find(s => s.id === Number(data.skill));
+    if (!sk) return;
+    const canUse = isSkillEnabled(activePet, sk);
+    const pickedAction = canUse ? { type: 'skill', skillId: sk.id } : { type: 'pass' };
+    if (!canUse) {
+      const reason = sk.attrs?.enable?.modifiers?.find(m => m.active && m.description)?.description || '当前不可用';
+      showToast(`「${sk.name}」不可用（${reason}），按空过（0）处理`);
+    }
+    ui.selectedActions[activeSide] = pickedAction;
+
+    if (ui.autoRightOpponent) {
+      const rightAction = pickAutoRightAction();
+      ui.selectedActions[2] = rightAction;
+      runRoundWithActions(pickedAction, rightAction);
+    } else if (activeSide === 1) {
+      // Manual dual-control step 1 -> flip left/right so player can directly pick right team's skill inside FightUI
+      ui.manualPickSide = 2;
+      syncFightUiSnapshot(2);
+      render();
+    } else {
+      // Manual dual-control step 2 -> flip back to normal orientation and play full round animation
+      runRoundWithActions(ui.selectedActions[1], pickedAction, { restoreFromSwap: true });
+    }
+    return;
+  }
+
+  if (data.pet > 0) {
+    const toPid = Number(data.pet);
+    if (engine.phase === 'waiting_faint_switch' && engine.pendingFaintTeams.includes(activeSide)) {
+      const preState = activeSide === 2 ? engine.getViewState() : null;
+      ui.manualPickSide = 1;
+      engine.drainTimeline();
+      engine.submitFaintSwitch(activeSide, toPid);
+      if (ui.autoRightOpponent && engine.phase === 'waiting_faint_switch' && engine.pendingFaintTeams.includes(2)) {
+        const rightBench = engine.pets.find(p => p.team === 2 && p.position === 0 && p.alive > 0);
+        if (rightBench) engine.submitFaintSwitch(2, rightBench.pid);
+      }
+      const tl = engine.drainTimeline();
+      syncReplayToLive();
+      pickDefaultActions();
+      if (ui.viewMode === 'fight-ui') {
+        const bridge = ensureFightUiBridge();
+        const nextState = engine.getViewState();
+        const frames = [];
+        if (preState) frames.push(buildSnapshotFrame(preState, configStore, { smooth: 2, swapSides: false }));
+        const tlFrames = timelineToFrames(tl, configStore);
+        frames.push(...(tlFrames.length ? tlFrames : [buildSnapshotFrame(nextState, configStore, { smooth: 1, swapSides: false })]));
+        if (!ui.autoRightOpponent && nextState.phase === 'waiting_faint_switch'
+          && !nextState.pendingFaintTeams.includes(1) && nextState.pendingFaintTeams.includes(2)) {
+          ui.manualPickSide = 2;
+          frames.push(buildSnapshotFrame(nextState, configStore, { smooth: 2, swapSides: true }));
+        }
+        bridge.enqueueFrames(frames, getFightUiIdleOpts(nextState));
+      }
+      return render();
+    }
+    if (engine.phase === 'waiting_input') {
+      const pickedAction = { type: 'switch', toPid };
+      ui.selectedActions[activeSide] = pickedAction;
+      if (ui.autoRightOpponent) {
+        const rightAction = pickAutoRightAction();
+        ui.selectedActions[2] = rightAction;
+        runRoundWithActions(pickedAction, rightAction);
+      } else if (activeSide === 1) {
+        ui.manualPickSide = 2;
+        syncFightUiSnapshot(2);
+        render();
+      } else {
+        runRoundWithActions(ui.selectedActions[1], pickedAction, { restoreFromSwap: true });
+      }
+    }
+  }
+}
+
 function startBattleFromSetup() {
   if (!ui.setupTeams[0].length || !ui.setupTeams[1].length) return;
   const seed = resolveBattleSeed();
@@ -270,8 +485,11 @@ function startBattleFromSetup() {
     weatherId: Number(ui.weatherId) || 0,
     leftTeam: { pets: ui.setupTeams[0].map(p => structuredClone(p)) },
     rightTeam: { pets: ui.setupTeams[1].map(p => structuredClone(p)) },
+    recordTimeline: true,
   });
+  engine.drainTimeline();
   ui.screen = 'battle';
+  ui.manualPickSide = 1;
   ui.replaySource = null;
   ui.replayCursor = 0;
   ui.expandedPetStat = { 1: null, 2: null };
@@ -280,21 +498,30 @@ function startBattleFromSetup() {
   ui.selectedActions = { 1: null, 2: null };
   pickDefaultActions();
   render();
+  if (ui.viewMode === 'fight-ui') {
+    const bridge = ensureFightUiBridge();
+    const state = engine.getViewState();
+    bridge.resetAndPlay([buildStartFrame(state, configStore)], getFightUiIdleOpts(state));
+  }
 }
 
 function enterReplay(replay, upToStep = null) {
   const totalSteps = Array.isArray(replay.actions) ? replay.actions.length : 0;
   const step = upToStep === null ? totalSteps : Math.max(0, Math.min(totalSteps, upToStep));
   engine = BattleEngine.fromReplay({ configStore, compiled, replay, upToStep: step });
+  engine.recordTimeline = true;
+  engine.drainTimeline();
   ui.replaySource = structuredClone(replay);
   ui.replayCursor = step;
   ui.screen = 'battle';
+  ui.manualPickSide = 1;
   ui.expandedPetStat = { 1: null, 2: null };
   ui.expandedBuff = { 1: null, 2: null };
   ui.expandedSkillAttr = {};
   ui.selectedActions = { 1: null, 2: null };
   pickDefaultActions();
   render();
+  syncFightUiSnapshot(2, null, { logsReset: true });
 }
 
 function syncReplayToLive() {
@@ -315,9 +542,8 @@ function pickDefaultActions() {
     }
     const prev = ui.selectedActions[t];
     if (prev?.type === 'skill' && active.skills.some(s => s.id === prev.skillId)) continue;
-    const affordable = active.skills.find(s => (s.attrs?.anger?.value ?? 0) <= active.anger);
-    const pick = affordable || active.skills[0];
-    ui.selectedActions[t] = pick ? { type: 'skill', skillId: pick.id } : { type: 'pass' };
+    const usable = active.skills.find(s => isSkillEnabled(active, s));
+    ui.selectedActions[t] = usable ? { type: 'skill', skillId: usable.id } : { type: 'pass' };
   }
 }
 
@@ -880,8 +1106,10 @@ function renderSandboxPanel(state) {
           <option value="2"${ui.sandboxBuffTeam === 2 ? ' selected' : ''}>给右方 ${esc(right.name)}</option>
         </select>
         <select class="select" id="sb-buff-id" style="font-size:12px;max-width:220px">${buffOptions}</select>
-        <label class="field-inline">数量 <input class="input num-mini" id="sb-buff-count" type="number" min="1" value="${ui.sandboxBuffCount}" /></label>
-        <label class="field-inline">回合 <input class="input num-mini" id="sb-buff-round" type="number" min="0" value="${ui.sandboxBuffRound}" /></label>
+        <label class="field-inline">回合 <input class="input num-mini" id="sb-buff-round" type="number" min="0" placeholder="默认" value="${esc(ui.sandboxBuffRound)}" /></label>
+        <label class="field-inline">个数 <input class="input num-mini" id="sb-buff-count" type="number" min="0" placeholder="留空" value="${esc(ui.sandboxBuffCount)}" /></label>
+        <label class="field-inline">点数 <input class="input num-mini" id="sb-buff-point" type="number" placeholder="留空" value="${esc(ui.sandboxBuffPoint)}" /></label>
+        <label class="field-inline">数值 <input class="input num-mini" id="sb-buff-value" type="number" placeholder="留空" value="${esc(ui.sandboxBuffValue)}" /></label>
         <button class="btn sm primary" id="btn-sb-attach-buff">施加印记</button>
         <label class="field-inline" style="margin-left:auto">
           切换天气
@@ -889,6 +1117,65 @@ function renderSandboxPanel(state) {
         </label>
       </div>
     </section>
+  `;
+}
+
+function renderBattleTopbar(state) {
+  const srcLabel = CONFIG_SOURCE_LABELS[ui.configSource] || ui.configSource;
+  return `
+    <header class="topbar">
+      <div class="topbar-brand">
+        <h1>赛尔号 DSL 对战引擎</h1>
+        <span class="badge accent">第 ${state.round} 回合</span>
+        <span class="badge ${ui.configSource.startsWith('editor-') ? 'green' : ''}">配置：${esc(srcLabel)}${ui.configRevision ? ` #${ui.configRevision}` : ''}</span>
+        <span class="badge ${state.weather ? 'purple' : ''}" title="${esc(state.weather?.tips || '')}">
+          天气：${esc(state.weather ? state.weather.name : '晴朗（无天气）')}
+        </span>
+        <span class="badge" style="font-family:var(--mono)">种子 ${state.seed} · RNG ${state.rngCalls}</span>
+        <button class="btn xs" id="btn-copy-seed">复制种子</button>
+        ${state.debugModified ? '<span class="badge amber">沙盒已改状态</span>' : ''}
+      </div>
+      <div class="topbar-controls">
+        <button class="btn sm ${ui.viewMode === 'fight-ui' ? 'primary' : ''}" data-view-mode="fight-ui">FightUI 动画</button>
+        <button class="btn sm ${ui.viewMode === 'data' ? 'primary' : ''}" data-view-mode="data">纯数据面板</button>
+        <button class="btn sm ${ui.showSandbox ? 'amber-btn' : ''}" id="btn-toggle-sandbox">训练沙盒</button>
+        <button class="btn sm" id="btn-export-replay">导出回放</button>
+        <button class="btn sm" id="btn-open-import">导入回放</button>
+        <button class="btn sm" id="btn-restart-battle">${ui.pendingUpdate ? '应用配置并重开' : '同种子重开'}</button>
+        <button class="btn sm" id="btn-back-setup">返回编队</button>
+      </div>
+    </header>
+  `;
+}
+
+function updateFightUiStageBar() {
+  if (!fightUiStageBar || ui.screen !== 'battle' || ui.viewMode !== 'fight-ui') return;
+  const state = engine?.getViewState();
+  const leftName = state?.teams?.[0]?.active?.name || '左方';
+  const rightName = state?.teams?.[1]?.active?.name || '右方';
+  const swapped = isFightUiSwapped();
+  let statusBadge;
+  if (ui.fightUiPlaying) {
+    statusBadge = `<span class="badge amber">动画播放中（剩余 ${ui.fightUiRemaining} 帧）</span>`;
+  } else if (swapped) {
+    statusBadge = `<span class="badge purple">手动双控 · 画面已临时翻转：请为右方「${esc(rightName)}」选招，选后自动还原播放动画</span>`;
+  } else if (!ui.autoRightOpponent) {
+    statusBadge = `<span class="badge green">手动双控 · 请先为左方「${esc(leftName)}」选招</span>`;
+  } else {
+    statusBadge = `<span class="badge green">就绪 · 可直接在画面中选招 / 悬停技能与属性图标查看明细</span>`;
+  }
+  fightUiStageBar.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <strong>FightUI 动画播放器 (1200×660)</strong>
+      ${statusBadge}
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      ${swapped ? `<button class="btn xs amber-btn" id="btn-cancel-left-pick">↩ 返回重选左方</button>` : ''}
+      <button class="btn xs ${ui.autoRightOpponent ? 'primary' : ''}" id="btn-toggle-auto-right">
+        ${ui.autoRightOpponent ? '右方：AI 自动出招' : '右方：手动双控'}
+      </button>
+      <button class="btn xs" id="btn-sync-fight-ui">同步当前快照</button>
+    </div>
   `;
 }
 
@@ -973,72 +1260,64 @@ function renderBattleScreen() {
     </div>
   ` : (ui.liveSyncError ? `<div class="banner faint"><span>⚠️ 编辑器实时配置暂不可编译：${esc(ui.liveSyncError)}</span></div>` : '');
 
-  const srcLabel = CONFIG_SOURCE_LABELS[ui.configSource] || ui.configSource;
+  const isFightUiMode = ui.viewMode === 'fight-ui';
+  const topBlocks = [
+    liveUpdateBanner,
+    endBanner,
+    faintBanner,
+    replayBarHtml,
+    ui.showSandbox ? renderSandboxPanel(state) : '',
+  ].filter(Boolean).join('');
+
+  const logPanelHtml = `
+    <aside class="log-panel">
+      <div class="log-head">
+        <div class="log-head-top">
+          <h3>战斗日志 (${filteredLogs.length}/${state.logs.length})</h3>
+          <button class="btn xs" id="btn-copy-logs">复制</button>
+        </div>
+        <div class="log-filters">
+          ${[['all','全部'],['compact','精简'],['lazy','Lazy'],['damage','伤害'],['buff','印记'],['state','体力/怒气']].map(([k, lbl]) =>
+            `<span class="filter-pill ${ui.logFilter === k ? 'active' : ''}" data-log-filter="${k}">${lbl}</span>`
+          ).join('')}
+        </div>
+        <input class="input" id="log-search" placeholder="搜索日志关键词…" value="${esc(ui.logQuery)}" style="font-size:11.5px;padding:3px 7px" />
+      </div>
+      <div class="log-body" id="battle-log-body">
+        ${filteredLogs.map(l => `<div class="log-item ${esc(l.kind)}">${esc(l.text)}</div>`).join('')}
+      </div>
+    </aside>
+  `;
 
   return `
-    <header class="topbar">
-      <div class="topbar-brand">
-        <h1>赛尔号 DSL 对战引擎</h1>
-        <span class="badge accent">第 ${state.round} 回合</span>
-        <span class="badge ${ui.configSource.startsWith('editor-') ? 'green' : ''}">配置：${esc(srcLabel)}${ui.configRevision ? ` #${ui.configRevision}` : ''}</span>
-        <span class="badge ${state.weather ? 'purple' : ''}" title="${esc(state.weather?.tips || '')}">
-          天气：${esc(state.weather ? state.weather.name : '晴朗（无天气）')}
-        </span>
-        <span class="badge" style="font-family:var(--mono)">种子 ${state.seed} · RNG ${state.rngCalls}</span>
-        <button class="btn xs" id="btn-copy-seed">复制种子</button>
-        ${state.debugModified ? '<span class="badge amber">沙盒已改状态</span>' : ''}
+    ${isFightUiMode ? (topBlocks ? `
+      <div class="battle-layout fight-ui-only">
+        <div class="battle-main">${topBlocks}</div>
       </div>
-      <div class="topbar-controls">
-        <button class="btn sm ${ui.showSandbox ? 'amber-btn' : ''}" id="btn-toggle-sandbox">训练沙盒</button>
-        <button class="btn sm" id="btn-export-replay">导出回放</button>
-        <button class="btn sm" id="btn-open-import">导入回放</button>
-        <button class="btn sm" id="btn-restart-battle">${ui.pendingUpdate ? '应用配置并重开' : '同种子重开'}</button>
-        <button class="btn sm" id="btn-back-setup">返回编队</button>
-      </div>
-    </header>
+    ` : '') : `
+      <div class="battle-layout">
+        <div class="battle-main">
+          ${topBlocks}
 
-    <div class="battle-layout">
-      <div class="battle-main">
-        ${liveUpdateBanner}
-        ${endBanner}
-        ${faintBanner}
-        ${replayBarHtml}
-        ${ui.showSandbox ? renderSandboxPanel(state) : ''}
-
-        ${state.phase === 'waiting_input' ? `
-          <div class="action-bar">
-            <div class="action-summary">
-              <span><span class="team-tag left">左方：</span>${esc(actionDesc(1))}</span>
-              <span><span class="team-tag right">右方：</span>${esc(actionDesc(2))}</span>
+          ${state.phase === 'waiting_input' ? `
+            <div class="action-bar">
+              <div class="action-summary">
+                <span><span class="team-tag left">左方：</span>${esc(actionDesc(1))}</span>
+                <span><span class="team-tag right">右方：</span>${esc(actionDesc(2))}</span>
+              </div>
+              <button class="btn primary" id="btn-run-round" ${canResolveRound ? '' : 'disabled'}>执行第 ${state.round} 回合 ▶</button>
             </div>
-            <button class="btn primary" id="btn-run-round" ${canResolveRound ? '' : 'disabled'}>执行第 ${state.round} 回合 ▶</button>
-          </div>
-        ` : ''}
+          ` : ''}
 
-        <div class="arena-grid">
-          ${renderSidePanel(leftTeam, state)}
-          ${renderSidePanel(rightTeam, state)}
+          <div class="arena-grid">
+            ${renderSidePanel(leftTeam, state)}
+            ${renderSidePanel(rightTeam, state)}
+          </div>
         </div>
+
+        ${logPanelHtml}
       </div>
-
-      <aside class="log-panel">
-        <div class="log-head">
-          <div class="log-head-top">
-            <h3>战斗日志 (${filteredLogs.length}/${state.logs.length})</h3>
-            <button class="btn xs" id="btn-copy-logs">复制</button>
-          </div>
-          <div class="log-filters">
-            ${[['all','全部'],['compact','精简'],['lazy','Lazy'],['damage','伤害'],['buff','印记'],['state','体力/怒气']].map(([k, lbl]) =>
-              `<span class="filter-pill ${ui.logFilter === k ? 'active' : ''}" data-log-filter="${k}">${lbl}</span>`
-            ).join('')}
-          </div>
-          <input class="input" id="log-search" placeholder="搜索日志关键词…" value="${esc(ui.logQuery)}" style="font-size:11.5px;padding:3px 7px" />
-        </div>
-        <div class="log-body" id="battle-log-body">
-          ${filteredLogs.map(l => `<div class="log-item ${esc(l.kind)}">${esc(l.text)}</div>`).join('')}
-        </div>
-      </aside>
-    </div>
+    `}
 
     ${ui.ioModal ? renderIoModal() : ''}
     ${ui.toast ? `<div class="toast" id="app-toast">${esc(ui.toast)}</div>` : ''}
@@ -1133,10 +1412,13 @@ function renderSidePanel(teamState, state) {
           ${pet.buffs.length ? pet.buffs.map(b => {
             const catCls = b.id >= 1 && b.id <= 999 ? 'abnormal' : b.id >= 1000 && b.id <= 1999 ? 'negative' : b.id >= 4000 && b.id <= 4999 ? 'shield' : '';
             const isSel = expandedBuffId === b.id;
+            const renderedTips = (b.tips || '').replace('y', String(b.point || b.value || 'y'));
             return `
-              <span class="buff-pill ${catCls} ${isSel ? 'selected' : ''}" data-expand-buff="${team}:${b.id}" title="${esc(b.tips)}">
+              <span class="buff-pill ${catCls} ${isSel ? 'selected' : ''}" data-expand-buff="${team}:${b.id}" title="${esc(renderedTips)}">
                 <span>${esc(b.name)}</span>
-                <span class="buff-count">×${b.count}</span>
+                ${b.count > 0 ? `<span class="buff-count">×${b.count}</span>` : ''}
+                ${b.point !== 0 ? `<span class="buff-count">${b.point}点</span>` : ''}
+                ${b.value !== 0 ? `<span class="buff-count">值${b.value}</span>` : ''}
                 ${b.round > 0 ? `<span class="buff-round">${b.round}回合</span>` : ''}
               </span>
             `;
@@ -1151,9 +1433,9 @@ function renderSidePanel(teamState, state) {
                 <button class="btn xs" data-expand-buff="${team}:${expandedBuffObj.id}">收起</button>
               </div>
             </div>
-            <div style="color:var(--text-dim);margin-bottom:4px">${esc(expandedBuffObj.tips || '无描述')}</div>
+            <div style="color:var(--text-dim);margin-bottom:4px">${esc((expandedBuffObj.tips || '无描述').replace('y', String(expandedBuffObj.point || expandedBuffObj.value || 'y')))}</div>
             <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim)">
-              数量=${expandedBuffObj.count}${expandedBuffObj.maxCount ? ` (上限 ${expandedBuffObj.maxCount})` : ''} · 回合=${expandedBuffObj.round} · 流逝=${expandedBuffObj.elapse ? '是' : '否'} · 粘滞=${expandedBuffObj.sticky ? '是' : '否'}
+              回合=${expandedBuffObj.round}(${expandedBuffObj.roundMerge}) · 个数=${expandedBuffObj.count}${expandedBuffObj.maxCount ? `/${expandedBuffObj.maxCount}` : ''}(${expandedBuffObj.countMerge}) · 点数=${expandedBuffObj.point}${expandedBuffObj.maxPoint ? `/${expandedBuffObj.maxPoint}` : ''}(${expandedBuffObj.pointMerge}) · 数值=${expandedBuffObj.value}(${expandedBuffObj.valueMerge}) · 流逝=${expandedBuffObj.elapse ? '是' : '否'} · 粘滞=${expandedBuffObj.sticky ? '是' : '否'}
               ${Object.keys(expandedBuffObj.vars).length ? ` · vars=${esc(JSON.stringify(expandedBuffObj.vars))}` : ''}
             </div>
           </div>
@@ -1197,8 +1479,10 @@ function renderSidePanel(teamState, state) {
 function renderSkillCard(team, pet, sk, state) {
   const curAction = ui.selectedActions[team];
   const isSelected = curAction?.type === 'skill' && curAction.skillId === sk.id;
-  const angerCost = sk.attrs.anger.value;
-  const noAnger = pet.anger < angerCost;
+  const disabled = !isSkillEnabled(pet, sk);
+  const disableReason = disabled
+    ? (sk.attrs?.enable?.modifiers?.find(m => m.active && m.description)?.description || '不可用')
+    : '';
   const expKey = `${team}:${sk.id}`;
   const manuallyExpandedAttr = ui.expandedSkillAttr[expKey] || null;
 
@@ -1219,7 +1503,7 @@ function renderSkillCard(team, pet, sk, state) {
   }
 
   return `
-    <div class="skill-card ${sk.isUltimate ? 'ultimate-card' : ''} ${state.phase === 'waiting_input' && pet.alive > 0 ? 'selectable' : ''} ${isSelected ? 'selected' : ''} ${noAnger ? 'no-anger' : ''}"
+    <div class="skill-card ${sk.isUltimate ? 'ultimate-card' : ''} ${state.phase === 'waiting_input' && pet.alive > 0 ? 'selectable' : ''} ${isSelected ? 'selected' : ''} ${disabled ? 'no-anger' : ''}"
          data-select-skill="${team}:${sk.id}">
       <div class="skill-card-head">
         <div class="skill-card-title">
@@ -1228,11 +1512,44 @@ function renderSkillCard(team, pet, sk, state) {
           ${typePillHtml(sk.type1)}
           <span class="badge">${skillCategoryName(sk.category)}</span>
           ${isSelected ? '<span class="badge accent">已选</span>' : ''}
-          ${noAnger ? '<span class="badge red">怒气不足</span>' : ''}
+          ${disabled ? `<span class="badge red">${esc(disableReason)}</span>` : ''}
         </div>
         <span style="font-family:var(--mono);font-size:11px;color:var(--text-muted)">#${sk.id}</span>
       </div>
       ${sk.tips ? `<div class="skill-card-tips">${esc(sk.tips)}</div>` : ''}
+      ${sk.damagePreview ? (() => {
+        const dp = sk.damagePreview;
+        const fmtPct = (v) => `${Number.isInteger(v) ? v : Number(v.toFixed(1))}%`;
+        const parts = [];
+        if (dp.hit) {
+          const hText = dp.hit.mode === 'guaranteed' ? '100%（必中）'
+            : dp.hit.mode === 'miss' ? '0%（必不中）'
+            : fmtPct(dp.hit.rate);
+          parts.push(`命中 ${hText}${dp.hit.hasLazy ? '?' : ''}`);
+        }
+        if (dp.crit) {
+          const cText = dp.crit.mode === 'guaranteed' ? '100%（必暴）'
+            : dp.crit.mode === 'forbidden' ? '0%（不暴击）'
+            : fmtPct(dp.crit.rate);
+          parts.push(`暴击 ${cText}${dp.crit.hasLazy ? '?' : ''}`);
+        }
+        if (dp.attack) {
+          const a = dp.attack;
+          const rng = a.min === a.max ? `${a.min}` : `${a.min}~${a.max}`;
+          const critRng = a.guaranteedCrit
+            ? '（必暴）'
+            : (a.canCrit && a.critMin !== null
+              ? `（暴击 ${a.critMin === a.critMax ? a.critMin : `${a.critMin}~${a.critMax}`}）`
+              : '');
+          const q = (a.hasAttrLazy || a.hasDamageLazy) ? '?' : '';
+          parts.push(`伤害 ${rng}${critRng}${q}`);
+        }
+        for (const b of dp.bonuses || []) {
+          const v = (b.hasPendingLazy && b.damage === 0) ? '?' : `${b.damage}${b.hasPendingLazy ? '?' : ''}`;
+          parts.push(`附加${b.label} ${v}`);
+        }
+        return parts.length ? `<div class="skill-card-tips" style="color:#fb923c;font-family:var(--mono)">预估：${esc(parts.join(' · '))}</div>` : '';
+      })() : ''}
 
       <div class="skill-attrs-bar">
         ${visibleAttrKeys.map(k => {
@@ -1271,7 +1588,20 @@ function renderSkillCard(team, pet, sk, state) {
 // Main Render & Event Handling
 // =========================================================================
 function render() {
-  appRoot.innerHTML = ui.screen === 'setup' ? renderSetupScreen() : renderBattleScreen();
+  if (ui.screen === 'battle' && engine) {
+    const state = engine.getViewState();
+    appTop.innerHTML = renderBattleTopbar(state);
+    const showFightUi = ui.viewMode === 'fight-ui';
+    fightUiShell.hidden = !showFightUi;
+    if (showFightUi) {
+      updateFightUiStageBar();
+    }
+    appRoot.innerHTML = renderBattleScreen();
+  } else {
+    appTop.innerHTML = '';
+    fightUiShell.hidden = true;
+    appRoot.innerHTML = renderSetupScreen();
+  }
   const logBody = document.getElementById('battle-log-body');
   if (logBody) logBody.scrollTop = logBody.scrollHeight;
   const pickerQuery = document.getElementById('picker-query');
@@ -1292,11 +1622,47 @@ function setPetEv(spec, key, rawVal) {
   saveSetupToStorage();
 }
 
-appRoot.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-preset], [data-add-pet], [data-del-pet], [data-lead-pet], [data-select-edit-pet], [data-pick-monster], [data-add-normal-skill], [data-pick-normal-skill], [data-del-normal-skill], [data-ev-preset], [data-toggle-formula], [data-del-item], [data-choose-monster], [data-choose-skill], [data-picker-scope], [data-picker-type], [data-expand-stat], [data-expand-buff], [data-expand-skill-attr], [data-select-skill], [data-select-switch], [data-select-pass], [data-faint-switch], [data-replay-step], [data-log-filter], [data-dbg-hp], [data-dbg-anger], [data-dbg-del-buff], button');
+document.body.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-preset], [data-view-mode], [data-add-pet], [data-del-pet], [data-lead-pet], [data-select-edit-pet], [data-pick-monster], [data-add-normal-skill], [data-pick-normal-skill], [data-del-normal-skill], [data-ev-preset], [data-toggle-formula], [data-del-item], [data-choose-monster], [data-choose-skill], [data-picker-scope], [data-picker-type], [data-expand-stat], [data-expand-buff], [data-expand-skill-attr], [data-select-skill], [data-select-switch], [data-select-pass], [data-faint-switch], [data-replay-step], [data-log-filter], [data-dbg-hp], [data-dbg-anger], [data-dbg-del-buff], button');
   if (!el) {
     if (e.target.id === 'picker-backdrop') { ui.picker = null; render(); }
     if (e.target.id === 'io-backdrop') { ui.ioModal = null; render(); }
+    return;
+  }
+
+  // FightUI view mode & stage toolbar
+  if (el.dataset.viewMode) {
+    ui.viewMode = el.dataset.viewMode;
+    render();
+    if (ui.viewMode === 'fight-ui' && engine) {
+      const bridge = ensureFightUiBridge();
+      const state = engine.getViewState();
+      if (!bridge.ready) {
+        bridge.resetAndPlay([buildStartFrame(state, configStore)], getFightUiIdleOpts(state));
+      } else {
+        syncFightUiSnapshot(2, null, { logsReset: true });
+      }
+    }
+    return;
+  }
+  if (el.id === 'btn-toggle-auto-right') {
+    const wasSwapped = isFightUiSwapped();
+    ui.autoRightOpponent = !ui.autoRightOpponent;
+    if (ui.autoRightOpponent) ui.manualPickSide = 1;
+    updateFightUiStageBar();
+    if (wasSwapped) syncFightUiSnapshot(2);
+    showToast(ui.autoRightOpponent ? '已切换：右方 AI 自动出招' : '已切换：手动双控（选完左方后画面自动翻转给右方选招）');
+    return;
+  }
+  if (el.id === 'btn-cancel-left-pick') {
+    ui.manualPickSide = 1;
+    syncFightUiSnapshot(2);
+    render();
+    return;
+  }
+  if (el.id === 'btn-sync-fight-ui') {
+    syncFightUiSnapshot(2);
+    showToast('已同步最新快照到 FightUI');
     return;
   }
 
@@ -1571,29 +1937,42 @@ appRoot.addEventListener('click', (e) => {
   if (el.dataset.dbgHp && engine) {
     const [pid, hp] = el.dataset.dbgHp.split(':').map(Number);
     engine.debugSetHp(pid, hp);
+    syncFightUiSnapshot(1);
     return render();
   }
   if (el.dataset.dbgAnger && engine) {
     const [pid, anger] = el.dataset.dbgAnger.split(':').map(Number);
     engine.debugSetAnger(pid, anger);
+    syncFightUiSnapshot(1);
     return render();
   }
   if (el.dataset.dbgDelBuff && engine) {
     const [pid, buffId] = el.dataset.dbgDelBuff.split(':').map(Number);
     engine.debugRemoveBuff(pid, buffId);
+    syncFightUiSnapshot(1);
     return render();
   }
   if (el.id === 'btn-sb-attach-buff' && engine) {
     const team = Number(document.getElementById('sb-buff-team')?.value || 1);
     const buffId = Number(document.getElementById('sb-buff-id')?.value || 3013);
-    const count = Number(document.getElementById('sb-buff-count')?.value || 1);
-    const round = Number(document.getElementById('sb-buff-round')?.value || 0);
+    const rawRound = String(document.getElementById('sb-buff-round')?.value ?? '').trim();
+    const rawCount = String(document.getElementById('sb-buff-count')?.value ?? '').trim();
+    const rawPoint = String(document.getElementById('sb-buff-point')?.value ?? '').trim();
+    const rawValue = String(document.getElementById('sb-buff-value')?.value ?? '').trim();
     ui.sandboxBuffTeam = team;
     ui.sandboxBuffId = buffId;
-    ui.sandboxBuffCount = count;
-    ui.sandboxBuffRound = round;
+    ui.sandboxBuffRound = rawRound;
+    ui.sandboxBuffCount = rawCount;
+    ui.sandboxBuffPoint = rawPoint;
+    ui.sandboxBuffValue = rawValue;
+    const opts = {};
+    if (rawRound !== '' && Number(rawRound) > 0) opts.round = Math.floor(Number(rawRound));
+    if (rawCount !== '') opts.count = Math.max(0, Math.floor(Number(rawCount)));
+    if (rawPoint !== '') opts.point = Math.floor(Number(rawPoint));
+    if (rawValue !== '') opts.value = Math.floor(Number(rawValue));
     const pet = engine.getActivePet(team);
-    if (pet) engine.debugAttachBuff(pet.pid, buffId, count, round);
+    if (pet) engine.debugAttachBuff(pet.pid, buffId, opts);
+    syncFightUiSnapshot(1);
     return render();
   }
 
@@ -1642,17 +2021,22 @@ appRoot.addEventListener('click', (e) => {
   }
   if (el.dataset.faintSwitch) {
     const [team, toPid] = el.dataset.faintSwitch.split(':').map(Number);
+    engine.drainTimeline();
     engine.submitFaintSwitch(team, toPid);
+    const tl = engine.drainTimeline();
     syncReplayToLive();
     pickDefaultActions();
+    if (ui.viewMode === 'fight-ui') {
+      const bridge = ensureFightUiBridge();
+      const state = engine.getViewState();
+      const frames = timelineToFrames(tl, configStore);
+      bridge.enqueueFrames(frames.length ? frames : [buildSnapshotFrame(state, configStore)], getFightUiIdleOpts(state));
+    }
     return render();
   }
   if (el.id === 'btn-run-round') {
     if (engine.phase === 'waiting_input' && ui.selectedActions[1] && ui.selectedActions[2]) {
-      engine.submitRoundActions(ui.selectedActions[1], ui.selectedActions[2]);
-      syncReplayToLive();
-      pickDefaultActions();
-      render();
+      runRoundWithActions(ui.selectedActions[1], ui.selectedActions[2], { restoreFromSwap: isFightUiSwapped() });
     }
   }
 });
@@ -1702,7 +2086,7 @@ appRoot.addEventListener('input', (e) => {
   }
 });
 
-appRoot.addEventListener('change', (e) => {
+document.body.addEventListener('change', (e) => {
   const el = e.target;
   if (el.id === 'setup-weather') {
     ui.weatherId = Number(el.value) || 0;
@@ -1711,14 +2095,17 @@ appRoot.addEventListener('change', (e) => {
   }
   if (el.id === 'sb-weather' && engine) {
     engine.debugSetWeather(Number(el.value) || 0);
+    syncFightUiSnapshot(1);
     return render();
   }
   if (el.dataset.dbgHpSlider && engine) {
     engine.debugSetHp(Number(el.dataset.dbgHpSlider), Number(el.value));
+    syncFightUiSnapshot(1);
     return render();
   }
   if (el.dataset.dbgAngerSlider && engine) {
     engine.debugSetAnger(Number(el.dataset.dbgAngerSlider), Number(el.value));
+    syncFightUiSnapshot(1);
     return render();
   }
   if (el.dataset.evSlider) {

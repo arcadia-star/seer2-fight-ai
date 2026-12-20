@@ -144,12 +144,18 @@ export const isBuffVarsType = type => type === BUFF_VARS_TYPE || type === SKILL_
 export const BUFF_FIELDS = [
   ...BUFF_CONFIG_FIELDS,
   { key: 'vars', description: '运行时自定义变量，随印记生命周期创建与销毁，未写入字段默认 0', type: BUFF_VARS_TYPE },
-  ...[['count', '印记数量：个数、点数、层数'], ['round', '印记剩余回合']].map(([key, description]) => ({
+  ...[
+    ['round', '印记剩余回合（非负；elapse = 1 时 <= 0 到期消失）'],
+    ['count', '印记个数 / 层数（非负 >= 0，受 maxCount 约束；<= 0 时若非粘滞则消失；对应客户端角标）'],
+    ['point', '印记点数（如护盾抵挡值、空气值、蓄力池；不限符号但通常为正，受 maxPoint 约束；扣至 <= 0 时若非粘滞则消失；对应客户端描述 y）'],
+    ['value', '印记数值（如易伤百分比、威力变化 ±y；正负不限，不因 <= 0 消失；对应客户端描述 y）'],
+  ].map(([key, description]) => ({
     key, description, type: 'number', operators: ['=', '+=', '-=', '*='], blocked: ['onPetAttr'],
   })),
 ];
 
 const SKILL_ATTR_RUNTIME_FIELDS = [
+  { key: 'enable', description: '技能是否可用（1 可用，0 不可用，如怒气不足或技能被封禁）；读取时触发 onSkillAttr(enable)', type: 'i32' },
   { key: 'power', description: '威力；读取时触发 onSkillAttr(power)', type: 'i32' },
   { key: 'anger', description: '怒气消耗；读取时触发 onSkillAttr(anger)', type: 'i32' },
   { key: 'combo', description: '连击数；读取时触发 onSkillAttr(combo)', type: 'i32' },
@@ -177,11 +183,12 @@ export const SKILL_METHOD = {
 
 export const PET_BUFF_MUTATIONS = [
   ['attachBuff', 'void', '施加印记'],
-  ['consumeBuff', 'i32', '消耗印记，返回消耗数量'],
+  ['consumeBuff', 'i32', '消耗印记个数/层数或点数，返回实际消耗量'],
   ['removeBuff', 'void', '移除印记'],
 ].map(([key, type, description]) => {
   const namedParams = BUFF_NAMED_OPTIONS[key];
-  const options = namedParams ? ', *, ' + namedParams.map(name => name + '?: i32').join(', ') : '';
+  const optionType = name => name.endsWith('Op') ? 'BuffMergeOp' : 'i32';
+  const options = namedParams ? ', *, ' + namedParams.map(name => `${name}?: ${optionType(name)}`).join(', ') : '';
   return {
     key, description, type, mutates: true, blocked: ['onPetAttr'],
     ...(namedParams ? { namedParams } : {}),
@@ -216,6 +223,13 @@ export const BUFF_METHOD = {
   params: [{ key: 'buffId', type: 'buff', options: [] }],
 };
 
+export const HAS_BUFF_METHOD = {
+  key: 'hasBuff', code: 'hasBuff', type: 'boolean',
+  description: '判断是否持有指定印记；buffId 为数值，buff: 前缀用于标识印记',
+  signature: 'hasBuff(buffId: i32): boolean',
+  params: [{ key: 'buffId', type: 'buff', options: [] }],
+};
+
 export const HURT_EVENT_FIELDS = [
   { key: 'targetPid', type: 'i32', description: '目标' },
   { key: 'sourcePid', type: 'i32', description: '来源' },
@@ -241,7 +255,7 @@ const skillContextFields = [
 ];
 
 export const VARIABLE_TYPES = {
-  Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, ITEM_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS,
+  Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, HAS_BUFF_METHOD, ITEM_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS,
   Skill: SKILL_FIELDS, Buff: BUFF_FIELDS, Item: ITEM_FIELDS, Arena: ARENA_FIELDS,
   AppearedRecord: APPEARED_RECORD_FIELDS, TurnRecord: TURN_RECORD_FIELDS, CurrentTurnRecord: CURRENT_TURN_RECORD_FIELDS, EffectSource: EFFECT_SOURCE_FIELDS,
   ...EFFECT_SOURCE_TYPES,

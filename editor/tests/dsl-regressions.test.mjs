@@ -205,12 +205,22 @@ const selectCode = demo.systemEffects.find(e => e.key === 'system:701').effects[
 const selectArena = {
   nextMovePid: 0,
   fightingPets: [
-    { pid: 201, team: 2, position: 1, alive: 1, anger: 50, spd: 200, selectedSkillId: 10001, selectedTargetPid: 101, skill: () => ({ anger: 10, priority: 0 }) },
-    { pid: 101, team: 1, position: 1, alive: 1, anger: 50, spd: 200, selectedSkillId: 10001, selectedTargetPid: 201, skill: () => ({ anger: 10, priority: 0 }) },
+    { pid: 201, team: 2, position: 1, alive: 1, anger: 50, spd: 200, selectedSkillId: 10001, selectedTargetPid: 101, skill: () => ({ enable: 1, anger: 10, priority: 0 }) },
+    { pid: 101, team: 1, position: 1, alive: 1, anger: 50, spd: 200, selectedSkillId: 10001, selectedTargetPid: 201, skill: () => ({ enable: 1, anger: 10, priority: 0 }) },
   ],
 };
 vm.runInNewContext(selectCode, { arena: selectArena, hasActedThisRound: () => false });
 assert.equal(selectArena.nextMovePid, 101, 'system:701 prefers team 1 on identical priority/spd/position');
+// system:701 skips skills whose enable == 0 (e.g. insufficient anger or disabled).
+const disabledArena = {
+  nextMovePid: 0,
+  fightingPets: [
+    { pid: 101, team: 1, position: 1, alive: 1, anger: 50, spd: 300, selectedSkillId: 10001, selectedTargetPid: 201, skill: () => ({ enable: 0, anger: 10, priority: 5 }) },
+    { pid: 201, team: 2, position: 1, alive: 1, anger: 50, spd: 100, selectedSkillId: 10001, selectedTargetPid: 101, skill: () => ({ enable: 1, anger: 10, priority: 0 }) },
+  ],
+};
+vm.runInNewContext(selectCode, { arena: disabledArena, hasActedThisRound: () => false });
+assert.equal(disabledArena.nextMovePid, 201, 'system:701 skips disabled skills (enable == 0)');
 
 // skillLastMissed & previousSkillId skip the current (round, turn) record.
 const historyCtx = {
@@ -238,8 +248,8 @@ installSkillAttr(switchCtx, { apply: (_op, n) => { switchApplied += n; } });
 vm.runInNewContext(switchInCode, switchCtx);
 assert.equal(switchApplied, 10);
 
-// feature_shield_break_attach_buff listens specifically to shield count depletion, and attack-damage modifiers use channel=attack.
-assert.equal(demo.featureEffects.find(e => e.key === 'feature_shield_break_attach_buff').blocks[0].args.reason, 'count');
+// feature_shield_break_attach_buff listens specifically to shield point depletion, and attack-damage modifiers use channel=attack.
+assert.equal(demo.featureEffects.find(e => e.key === 'feature_shield_break_attach_buff').blocks[0].args.reason, 'point');
 assert.equal(demo.featureEffects.find(e => e.key === 'feature_taken_down').blocks[0].args.channel, 'attack');
 assert.equal(demo.emblemEffects.find(e => e.key === 'emblem_self_buff_layers_taken_down').blocks[0].args.channel, 'attack');
 

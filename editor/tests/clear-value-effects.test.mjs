@@ -28,7 +28,7 @@ for (const key of keys) {
 for (const [key, base] of [
   ['clear_opponent_buff_count_restore', 'self_hp_restore'], ['clear_opponent_buff_value_restore', 'self_hp_restore'],
   ['clear_opponent_buff_critical_rate_per_count', 'critical_rate_up'], ['clear_self_buff_power_per_count', 'power_up'],
-  ['clear_buff_apply_self_value_per_count', 'buff_value_self'],
+  ['clear_buff_apply_self_value_per_count', 'buff_point_self'],
 ]) {
   const first = ws.skillEffects.find(effect => effect.key === key);
   const second = ws.skillEffects.find(effect => effect.key === base) || ws.skillEffects.find(effect => effect.name === first.name && !effect.values);
@@ -74,42 +74,42 @@ function runtime(instances, initial = {}, anger = 30, options = {}) {
 }
 for (const count of [0, 1, 3]) {
   const rt = runtime([{ effect: 'clear_opponent_buff_count_restore', args: { X: markId, A: '60' } }], {
-    [`oppo:${markId}`]: { count, round: 4 }, [`self:${markId}`]: { count: 2, round: 3 },
+    ...(count > 0 ? { [`oppo:${markId}`]: { count, round: 4 } } : {}), [`self:${markId}`]: { count: 2, round: 3 },
   });
   rt.run('onTurnStart'); assert.deepEqual(rt.deductions, []);
   rt.run('onSkillDefault'); assert.equal(rt.pets.self.hp, 100 + count * 60);
-  assert.deepEqual(rt.marks[`oppo:${markId}`], { count: 0, round: 0, removed: true });
+  if (count > 0) assert.deepEqual(rt.marks[`oppo:${markId}`], { count: 0, round: 0, removed: true });
   assert.deepEqual(rt.marks[`self:${markId}`], { count: 2, round: 3 });
 }
 for (const [key, holder, attr] of attributes) for (const count of [0, 1, 3]) {
   const ref = { effect: key, args: { X: markId, A: '7' } };
-  const rt = runtime([ref], { [`${holder}:${markId}`]: { count, round: 4 } });
+  const rt = runtime([ref], count > 0 ? { [`${holder}:${markId}`]: { count, round: 4 } } : {});
   rt.run('onTurnStart'); rt.run('onSkillAttr', attr);
   assert.deepEqual(rt.deductions, []);
   assert.deepEqual(rt.calls, []);
   rt.settle();
   assert.deepEqual(rt.calls, count > 0 ? [['attr', 'add', count * 7]] : []);
-  assert.deepEqual(rt.marks[`${holder}:${markId}`], { count: 0, round: 0, removed: true });
+  if (count > 0) assert.deepEqual(rt.marks[`${holder}:${markId}`], { count: 0, round: 0, removed: true });
   const repeated = runtime([ref, ref], { [`${holder}:${markId}`]: { count: 3 } });
   repeated.run('onSkillAttr', attr); repeated.settle();
   assert.deepEqual(repeated.calls, [['attr', 'add', 21]], 'second registration cannot reuse a different reference\'s deduction');
 }
 for (const value of [0, 20, 80]) {
-  const rt = runtime([{ effect: 'clear_self_buff_value_bonus_damage', args: { X: markId } }], {
-    [`self:${markId}`]: { count: value, round: 4 },
-  });
+  const rt = runtime([{ effect: 'clear_self_buff_value_bonus_damage', args: { X: markId } }], value > 0 ? {
+    [`self:${markId}`]: { point: value, round: 4 },
+  } : {});
   rt.run('onTurnStart'); assert.deepEqual(rt.deductions, []);
   rt.run('onDamageAttr', 'attack'); rt.run('onDamageAttr', 'attack');
   assert.deepEqual(rt.deductions, []);
   rt.settle();
   assert.deepEqual(rt.calls, [['damage', 'add', value], ['damage', 'add', 0]]);
-  assert.deepEqual(rt.marks[`self:${markId}`], { count: 0, round: 0, removed: true }, '数量耗尽后印记消失');
-  const attach = runtime([{ effect: 'clear_buff_apply_self_value_per_count', args: { X: markId, N: resultId, A: '2' } }], {
-    [`self:${markId}`]: { count: value, round: 4 },
-  });
+  if (value > 0) assert.deepEqual(rt.marks[`self:${markId}`], { count: 0, point: 0, round: 0, removed: true }, '点数耗尽后印记消失');
+  const attach = runtime([{ effect: 'clear_buff_apply_self_value_per_count', args: { X: markId, N: resultId, A: '2' } }], value > 0 ? {
+    [`self:${markId}`]: { point: value, round: 4 },
+  } : {});
   attach.run('onTurnStart'); assert.deepEqual(attach.deductions, []);
   attach.run('onSkillDefault');
-  assert.equal(attach.marks[`self:${resultId}`].count, value * 2);
+  assert.equal(attach.marks[`self:${resultId}`].point, value * 2);
 }
 const anger = runtime([{ effect: 'clear_self_anger_bonus_damage', args: {} }], {}, 60);
 anger.run('onTurnStart'); assert.equal(anger.pets.self.anger, 60);
@@ -120,33 +120,33 @@ anger.settle();
 assert.equal(anger.pets.self.anger, 0);
 assert.deepEqual(anger.calls, [['damage', 'add', 40], ['damage', 'add', 0]], '在伤害事件读取并清空当时的怒气');
 for (const count of [0, 1, 3]) {
-  const convert = runtime([{ effect: 'consume_self_buff_convert_to_buff', args: { X: markId, N: resultId, L: '75' } }], {
+  const convert = runtime([{ effect: 'consume_self_buff_convert_to_buff', args: { X: markId, N: resultId, L: '75' } }], count > 0 ? {
     [`self:${markId}`]: { count, round: 4 },
-  });
+  } : {});
   convert.run('onTurnStart'); assert.deepEqual(convert.deductions, []);
   convert.run('onSkillDefault');
-  assert.deepEqual(convert.marks[`self:${markId}`], { count: 0, round: 0, removed: true });
+  if (count > 0) assert.deepEqual(convert.marks[`self:${markId}`], { count: 0, round: 0, removed: true });
   assert.equal(convert.marks[`self:${resultId}`]?.round ?? 0, count);
-  assert.equal(convert.marks[`self:${resultId}`]?.count ?? 0, count > 0 ? 75 : 0, '点数不随数量成倍增加');
-  const opponent = runtime([{ effect: 'clear_self_buff_apply_opponent_value_rounds', args: { X: markId, N: resultId, L: '50' } }], {
+  assert.equal(convert.marks[`self:${resultId}`]?.value ?? 0, count > 0 ? 75 : 0, '数值不随数量成倍增加');
+  const opponent = runtime([{ effect: 'clear_self_buff_apply_opponent_value_rounds', args: { X: markId, N: resultId, L: '50' } }], count > 0 ? {
     [`self:${markId}`]: { count, round: 4 },
-  }, 30, { defaultRounds: { [resultId]: 4 } });
+  } : {}, 30, { defaultRounds: { [resultId]: 4 } });
   opponent.run('onSkillDefault');
   assert.equal(opponent.marks[`oppo:${resultId}`].round, 4 + count, '回合为清空等值加添加时提供的默认回合');
-  assert.equal(opponent.marks[`oppo:${resultId}`].count, 50);
+  assert.equal(opponent.marks[`oppo:${resultId}`].value, 50);
   for (const damage of [-1, 0, 40, 160]) {
-    const restore = runtime([{ effect: 'clear_self_buff_damage_restore_per_count', args: { X: markId, A: '1', B: '4' } }], {
+    const restore = runtime([{ effect: 'clear_self_buff_damage_restore_per_count', args: { X: markId, A: '1', B: '4' } }], count > 0 ? {
       [`self:${markId}`]: { count, round: 4 },
-    }, 30, { damage });
+    } : {}, 30, { damage });
     restore.run('onTurnStart'); assert.deepEqual(restore.deductions, []);
     restore.run('onSkillDefault', 'miss'); assert.deepEqual(restore.deductions, []);
     restore.run('onSkillDefault', 'hit');
     assert.equal(restore.pets.self.hp, 100 + Math.max(damage, 0) / 4 * count);
     if (damage < 0) {
-      assert.deepEqual(restore.marks[`self:${markId}`], { count, round: 4 });
+      if (count > 0) assert.deepEqual(restore.marks[`self:${markId}`], { count, round: 4 });
       continue;
     }
-    assert.deepEqual(restore.marks[`self:${markId}`], { count: 0, round: 0, removed: true });
+    if (count > 0) assert.deepEqual(restore.marks[`self:${markId}`], { count: 0, round: 0, removed: true });
     restore.run('onSkillDefault', 'hit');
     assert.equal(restore.pets.self.hp, 100 + damage / 4 * count, '再次结算不重复使用已经清空的数量');
   }

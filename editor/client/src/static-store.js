@@ -23,7 +23,12 @@ export const STATIC_COLLECTIONS = [
   { key: 'typeRates', label: '属性克制', singular: '属性克制' },
 ];
 
+const MERGE_OPS = new Set(['set', 'add', 'nlt']);
+const mergeOp = (v, fallback) => (MERGE_OPS.has(v) ? v : fallback);
+
 export const STATIC_CONFIG_SCHEMA_TS = `// static-config.json —— 与 DSL 配置（demo.json）完全独立的静态数值配置文件
+
+export type BuffMergeOp = 'set' | 'add' | 'nlt';
 
 export interface StaticMonster {
   id: number;
@@ -61,6 +66,11 @@ export interface StaticBuff {
   sticky: number;
   defaultRound: number;
   maxCount: number;
+  maxPoint: number;
+  roundMerge: BuffMergeOp;
+  countMerge: BuffMergeOp;
+  pointMerge: BuffMergeOp;
+  valueMerge: BuffMergeOp;
 }
 
 export interface StaticCharacter {
@@ -140,6 +150,11 @@ export function normalizeStaticConfig(raw = {}) {
     sticky: int(b?.sticky, 0) ? 1 : 0,
     defaultRound: int(b?.defaultRound, 3),
     maxCount: int(b?.maxCount, 0),
+    maxPoint: int(b?.maxPoint, 0),
+    roundMerge: mergeOp(b?.roundMerge, 'set'),
+    countMerge: mergeOp(b?.countMerge, 'add'),
+    pointMerge: mergeOp(b?.pointMerge, 'add'),
+    valueMerge: mergeOp(b?.valueMerge, 'set'),
   })).filter((b) => b.id > 0).sort(byId);
 
   const characters = (Array.isArray(src.characters) ? src.characters : []).map((c) => ({
@@ -181,6 +196,12 @@ const numericFields = {
   items: [],
   typeRates: ['rate'],
 };
+const optionalNumericFields = {
+  buffs: ['maxPoint'],
+};
+const optionalMergeFields = {
+  buffs: ['roundMerge', 'countMerge', 'pointMerge', 'valueMerge'],
+};
 
 // A full import replaces every collection. Check the original data before
 // normalization can drop malformed rows or fill missing collections with [].
@@ -201,6 +222,8 @@ function parseStaticFile(text) {
       if (!ids.every(n => Number.isInteger(n) && n > 0) || seen.has(identity)
         || (key !== 'typeRates' && typeof row.name !== 'string')
         || numericFields[key].some(field => !Number.isInteger(row[field]))
+        || (optionalNumericFields[key] || []).some(field => row[field] !== undefined && !Number.isInteger(row[field]))
+        || (optionalMergeFields[key] || []).some(field => row[field] !== undefined && !MERGE_OPS.has(row[field]))
         || (key === 'monsters' && (!Array.isArray(row.moveIds)
           || !row.moveIds.every(id => Number.isInteger(id) && id > 0)))) {
         throw new Error(`${label}第 ${index + 1} 行缺少必要字段、标识无效或重复`);

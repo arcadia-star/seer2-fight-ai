@@ -128,6 +128,7 @@
           "key": "attr",
           "type": "enum",
           "options": [
+            "enable",
             "critical",
             "criticalRate",
             "combo",
@@ -297,9 +298,13 @@
           "type": "enum",
           "options": [
             "none",
+            "blocked",
             "round",
             "count",
-            "maxCount"
+            "maxCount",
+            "point",
+            "maxPoint",
+            "value"
           ],
           "required": false,
           "defaultValue": "none"
@@ -310,6 +315,7 @@
           "options": [
             "round",
             "count",
+            "point",
             "remove",
             "any"
           ],
@@ -791,7 +797,7 @@
       "allowed": [
         "onSkillDefault"
       ],
-      "implementation": "for (let i = $source.buffs.length - 1; i >= 0; i -= 1) {\n    const b = $source.buffs[i];\n    if (isAbnormalBuff(b.id)) {\n        $target.attachBuff(b.id, count = b.count, round = b.round);\n        $source.removeBuff(b.id);\n    }\n}"
+      "implementation": "for (let i = $source.buffs.length - 1; i >= 0; i -= 1) {\n    const b = $source.buffs[i];\n    if (isAbnormalBuff(b.id)) {\n        $target.attachBuff(b.id, round = b.round, count = b.count, point = b.point, value = b.value);\n        $source.removeBuff(b.id);\n    }\n}"
     }
   ],
   "skillEffects": [
@@ -878,7 +884,7 @@
             "target": "this",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, $N, condition = () => oppo.buff($X).count>=1);"
+          "code": "changeAttr(add, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -904,7 +910,7 @@
             "target": "this",
             "attr": "critical"
           },
-          "code": "changeAttr(add, 1, condition = () => oppo.buff($X).count>=1);"
+          "code": "changeAttr(add, 1, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -930,7 +936,7 @@
             "target": "this",
             "attr": "accuracy"
           },
-          "code": "changeAttr(add, 1, condition = () => oppo.buff($X).count>0);"
+          "code": "changeAttr(add, 1, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -956,7 +962,7 @@
             "target": "this",
             "attr": "anger"
           },
-          "code": "changeAttr(set, 0, condition = () => oppo.buff($X).count>=1);"
+          "code": "changeAttr(set, 0, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -994,7 +1000,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, lazy = () => ({ ok: true, value: randRange($N, $M) }), condition = () => oppo.buff($X).count >= 1);"
+          "code": "changeAttr(add, lazy = () => ({ ok: true, value: randRange($N, $M) }), condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1027,7 +1033,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, $N, condition = () => oppo.buff($X).count >= 1);"
+          "code": "changeAttr(add, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1060,7 +1066,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, $N, condition = () => oppo.buff($X).count > 0);"
+          "code": "changeAttr(add, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1096,7 +1102,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "const damage = currentTurnDamage();\nif (damage >= 0 && oppo.buff($X).count >= 1) {\n    self.hp += damage * $N / $M;\n}"
+          "code": "const damage = currentTurnDamage();\nif (damage >= 0 && oppo.hasBuff($X)) {\n    self.hp += damage * $N / $M;\n}"
         }
       ]
     },
@@ -1127,7 +1133,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    self.anger += $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    self.anger += $N\n}"
         }
       ]
     },
@@ -1158,7 +1164,7 @@
             "target": "this",
             "attr": "accuracyRate"
           },
-          "code": "changeAttr(add, $N, condition = () => oppo.buff($X).count>=1);"
+          "code": "changeAttr(add, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1189,7 +1195,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    self.spdStage += $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    self.spdStage += $N\n}"
         }
       ]
     },
@@ -1220,7 +1226,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    self.spfStage += $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    self.spfStage += $N\n}"
         }
       ]
     },
@@ -1251,7 +1257,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    self.defStage += $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    self.defStage += $N\n}"
         }
       ]
     },
@@ -1282,7 +1288,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    oppo.spdStage -= $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    oppo.spdStage -= $N\n}"
         }
       ]
     },
@@ -1313,7 +1319,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    oppo.spfStage -= $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    oppo.spfStage -= $N\n}"
         }
       ]
     },
@@ -1344,7 +1350,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    oppo.spkStage -= $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    oppo.spkStage -= $N\n}"
         }
       ]
     },
@@ -1375,7 +1381,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    oppo.defStage -= $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    oppo.defStage -= $N\n}"
         }
       ]
     },
@@ -1406,7 +1412,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    oppo.atkStage -= $N\n}"
+          "code": "if(oppo.hasBuff($X)){\n    oppo.atkStage -= $N\n}"
         }
       ]
     },
@@ -1437,7 +1443,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    oppo.attachBuff($N)\n}"
+          "code": "if(oppo.hasBuff($X)){\n    oppo.attachBuff($N)\n}"
         }
       ]
     },
@@ -1473,7 +1479,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    oppo.attachBuff($N, count = $M)\n}"
+          "code": "if(oppo.hasBuff($X)){\n    oppo.attachBuff($N, value = $M)\n}"
         }
       ]
     },
@@ -1504,7 +1510,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, $N, condition = () => oppo.buff($X).count>=1);"
+          "code": "changeAttr(add, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1535,7 +1541,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, $N, condition = () => oppo.buff($X).count>0);"
+          "code": "changeAttr(mul, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1579,7 +1585,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, value = () => oppo.buff($Y).count > 0 ? $B : $A, condition = () => oppo.buff($X).count > 0);"
+          "code": "changeAttr(mul, value = () => oppo.hasBuff($Y) ? $B : $A, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1605,7 +1611,7 @@
             "target": "this",
             "attr": "oppoDefStage"
           },
-          "code": "if (oppo.buff($X).count > 0) {\n    changeAttr(ngt, 0);\n}"
+          "code": "if (oppo.hasBuff($X)) {\n    changeAttr(ngt, 0);\n}"
         },
         {
           "hook": "onSkillAttr",
@@ -1613,7 +1619,7 @@
             "target": "this",
             "attr": "oppoSpfStage"
           },
-          "code": "if (oppo.buff($X).count > 0) {\n    changeAttr(ngt, 0);\n}"
+          "code": "if (oppo.hasBuff($X)) {\n    changeAttr(ngt, 0);\n}"
         }
       ]
     },
@@ -1650,7 +1656,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    return rand100($R) ? { ok: true, value: $N } : { ok: false };\n}, condition = () => oppo.buff($X).count >= 1);"
+          "code": "changeAttr(set, lazy = () => {\n    return rand100($R) ? { ok: true, value: $N } : { ok: false };\n}, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1687,7 +1693,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(oppo.buff($X).count>=1){\n    if(rand100($R)){\n    oppo.attachBuff($N)\n    }\n}"
+          "code": "if(oppo.hasBuff($X)){\n    if(rand100($R)){\n    oppo.attachBuff($N)\n    }\n}"
         }
       ]
     },
@@ -1754,7 +1760,7 @@
             "target": "this",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, $N, condition = () => oppo.buff($X).count>0&&oppo.buff($Y).count>0);"
+          "code": "changeAttr(add, $N, condition = () => oppo.hasBuff($X)&&oppo.hasBuff($Y));"
         }
       ]
     },
@@ -1790,7 +1796,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, $N, condition = () => oppo.buff($X).count>0&&oppo.buff($Y).count>0);"
+          "code": "changeAttr(mul, $N, condition = () => oppo.hasBuff($X)&&oppo.hasBuff($Y));"
         }
       ]
     },
@@ -1831,7 +1837,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, $N, condition = () => oppo.buff($X).count>0||oppo.buff($Y).count>0||oppo.buff($Z).count>0);"
+          "code": "changeAttr(add, $N, condition = () => oppo.hasBuff($X)||oppo.hasBuff($Y)||oppo.hasBuff($Z));"
         }
       ]
     },
@@ -2658,7 +2664,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, value = () => self.buff($X).count > 0 ? $B : $A);"
+          "code": "changeAttr(add, value = () => self.hasBuff($X) ? $B : $A);"
         }
       ]
     },
@@ -3014,7 +3020,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "self.hp += self.mhp*$A/$B+self.buff($X).count"
+          "code": "self.hp += self.mhp*$A/$B+self.buff($X).point"
         }
       ]
     },
@@ -3253,7 +3259,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, value = () => oppo.buff($X).count > 0 ? $B : $A);"
+          "code": "changeAttr(set, value = () => oppo.hasBuff($X) ? $B : $A);"
         }
       ]
     },
@@ -4200,7 +4206,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1=self.consumeBuff($X)\noppo.attachBuff($N, count = $L)\nif(t1>0){\n    oppo.buff($N).round += t1;\n}"
+          "code": "let t1=self.consumeBuff($X)\noppo.attachBuff($N, value = $L)\nif(t1>0){\n    oppo.buff($N).round += t1;\n}"
         }
       ]
     },
@@ -4267,13 +4273,13 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.consumeBuff($X)>0 && oppo.buff($N).count>0){\n    oppo.buff($N).round = $M\n}"
+          "code": "if(self.consumeBuff($X)>0 && oppo.hasBuff($N)){\n    oppo.buff($N).round = $M\n}"
         }
       ]
     },
     {
       "key": "clear_buff_apply_self_value_per_count",
-      "name": "使自身获得N印记M点",
+      "name": "使自身获得N印记M点数",
       "conditions": [
         "清空自身X印记数值"
       ],
@@ -4306,7 +4312,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = self.consumeBuff($X)\nself.attachBuff($N, count = $A*t1)"
+          "code": "let t1 = self.consumeBuff($X)\nself.attachBuff($N, point = $A*t1)"
         }
       ]
     },
@@ -4648,7 +4654,63 @@
             "target": "this",
             "when": "hit"
           },
+          "code": "oppo.attachBuff($N, value = $M)"
+        }
+      ]
+    },
+    {
+      "key": "buff_count_opponent",
+      "name": "使对手获得N印记M个",
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
           "code": "oppo.attachBuff($N, count = $M)"
+        }
+      ]
+    },
+    {
+      "key": "buff_point_opponent",
+      "name": "使对手获得N印记M点数",
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "oppo.attachBuff($N, point = $M)"
         }
       ]
     },
@@ -4793,7 +4855,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "oppo.buff($N).count *= 2;"
+          "code": "oppo.buff($N).value *= 2;"
         }
       ]
     },
@@ -4903,7 +4965,43 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "self.attachBuff($N, count = self.mhp*$A/$B)"
+          "code": "self.attachBuff($N, value = self.mhp*$A/$B)"
+        }
+      ]
+    },
+    {
+      "key": "self_buff_point_max_hp_ratio",
+      "name": "使自身获得N印记M点数",
+      "values": {
+        "M": "最大体力A/B"
+      },
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "B",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff($N, point = self.mhp*$A/$B)"
         }
       ]
     },
@@ -4931,7 +5029,63 @@
             "target": "this",
             "when": "hit"
           },
+          "code": "self.attachBuff($N, value = $M)"
+        }
+      ]
+    },
+    {
+      "key": "buff_count_self",
+      "name": "使自身获得N印记M个",
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
           "code": "self.attachBuff($N, count = $M)"
+        }
+      ]
+    },
+    {
+      "key": "buff_point_self",
+      "name": "使自身获得N印记M点数",
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff($N, point = $M)"
         }
       ]
     },
@@ -5628,7 +5782,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (oppo.consumeBuff($X) > 0) {\n    oppo.attachBuff($N, count = $M)\n}"
+          "code": "if (oppo.consumeBuff($X) > 0) {\n    oppo.attachBuff($N, value = $M)\n}"
         }
       ]
     },
@@ -5664,7 +5818,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (oppo.consumeBuff($X) > 0) {\n    self.attachBuff($N, count = $M);\n}"
+          "code": "if (oppo.consumeBuff($X) > 0) {\n    self.attachBuff($N, value = $M);\n}"
         }
       ]
     },
@@ -6085,7 +6239,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, lazy = () => {\n    if (self.consumeBuff($X, count = $A) > 0) {\n        return { ok: false };\n    }\n    return { ok: true, value: $N };\n});"
+          "code": "changeAttr(subPct, lazy = () => {\n    if (self.consumeBuff($X, point = $A) > 0) {\n        return { ok: false };\n    }\n    return { ok: true, value: $N };\n});"
         }
       ]
     },
@@ -6265,7 +6419,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.consumeBuff($X, count = $A) > 0) {\n    oppo.attachBuff($N, count = $M)\n}"
+          "code": "if (self.consumeBuff($X, count = $A) > 0) {\n    oppo.attachBuff($N, value = $M)\n}"
         }
       ]
     },
@@ -6608,7 +6762,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1=self.consumeBuff($X)\nif(t1>0){\n    self.attachBuff($N, round = t1, count = $L)\n}"
+          "code": "let t1=self.consumeBuff($X)\nif(t1>0){\n    self.attachBuff($N, round = t1, value = $L)\n}"
         }
       ]
     },
@@ -6696,7 +6850,7 @@
             "target": "this",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count>0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -6722,7 +6876,7 @@
             "target": "this",
             "attr": "critical"
           },
-          "code": "changeAttr(add, 1, condition = () => self.buff($X).count>=1);"
+          "code": "changeAttr(add, 1, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -6748,7 +6902,7 @@
             "target": "this",
             "attr": "accuracy"
           },
-          "code": "changeAttr(add, 1, condition = () => self.buff($X).count>0);"
+          "code": "changeAttr(add, 1, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -6781,7 +6935,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -6817,7 +6971,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "const damage = currentTurnDamage();\nif (damage >= 0 && self.buff($X).count >= 1) {\n    self.hp += damage * $N / $M;\n}"
+          "code": "const damage = currentTurnDamage();\nif (damage >= 0 && self.hasBuff($X)) {\n    self.hp += damage * $N / $M;\n}"
         }
       ]
     },
@@ -6853,7 +7007,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    self.hp += self.mhp*$N/$M\n}"
+          "code": "if(self.hasBuff($X)){\n    self.hp += self.mhp*$N/$M\n}"
         }
       ]
     },
@@ -6884,7 +7038,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    self.anger += $N\n}"
+          "code": "if(self.hasBuff($X)){\n    self.anger += $N\n}"
         }
       ]
     },
@@ -6915,7 +7069,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>0){\n    self.hp += $N\n}"
+          "code": "if(self.hasBuff($X)){\n    self.hp += $N\n}"
         }
       ]
     },
@@ -7024,7 +7178,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    if (self.atkStage < 0) {\n        self.atkStage = 0;\n    }\n    if (self.defStage < 0) {\n        self.defStage = 0;\n    }\n    if (self.spkStage < 0) {\n        self.spkStage = 0;\n    }\n    if (self.spfStage < 0) {\n        self.spfStage = 0;\n    }\n    if (self.spdStage < 0) {\n        self.spdStage = 0;\n    }\n}"
+          "code": "if(self.hasBuff($X)){\n    if (self.atkStage < 0) {\n        self.atkStage = 0;\n    }\n    if (self.defStage < 0) {\n        self.defStage = 0;\n    }\n    if (self.spkStage < 0) {\n        self.spkStage = 0;\n    }\n    if (self.spfStage < 0) {\n        self.spfStage = 0;\n    }\n    if (self.spdStage < 0) {\n        self.spdStage = 0;\n    }\n}"
         }
       ]
     },
@@ -7055,7 +7209,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, $N, condition = () => self.buff($X).count>0);"
+          "code": "changeAttr(set, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -7086,7 +7240,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    self.spdStage += $N\n}"
+          "code": "if(self.hasBuff($X)){\n    self.spdStage += $N\n}"
         }
       ]
     },
@@ -7117,7 +7271,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    self.spfStage += $N\n}"
+          "code": "if(self.hasBuff($X)){\n    self.spfStage += $N\n}"
         }
       ]
     },
@@ -7148,7 +7302,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    self.spkStage += $N\n}"
+          "code": "if(self.hasBuff($X)){\n    self.spkStage += $N\n}"
         }
       ]
     },
@@ -7179,7 +7333,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>0){\n    self.defStage += $N\n}"
+          "code": "if(self.hasBuff($X)){\n    self.defStage += $N\n}"
         }
       ]
     },
@@ -7210,7 +7364,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    self.atkStage += $N\n}"
+          "code": "if(self.hasBuff($X)){\n    self.atkStage += $N\n}"
         }
       ]
     },
@@ -7236,7 +7390,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    if (oppo.atkStage > 0) {\n        oppo.atkStage = 0;\n    }\n    if (oppo.defStage > 0) {\n        oppo.defStage = 0;\n    }\n    if (oppo.spkStage > 0) {\n        oppo.spkStage = 0;\n    }\n    if (oppo.spfStage > 0) {\n        oppo.spfStage = 0;\n    }\n    if (oppo.spdStage > 0) {\n        oppo.spdStage = 0;\n    }\n}"
+          "code": "if(self.hasBuff($X)){\n    if (oppo.atkStage > 0) {\n        oppo.atkStage = 0;\n    }\n    if (oppo.defStage > 0) {\n        oppo.defStage = 0;\n    }\n    if (oppo.spkStage > 0) {\n        oppo.spkStage = 0;\n    }\n    if (oppo.spfStage > 0) {\n        oppo.spfStage = 0;\n    }\n    if (oppo.spdStage > 0) {\n        oppo.spdStage = 0;\n    }\n}"
         }
       ]
     },
@@ -7262,7 +7416,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>0){\n    if (oppo.defStage > 0) {\n        oppo.defStage = 0;\n    }\n    if (oppo.spfStage > 0) {\n        oppo.spfStage = 0;\n    }\n}"
+          "code": "if(self.hasBuff($X)){\n    if (oppo.defStage > 0) {\n        oppo.defStage = 0;\n    }\n    if (oppo.spfStage > 0) {\n        oppo.spfStage = 0;\n    }\n}"
         }
       ]
     },
@@ -7288,7 +7442,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>0){\n    if (oppo.spfStage > 0) {\n        oppo.spfStage = 0;\n    }\n}"
+          "code": "if(self.hasBuff($X)){\n    if (oppo.spfStage > 0) {\n        oppo.spfStage = 0;\n    }\n}"
         }
       ]
     },
@@ -7319,7 +7473,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>0){\n    self.spdStage -= $N\n}"
+          "code": "if(self.hasBuff($X)){\n    self.spdStage -= $N\n}"
         }
       ]
     },
@@ -7355,7 +7509,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>0){\n    oppo.attachBuff($N, count = $M)\n}"
+          "code": "if(self.hasBuff($X)){\n    oppo.attachBuff($N, value = $M)\n}"
         }
       ]
     },
@@ -7391,7 +7545,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    oppo.attachBuff($N, count = $M)\n}"
+          "code": "if(self.hasBuff($X)){\n    oppo.attachBuff($N, value = $M)\n}"
         }
       ]
     },
@@ -7422,7 +7576,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=1){\n    self.attachBuff($N)\n}"
+          "code": "if(self.hasBuff($X)){\n    self.attachBuff($N)\n}"
         }
       ]
     },
@@ -7466,7 +7620,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.buff($X).count > 0) {\n    self.attachBuff($N, count = self.mhp * $A / $B);\n}"
+          "code": "if (self.hasBuff($X)) {\n    self.attachBuff($N, value = self.mhp * $A / $B);\n}"
         }
       ]
     },
@@ -7497,7 +7651,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count>0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -7528,7 +7682,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, $N, condition = () => self.buff($X).count>0);"
+          "code": "changeAttr(mul, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -7559,7 +7713,7 @@
             "target": "this",
             "attr": "priority"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count>0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -7592,7 +7746,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(nlt, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(nlt, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -7625,7 +7779,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(subPct, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -7658,7 +7812,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(addPct, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -7833,7 +7987,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.buff($X).count>=$A){\n    oppo.attachBuff($N, count = $M)\n}"
+          "code": "if(self.buff($X).count>=$A){\n    oppo.attachBuff($N, value = $M)\n}"
         }
       ]
     },
@@ -7916,7 +8070,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, $N, condition = () => self.buff($X).count>0||self.buff($Y).count>0||self.buff($Z).count>0);"
+          "code": "changeAttr(mul, $N, condition = () => self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z));"
         }
       ]
     },
@@ -8187,7 +8341,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(self.mhp>oppo.mhp){\n    oppo.attachBuff($N, count = $M)\n}"
+          "code": "if(self.mhp>oppo.mhp){\n    oppo.attachBuff($N, value = $M)\n}"
         }
       ]
     },
@@ -8905,7 +9059,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1=$R\nif(self.buff($X).count>0){\n    t1=$S\n}\nif(rand100(t1)){\n    oppo.attachBuff($N)\n}"
+          "code": "let t1=$R\nif(self.hasBuff($X)){\n    t1=$S\n}\nif(rand100(t1)){\n    oppo.attachBuff($N)\n}"
         }
       ]
     },
@@ -8941,7 +9095,43 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(rand100($R)){\noppo.attachBuff($N, count = $M)\n}"
+          "code": "if(rand100($R)){\n    oppo.attachBuff($N, value = $M)\n}"
+        }
+      ]
+    },
+    {
+      "key": "chance_buff_count_opponent",
+      "name": "使对手获得N印记M个",
+      "conditions": [
+        "概率R%"
+      ],
+      "group": "skill-default-this",
+      "stability": "stable",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "R",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(rand100($R)){\n    oppo.attachBuff($N, count = $M)\n}"
         }
       ]
     },
@@ -9475,7 +9665,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.sex == $X) {\n    self.attachBuff($N, count = $M);\n}"
+          "code": "if (self.sex == $X) {\n    self.attachBuff($N, value = $M);\n}"
         }
       ]
     },
@@ -10257,13 +10447,13 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = oppo.consumeBuff($X)\noppo.attachBuff($N, count = t1)"
+          "code": "let t1 = oppo.consumeBuff($X)\noppo.attachBuff($N, value = t1)"
         }
       ]
     },
     {
       "key": "clear_opponent_buff_value_apply_self",
-      "name": "使自身获得N印记M点",
+      "name": "使自身获得N印记M点数",
       "conditions": [
         "清空对手X印记数值"
       ],
@@ -10291,7 +10481,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = oppo.consumeBuff($X)\nif (t1 > 0) {\n    self.attachBuff($N, count = t1)\n}"
+          "code": "let t1 = oppo.consumeBuff($X)\nif (t1 > 0) {\n    self.attachBuff($N, point = t1)\n}"
         }
       ]
     },
@@ -10494,7 +10684,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.buff(buff:03117).count > 0 || self.buff(buff:03118).count > 0) {\n    self.consumeBuff(buff:03117);\n    self.attachBuff(buff:03118);\n} else {\n    self.attachBuff(buff:03117);\n}"
+          "code": "if (self.hasBuff(buff:03117) || self.hasBuff(buff:03118)) {\n    self.consumeBuff(buff:03117);\n    self.attachBuff(buff:03118);\n} else {\n    self.attachBuff(buff:03117);\n}"
         }
       ]
     },
@@ -10535,7 +10725,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = 0;\nif (self.buff($X).count > 0) {\n    t1 = self.consumeBuff($X);\n} else {\n    t1 = self.consumeBuff($Y);\n}\nif (t1 > 0) {\n    self.attachBuff(buff:03018, count = self.mhp * $N / $M);\n}"
+          "code": "let t1 = 0;\nif (self.hasBuff($X)) {\n    t1 = self.consumeBuff($X);\n} else {\n    t1 = self.consumeBuff($Y);\n}\nif (t1 > 0) {\n    self.attachBuff(buff:03018, value = self.mhp * $N / $M);\n}"
         }
       ]
     },
@@ -10566,7 +10756,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.buff($X).count > 0) {\n    self.spkStage += $N;\n}"
+          "code": "if (self.hasBuff($X)) {\n    self.spkStage += $N;\n}"
         }
       ]
     },
@@ -10602,7 +10792,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = 0;\nif (self.buff($X).count > 0) {\n    t1 = self.consumeBuff($X);\n} else {\n    t1 = self.consumeBuff($Y);\n}\nif (t1 > 0) {\n    self.spfStage -= $N;\n    oppo.spfStage -= $N;\n}"
+          "code": "let t1 = 0;\nif (self.hasBuff($X)) {\n    t1 = self.consumeBuff($X);\n} else {\n    t1 = self.consumeBuff($Y);\n}\nif (t1 > 0) {\n    self.spfStage -= $N;\n    oppo.spfStage -= $N;\n}"
         }
       ]
     },
@@ -10638,7 +10828,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = 0;\nif (self.buff($X).count > 0) {\n    t1 = self.consumeBuff($X);\n} else {\n    t1 = self.consumeBuff($Y);\n}\nif (t1 > 0) {\n    self.spdStage -= $N;\n    oppo.spdStage -= $N;\n}"
+          "code": "let t1 = 0;\nif (self.hasBuff($X)) {\n    t1 = self.consumeBuff($X);\n} else {\n    t1 = self.consumeBuff($Y);\n}\nif (t1 > 0) {\n    self.spdStage -= $N;\n    oppo.spdStage -= $N;\n}"
         }
       ]
     },
@@ -10669,7 +10859,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.buff($X).count > 0) {\n    self.spdStage += $N;\n}"
+          "code": "if (self.hasBuff($X)) {\n    self.spdStage += $N;\n}"
         }
       ]
     },
@@ -10700,7 +10890,7 @@
             "target": "this",
             "attr": "accuracy"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.buff($Y).count > 0 ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: 1 };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: 1 };\n});"
         }
       ]
     },
@@ -10741,7 +10931,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = oppo.buff($Y).count > 0 ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: randRange($N,$M) };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: randRange($N,$M) };\n});"
         }
       ]
     },
@@ -10777,7 +10967,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, lazy = () => {\n    const n = oppo.buff($Y).count > 0 ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
+          "code": "changeAttr(mul, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
         }
       ]
     },
@@ -10813,7 +11003,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, lazy = () => {\n    const n = self.buff($Y).count > 0 ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
+          "code": "changeAttr(mul, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
         }
       ]
     },
@@ -10850,7 +11040,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, $N, condition = () => self.buff($X).count > 0 && oppo.buff($Y).count > 0);"
+          "code": "changeAttr(mul, $N, condition = () => self.hasBuff($X) && oppo.hasBuff($Y));"
         }
       ]
     },
@@ -10897,7 +11087,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, lazy = () => {\n    const a1 = oppo.buff($X).count > 0;\n    const a2 = oppo.buff($Y).count > 0;\n    const b1 = self.buff($Z).count > 0;\n    const b2 = self.buff($W).count > 0;\n    if (!(a1 || a2) || !(b1 || b2)) return { ok: false };\n    if (!a2) oppo.consumeBuff($X);\n    if (!b2) self.consumeBuff($Z);\n    return { ok: true, value: $N };\n}, condition = () => (oppo.buff($Y).count > 0 || oppo.buff($X).count > 0) && (self.buff($W).count > 0 || self.buff($Z).count > 0));"
+          "code": "changeAttr(mul, lazy = () => {\n    const a1 = oppo.hasBuff($X);\n    const a2 = oppo.hasBuff($Y);\n    const b1 = self.hasBuff($Z);\n    const b2 = self.hasBuff($W);\n    if (!(a1 || a2) || !(b1 || b2)) return { ok: false };\n    if (!a2) oppo.consumeBuff($X);\n    if (!b2) self.consumeBuff($Z);\n    return { ok: true, value: $N };\n}, condition = () => (oppo.hasBuff($Y) || oppo.hasBuff($X)) && (self.hasBuff($W) || self.hasBuff($Z)));"
         }
       ]
     },
@@ -10944,7 +11134,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let a1 = oppo.buff($X).count > 0;\nlet a2 = oppo.buff($Y).count > 0;\nlet b1 = self.buff($Z).count > 0;\nlet b2 = self.buff($W).count > 0;\nif ((a1 || a2) && (b1 || b2)) {\n    if (!a2) oppo.consumeBuff($X);\n    if (!b2) self.consumeBuff($Z);\n    self.attachBuff($N);\n}"
+          "code": "let a1 = oppo.hasBuff($X);\nlet a2 = oppo.hasBuff($Y);\nlet b1 = self.hasBuff($Z);\nlet b2 = self.hasBuff($W);\nif ((a1 || a2) && (b1 || b2)) {\n    if (!a2) oppo.consumeBuff($X);\n    if (!b2) self.consumeBuff($Z);\n    self.attachBuff($N);\n}"
         }
       ]
     },
@@ -10980,7 +11170,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = self.buff($Y).count > 0 ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
         }
       ]
     },
@@ -11016,7 +11206,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = 0;\nif (self.buff($Y).count > 0) {\n    t1 = 1;\n} else {\n    t1 = self.consumeBuff($X);\n}\nif (t1 > 0) self.spkStage += $N;"
+          "code": "let t1 = 0;\nif (self.hasBuff($Y)) {\n    t1 = 1;\n} else {\n    t1 = self.consumeBuff($X);\n}\nif (t1 > 0) self.spkStage += $N;"
         }
       ]
     },
@@ -11052,7 +11242,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = 0;\nif (self.buff($Y).count > 0) {\n    t1 = 1;\n} else {\n    t1 = self.consumeBuff($X);\n}\nif (t1 > 0) oppo.attachBuff($N);"
+          "code": "let t1 = 0;\nif (self.hasBuff($Y)) {\n    t1 = 1;\n} else {\n    t1 = self.consumeBuff($X);\n}\nif (t1 > 0) oppo.attachBuff($N);"
         }
       ]
     },
@@ -11083,7 +11273,7 @@
             "target": "this",
             "attr": "accuracy"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.buff($Y).count > 0 ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: 1 };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: 1 };\n});"
         }
       ]
     },
@@ -11119,7 +11309,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = 0;\nif (self.buff($Y).count > 0) {\n    t1 = 1;\n} else {\n    t1 = self.consumeBuff($X);\n}\nif (t1 > 0) self.defStage += $N;"
+          "code": "let t1 = 0;\nif (self.hasBuff($Y)) {\n    t1 = 1;\n} else {\n    t1 = self.consumeBuff($X);\n}\nif (t1 > 0) self.defStage += $N;"
         }
       ]
     },
@@ -11160,7 +11350,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = self.buff($Y).count > 0 ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: randRange($N, $M) };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: randRange($N, $M) };\n});"
         }
       ]
     },
@@ -11196,7 +11386,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = 0;\nif (self.buff($Y).count > 0) {\n    t1 = 1;\n} else {\n    t1 = self.consumeBuff($X);\n}\nif (t1 > 0) self.spfStage += $N;"
+          "code": "let t1 = 0;\nif (self.hasBuff($Y)) {\n    t1 = 1;\n} else {\n    t1 = self.consumeBuff($X);\n}\nif (t1 > 0) self.spfStage += $N;"
         }
       ]
     },
@@ -11240,7 +11430,7 @@
             "target": "this",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, value = () => self.buff($X).count > 0 ? $B : $A, condition = () => self.buff($X).count > 0 || self.buff($Y).count > 0);"
+          "code": "changeAttr(add, value = () => self.hasBuff($X) ? $B : $A, condition = () => self.hasBuff($X) || self.hasBuff($Y));"
         }
       ]
     },
@@ -11284,7 +11474,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, value = () => self.buff($X).count > 0 ? $B : $A, condition = () => self.buff($X).count > 0 || self.buff($Y).count > 0);"
+          "code": "changeAttr(add, value = () => self.hasBuff($X) ? $B : $A, condition = () => self.hasBuff($X) || self.hasBuff($Y));"
         }
       ]
     },
@@ -11339,7 +11529,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = self.buff($X).count > 0 ? randRange($C, $D) : randRange($A, $B);\n    return { ok: true, value: n };\n}, condition = () => self.buff($X).count > 0 || self.buff($Y).count > 0);"
+          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($X) ? randRange($C, $D) : randRange($A, $B);\n    return { ok: true, value: n };\n}, condition = () => self.hasBuff($X) || self.hasBuff($Y));"
         }
       ]
     },
@@ -11383,7 +11573,7 @@
             "target": "this",
             "attr": "anger"
           },
-          "code": "changeAttr(sub, value = () => self.buff($X).count > 0 ? $B : $A, condition = () => self.buff($X).count > 0 || self.buff($Y).count > 0);"
+          "code": "changeAttr(sub, value = () => self.hasBuff($X) ? $B : $A, condition = () => self.hasBuff($X) || self.hasBuff($Y));"
         }
       ]
     },
@@ -11425,7 +11615,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.buff($Y).count > 0) {\n    self.atkStage += $B;\n} else if (self.consumeBuff($X) > 0) {\n    self.atkStage += $B;\n} else {\n    self.atkStage += $A;\n}"
+          "code": "if (self.hasBuff($Y)) {\n    self.atkStage += $B;\n} else if (self.consumeBuff($X) > 0) {\n    self.atkStage += $B;\n} else {\n    self.atkStage += $A;\n}"
         }
       ]
     },
@@ -11461,7 +11651,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.buff($Z).count > 0) {\n    self.attachBuff($Y);\n    oppo.attachBuff($Y);\n} else {\n    self.attachBuff($X);\n    oppo.attachBuff($X);\n}"
+          "code": "if (self.hasBuff($Z)) {\n    self.attachBuff($Y);\n    oppo.attachBuff($Y);\n} else {\n    self.attachBuff($X);\n    oppo.attachBuff($X);\n}"
         }
       ]
     },
@@ -11505,7 +11695,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(set, value = () => self.buff($Y).count > 0 ? $B : $A, condition = () => self.buff($X).count > 0 || self.buff($Y).count > 0);"
+          "code": "changeAttr(set, value = () => self.hasBuff($Y) ? $B : $A, condition = () => self.hasBuff($X) || self.hasBuff($Y));"
         }
       ]
     },
@@ -11541,7 +11731,7 @@
             "target": "this",
             "attr": "critical"
           },
-          "code": "changeAttr(add, 1, condition = () => self.buff($X).count > 0 ||\n    self.buff($Y).count > 0 ||\n    self.buff($Z).count > 0);"
+          "code": "changeAttr(add, 1, condition = () => self.hasBuff($X) ||\n    self.hasBuff($Y) ||\n    self.hasBuff($Z));"
         }
       ]
     },
@@ -11582,7 +11772,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count > 0 ||\n    self.buff($Y).count > 0 ||\n    self.buff($Z).count > 0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X) ||\n    self.hasBuff($Y) ||\n    self.hasBuff($Z));"
         }
       ]
     },
@@ -11633,7 +11823,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let numerator = $A\nif (\n    self.buff($X).count > 0 ||\n    self.buff($Y).count > 0 ||\n    self.buff($Z).count > 0\n) {\n    numerator = $B\n}\nself.hp += self.mhp * numerator / $M"
+          "code": "let numerator = $A\nif (\n    self.hasBuff($X) ||\n    self.hasBuff($Y) ||\n    self.hasBuff($Z)\n) {\n    numerator = $B\n}\nself.hp += self.mhp * numerator / $M"
         }
       ]
     },
@@ -11743,7 +11933,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "self.attachBuff($N, count = $M);\noppo.attachBuff($N, count = $M)"
+          "code": "self.attachBuff($N, value = $M);\noppo.attachBuff($N, value = $M)"
         }
       ]
     },
@@ -11820,7 +12010,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(\n    sub,\n    value = () => min((countConsecutiveHits(self.pid) - 1) * $A, $B),\n    condition = () => self.buff($X).count <= 0 && countConsecutiveHits(self.pid) > 1\n);"
+          "code": "changeAttr(\n    sub,\n    value = () => min((countConsecutiveHits(self.pid) - 1) * $A, $B),\n    condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid) > 1\n);"
         }
       ]
     },
@@ -11865,7 +12055,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.buff($X).count <= 0) {\n    let streak = countConsecutiveHits(self.pid) - 1;\n    if (streak > 0) {\n        let remaining = max($B - self.buff($N).count, 0);\n        self.attachBuff($N, count = min(streak * $A, remaining));\n    }\n}"
+          "code": "if (!self.hasBuff($X)) {\n    let streak = countConsecutiveHits(self.pid) - 1;\n    if (streak > 0) {\n        let remaining = max($B - self.buff($N).value, 0);\n        self.attachBuff($N, value = min(streak * $A, remaining), valueOp = add);\n    }\n}"
         }
       ]
     },
@@ -11905,7 +12095,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(\n    sub,\n    value = () => $A * min(countConsecutiveHits(self.pid) - 1, $B),\n    condition = () => self.buff($X).count <= 0 && countConsecutiveHits(self.pid) > 1\n);"
+          "code": "changeAttr(\n    sub,\n    value = () => $A * min(countConsecutiveHits(self.pid) - 1, $B),\n    condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid) > 1\n);"
         }
       ]
     },
@@ -11936,7 +12126,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "const damage = currentTurnDamage();\nif (damage > 0 && self.buff($X).count <= 0) {\n    dealRecoil(self, damage * $N / 100);\n}"
+          "code": "const damage = currentTurnDamage();\nif (damage > 0 && !self.hasBuff($X)) {\n    dealRecoil(self, damage * $N / 100);\n}"
         }
       ]
     },
@@ -11978,7 +12168,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => $A * min(countConsecutiveHits(self.pid) - 1, $B), condition = () => self.buff($X).count <= 0 && countConsecutiveHits(self.pid) > 1);"
+          "code": "changeAttr(subPct, value = () => $A * min(countConsecutiveHits(self.pid) - 1, $B), condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid) > 1);"
         }
       ]
     },
@@ -12013,7 +12203,7 @@
             "target": "this",
             "attr": "accuracyRate"
           },
-          "code": "changeAttr(set, $N, condition = () => self.buff($X).count > 0 || self.buff($Y).count > 0);"
+          "code": "changeAttr(set, $N, condition = () => self.hasBuff($X) || self.hasBuff($Y));"
         }
       ]
     },
@@ -12603,7 +12793,7 @@
         {
           "hook": "onRoundEnd",
           "args": {},
-          "code": "dealHurt(self,self,max(buff.count,0),buff);"
+          "code": "dealHurt(self,self,max(buff.value,0),buff);"
         }
       ]
     },
@@ -12648,7 +12838,7 @@
         {
           "hook": "onRoundEnd",
           "args": {},
-          "code": "self.hp += max(buff.count,0);"
+          "code": "self.hp += max(buff.value,0);"
         }
       ]
     },
@@ -12685,7 +12875,7 @@
         {
           "hook": "onRoundEnd",
           "args": {},
-          "code": "self.anger += max(buff.count,0);"
+          "code": "self.anger += max(buff.value,0);"
         }
       ]
     },
@@ -12728,7 +12918,7 @@
             "target": "self",
             "attr": "accuracyRate"
           },
-          "code": "changeAttr(sub, value = () => buff.count);"
+          "code": "changeAttr(sub, value = () => buff.value);"
         }
       ]
     },
@@ -12748,7 +12938,7 @@
             "target": "self",
             "attr": "accuracyRate"
           },
-          "code": "changeAttr(add, value = () => buff.count);"
+          "code": "changeAttr(add, value = () => buff.value);"
         }
       ]
     },
@@ -12791,7 +12981,7 @@
             "target": "self",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, value = () => buff.count);"
+          "code": "changeAttr(add, value = () => buff.value);"
         }
       ]
     },
@@ -12811,7 +13001,7 @@
             "target": "self",
             "attr": "evasionRate"
           },
-          "code": "changeAttr(add,buff.count);"
+          "code": "changeAttr(add,buff.value);"
         }
       ]
     },
@@ -12854,7 +13044,7 @@
             "target": "self",
             "attr": "priority"
           },
-          "code": "changeAttr(add, value = () => buff.count);"
+          "code": "changeAttr(add, value = () => buff.value);"
         }
       ]
     },
@@ -12924,7 +13114,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, value = () => buff.count);"
+          "code": "changeAttr(addPct, value = () => buff.value);"
         }
       ]
     },
@@ -12971,7 +13161,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, value = () => buff.count);"
+          "code": "changeAttr(addPct, value = () => buff.value);"
         }
       ]
     },
@@ -13018,7 +13208,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => buff.count);"
+          "code": "changeAttr(subPct, value = () => buff.value);"
         }
       ]
     },
@@ -13542,7 +13732,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, value = () => buff.count, condition = () => eventDamage.category == hurtCategory:1);"
+          "code": "changeAttr(addPct, value = () => buff.value, condition = () => eventDamage.category == hurtCategory:1);"
         }
       ]
     },
@@ -13567,7 +13757,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, value = () => buff.count, condition = () => eventDamage.category == hurtCategory:2);"
+          "code": "changeAttr(addPct, value = () => buff.value, condition = () => eventDamage.category == hurtCategory:2);"
         }
       ]
     },
@@ -13659,7 +13849,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, value = () => buff.count, condition = () => currentAction.petType == $X);"
+          "code": "changeAttr(addPct, value = () => buff.value, condition = () => currentAction.petType == $X);"
         }
       ]
     },
@@ -13725,10 +13915,10 @@
             "target": "this",
             "when": "attach",
             "phase": "before",
-            "attr": "count",
+            "attr": "blocked",
             "reason": "any"
           },
-          "code": "changeAttr(ngt, 0, condition = () => self.type1 == $N || self.type2 == $N);"
+          "code": "changeAttr(set, 1, condition = () => self.type1 == $N || self.type2 == $N);"
         }
       ]
     },
@@ -13972,10 +14162,10 @@
             "target": "self",
             "when": "attach",
             "phase": "before",
-            "attr": "count",
+            "attr": "blocked",
             "reason": "any"
           },
-          "code": "changeAttr(ngt, 0, condition = () => isNegativeBuff(eventBuff.id));"
+          "code": "changeAttr(set, 1, condition = () => isNegativeBuff(eventBuff.id));"
         }
       ]
     },
@@ -13992,10 +14182,10 @@
             "target": "self",
             "when": "attach",
             "phase": "before",
-            "attr": "count",
+            "attr": "blocked",
             "reason": "any"
           },
-          "code": "changeAttr(ngt, 0, condition = () => isAbnormalBuff(eventBuff.id));"
+          "code": "changeAttr(set, 1, condition = () => isAbnormalBuff(eventBuff.id));"
         }
       ]
     },
@@ -14018,10 +14208,10 @@
             "target": "self",
             "when": "attach",
             "phase": "before",
-            "attr": "count",
+            "attr": "blocked",
             "reason": "any"
           },
-          "code": "changeAttr(ngt, 0, condition = () => eventBuff.id == $N);"
+          "code": "changeAttr(set, 1, condition = () => eventBuff.id == $N);"
         }
       ]
     },
@@ -14242,7 +14432,7 @@
             "target": "self",
             "attr": "power"
           },
-          "code": "if (eventSkill.category != skillCategory:4) {\n    changeAttr(add, value = () => buff.count);\n}"
+          "code": "if (eventSkill.category != skillCategory:4) {\n    changeAttr(add, value = () => buff.value);\n}"
         }
       ]
     },
@@ -14317,7 +14507,7 @@
             "target": "self",
             "attr": "power"
           },
-          "code": "if (eventSkill.category != skillCategory:4 && eventSkill.id != $X) {\n    changeAttr(add, value = () => buff.count);\n}"
+          "code": "if (eventSkill.category != skillCategory:4 && eventSkill.id != $X) {\n    changeAttr(add, value = () => buff.value);\n}"
         }
       ]
     },
@@ -14422,7 +14612,7 @@
             "target": "oppo",
             "when": "any"
           },
-          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0) {\n    reflectHurt(record.damage * max(buff.count, 0) / 100);\n}"
+          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0) {\n    reflectHurt(record.damage * max(buff.value, 0) / 100);\n}"
         }
       ]
     },
@@ -14495,7 +14685,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = min(cur, max(buff.count, 0));\n    if (amount <= 0) return { ok: false };\n    const n = self.consumeBuff(buff.id, count = amount);\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n});"
+          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = min(cur, max(buff.point, 0));\n    if (amount <= 0) return { ok: false };\n    const n = self.consumeBuff(buff.id, point = amount);\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n});"
         }
       ]
     },
@@ -14524,9 +14714,9 @@
             "when": "end",
             "phase": "after",
             "attr": "none",
-            "reason": "count"
+            "reason": "point"
           },
-          "code": "self.attachBuff($N, count = $M);"
+          "code": "self.attachBuff($N, value = $M);"
         }
       ]
     },
@@ -14628,7 +14818,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(final, $N, condition = () => buff.count >= $A);"
+          "code": "changeAttr(final, $N, condition = () => buff.point >= $A);"
         }
       ]
     },
@@ -14808,7 +14998,7 @@
             "attr": "none",
             "reason": "round"
           },
-          "code": "self.hp -= eventBuff.count;"
+          "code": "self.hp -= eventBuff.value;"
         }
       ]
     },
@@ -14905,7 +15095,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == self.pid && record.enemyPid != self.pid && record.damage > 0\n    && isAttackCategory(record.category)) {\n    self.hp += record.damage * max(buff.count, 0) / 100;\n}"
+          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == self.pid && record.enemyPid != self.pid && record.damage > 0\n    && isAttackCategory(record.category)) {\n    self.hp += record.damage * max(buff.value, 0) / 100;\n}"
         }
       ]
     },
@@ -14982,7 +15172,7 @@
             "channel": "any",
             "stage": "absorb"
           },
-          "code": "changeAttr(final, lazy = (cur) => {\n    const divisor = oppo.buff($X).count > 0 ? $A : 4;\n    self.hp += cur * $N / divisor;\n    return { ok: true, value: 0 };\n});"
+          "code": "changeAttr(final, lazy = (cur) => {\n    const divisor = oppo.hasBuff($X) ? $A : 4;\n    self.hp += cur * $N / divisor;\n    return { ok: true, value: 0 };\n});"
         }
       ]
     },
@@ -15005,7 +15195,7 @@
             "attr": "none",
             "reason": "any"
           },
-          "code": "self.buff(buff.id).count = max(self.weight, 0);"
+          "code": "self.buff(buff.id).point = max(self.weight, 0);"
         },
         {
           "hook": "onDamageAttr",
@@ -15015,7 +15205,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "if (eventDamage.category == hurtCategory:1) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = min(cur, max(buff.count, 0));\n        if (amount <= 0) return { ok: false };\n        const n = self.consumeBuff(buff.id, count = amount);\n        return n > 0 ? { ok: true, value: n } : { ok: false };\n    });\n}"
+          "code": "if (eventDamage.category == hurtCategory:1) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = min(cur, max(buff.point, 0));\n        if (amount <= 0) return { ok: false };\n        const n = self.consumeBuff(buff.id, point = amount);\n        return n > 0 ? { ok: true, value: n } : { ok: false };\n    });\n}"
         }
       ],
       "conditions": [
@@ -15042,7 +15232,7 @@
             "when": "end",
             "phase": "after",
             "attr": "none",
-            "reason": "count"
+            "reason": "point"
           },
           "code": "self.attachBuff($N);"
         }
@@ -15064,7 +15254,7 @@
             "target": "self",
             "attr": "weight"
           },
-          "code": "changeAttr(subPct, value = () => buff.count);"
+          "code": "changeAttr(subPct, value = () => buff.value);"
         }
       ]
     },
@@ -15239,7 +15429,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, lazy = () => {\n    if (self.consumeBuff(buff.id, count = $C) <= 0) return { ok: false };\n    return { ok: true, value: self.buff($X).count > 0 ? $B : $A };\n});"
+          "code": "changeAttr(addPct, lazy = () => {\n    if (self.consumeBuff(buff.id, count = $C) <= 0) return { ok: false };\n    return { ok: true, value: self.hasBuff($X) ? $B : $A };\n});"
         }
       ]
     },
@@ -15440,7 +15630,7 @@
             "target": "oppo",
             "when": "hit"
           },
-          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0\n    && isAttackCategory(record.category)) {\n    self.attachBuff($N, count = $M);\n    self.removeBuff(buff.id);\n}"
+          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0\n    && isAttackCategory(record.category)) {\n    self.attachBuff($N, value = $M);\n    self.removeBuff(buff.id);\n}"
         }
       ]
     },
@@ -15558,7 +15748,7 @@
             "target": "oppo",
             "when": "any"
           },
-          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0) {\n    self.attachBuff($N, count = record.damage * $A / $B);\n}"
+          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0) {\n    self.attachBuff($N, value = record.damage * $A / $B, valueOp = add);\n}"
         }
       ]
     },
@@ -15660,7 +15850,7 @@
             "attr": "none",
             "reason": "any"
           },
-          "code": "self.buff(buff.id).count = max(0, (self.mhp - $A) * $B);"
+          "code": "self.buff(buff.id).point = max(0, (self.mhp - $A) * $B);"
         },
         {
           "hook": "onDamageAttr",
@@ -15670,7 +15860,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = min(cur, max(buff.count, 0));\n    if (amount <= 0) return { ok: false };\n    const n = self.consumeBuff(buff.id, count = amount);\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n});"
+          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = min(cur, max(buff.point, 0));\n    if (amount <= 0) return { ok: false };\n    const n = self.consumeBuff(buff.id, point = amount);\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n});"
         }
       ]
     },
@@ -15749,7 +15939,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => buff.count);"
+          "code": "changeAttr(subPct, value = () => buff.value);"
         }
       ]
     },
@@ -15774,7 +15964,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => buff.count, condition = () => eventDamage.category == hurtCategory:1);"
+          "code": "changeAttr(subPct, value = () => buff.value, condition = () => eventDamage.category == hurtCategory:1);"
         }
       ]
     },
@@ -15799,7 +15989,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => buff.count, condition = () => eventDamage.category == hurtCategory:2);"
+          "code": "changeAttr(subPct, value = () => buff.value, condition = () => eventDamage.category == hurtCategory:2);"
         }
       ]
     },
@@ -15824,7 +16014,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => buff.count, condition = () => eventDamage.category == hurtCategory:2);"
+          "code": "changeAttr(subPct, value = () => buff.value, condition = () => eventDamage.category == hurtCategory:2);"
         }
       ]
     },
@@ -15849,7 +16039,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => buff.count, condition = () => eventDamage.category == hurtCategory:1);"
+          "code": "changeAttr(subPct, value = () => buff.value, condition = () => eventDamage.category == hurtCategory:1);"
         }
       ]
     },
@@ -15874,7 +16064,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(sub, value = () => buff.count, condition = () => eventDamage.category == hurtCategory:2);"
+          "code": "changeAttr(sub, value = () => buff.value, condition = () => eventDamage.category == hurtCategory:2);"
         }
       ]
     },
@@ -15896,7 +16086,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(sub, value = () => buff.count);"
+          "code": "changeAttr(sub, value = () => buff.value);"
         }
       ]
     },
@@ -15916,7 +16106,7 @@
             "target": "oppo",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(sub, value = () => buff.count);"
+          "code": "changeAttr(sub, value = () => buff.value);"
         }
       ]
     },
@@ -16672,7 +16862,7 @@
             "op": "add",
             "phase": "before"
           },
-          "code": "changeAttr(addPct, value = () => buff.count);"
+          "code": "changeAttr(addPct, value = () => buff.value);"
         }
       ]
     },
@@ -16702,7 +16892,7 @@
             "attr": "none",
             "reason": "any"
           },
-          "code": "if (eventBuff.beforeCount > 0) {\n    self.atkStage = max(self.atkStage, buff.vars.atk);\n    self.defStage = max(self.defStage, buff.vars.def);\n    self.spkStage = max(self.spkStage, buff.vars.spk);\n    self.spfStage = max(self.spfStage, buff.vars.spf);\n    self.spdStage = max(self.spdStage, buff.vars.spd);\n    self.removeBuff(buff.id);\n}"
+          "code": "if (eventBuff.reason == 'refresh') {\n    self.atkStage = max(self.atkStage, buff.vars.atk);\n    self.defStage = max(self.defStage, buff.vars.def);\n    self.spkStage = max(self.spkStage, buff.vars.spk);\n    self.spfStage = max(self.spfStage, buff.vars.spf);\n    self.spdStage = max(self.spdStage, buff.vars.spd);\n    self.removeBuff(buff.id);\n}"
         }
       ]
     },
@@ -16745,7 +16935,7 @@
             "when": "out",
             "reason": "switch"
           },
-          "code": "if (eventPetChange.next != null) {\n    eventPetChange.next.attachBuff(buff.id, count = buff.count, round = buff.round);\n}"
+          "code": "if (eventPetChange.next != null) {\n    eventPetChange.next.attachBuff(buff.id, round = buff.round, count = buff.count, point = buff.point, value = buff.value);\n}"
         }
       ]
     },
@@ -17034,7 +17224,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(sub, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(sub, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -17261,7 +17451,7 @@
             "target": "self",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -17322,7 +17512,7 @@
             "target": "self",
             "attr": "power"
           },
-          "code": "if (isAttackCategory(eventSkill.category)) {\n    changeAttr(add, $N, condition = () => oppo.buff($X).count > 0);\n}"
+          "code": "if (isAttackCategory(eventSkill.category)) {\n    changeAttr(add, $N, condition = () => oppo.hasBuff($X));\n}"
         }
       ]
     },
@@ -17374,7 +17564,7 @@
             "target": "self",
             "attr": "evasionRate"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -17580,7 +17770,7 @@
             "target": "self",
             "when": "attach",
             "phase": "before",
-            "attr": "count"
+            "attr": "point"
           },
           "code": "if (eventBuff.id == $X) {\n    changeAttr(add, $N);\n}"
         }
@@ -17604,9 +17794,9 @@
             "target": "self",
             "when": "attach",
             "phase": "before",
-            "attr": "count"
+            "attr": "blocked"
           },
-          "code": "if (eventBuff.id == $N) {\n    changeAttr(ngt, 0);\n}"
+          "code": "if (eventBuff.id == $N) {\n    changeAttr(set, 1);\n}"
         }
       ]
     },
@@ -17744,7 +17934,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "const damage = currentTurnDamage();\nif (damage > 0 && oppo.buff($X).count > 0) {\n    self.hp += damage * $N / 100;\n}"
+          "code": "const damage = currentTurnDamage();\nif (damage > 0 && oppo.hasBuff($X)) {\n    self.hp += damage * $N / 100;\n}"
         }
       ]
     },
@@ -17848,7 +18038,7 @@
             "target": "oppo",
             "when": "hit"
           },
-          "code": "self.attachBuff($N, count = $M);"
+          "code": "self.attachBuff($N, value = $M);"
         }
       ]
     },
@@ -17899,7 +18089,7 @@
         {
           "hook": "onRoundEnd",
           "args": {},
-          "code": "if (self.alive > 0 && oppo.buff($X).count > 0) {\n    self.hp += self.mhp * $N / $M;\n}"
+          "code": "if (self.alive > 0 && oppo.hasBuff($X)) {\n    self.hp += self.mhp * $N / $M;\n}"
         }
       ]
     },
@@ -17939,7 +18129,7 @@
             "when": "out",
             "reason": "any"
           },
-          "code": "if (eventPetChange.next != null && oppo.buff($N).count > 0) {\n    eventPetChange.next.attachBuff($N, count = oppo.buff($N).count, round = oppo.buff($N).round);\n}"
+          "code": "if (eventPetChange.next != null && oppo.hasBuff($N)) {\n    const b = oppo.buff($N);\n    eventPetChange.next.attachBuff($N, round = b.round, count = b.count, point = b.point, value = b.value);\n}"
         }
       ]
     },
@@ -18261,7 +18451,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(addPct, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -18293,7 +18483,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, $N, condition = () => oppo.buff($X).count > 0);"
+          "code": "changeAttr(addPct, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -18731,7 +18921,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(subPct, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -18845,7 +19035,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, $N, condition = () => oppo.buff($X).count > 0);"
+          "code": "changeAttr(subPct, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -18887,7 +19077,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count > 0 || self.buff($Y).count > 0 || self.buff($Z).count > 0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X) || self.hasBuff($Y) || self.hasBuff($Z));"
         }
       ]
     },
@@ -18945,7 +19135,7 @@
             "target": "self",
             "attr": "accuracyRate"
           },
-          "code": "if (eventSkill.petType == $Y) {\n    changeAttr(add, $N, condition = () => self.buff($X).count > 0);\n}"
+          "code": "if (eventSkill.petType == $Y) {\n    changeAttr(add, $N, condition = () => self.hasBuff($X));\n}"
         }
       ]
     },
@@ -19200,7 +19390,7 @@
             "target": "self",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, $N, condition = () => oppo.buff($X).count > 0);"
+          "code": "changeAttr(add, $N, condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -19280,7 +19470,7 @@
             "target": "self",
             "attr": "power"
           },
-          "code": "changeAttr(add, $N, condition = () => self.buff($X).count > 0);"
+          "code": "changeAttr(add, $N, condition = () => self.hasBuff($X));"
         }
       ]
     },
@@ -19388,7 +19578,7 @@
             "target": "self",
             "when": "attach",
             "phase": "before",
-            "attr": "count"
+            "attr": "point"
           },
           "code": "if (arena.weatherId == $X && eventBuff.id == $Y) {\n    changeAttr(addPct, $N);\n}"
         }
@@ -19447,7 +19637,7 @@
             "target": "self",
             "when": "end",
             "phase": "after",
-            "reason": "count"
+            "reason": "point"
           },
           "code": "if (isShieldBuff(eventBuff.id)) {\n    oppo.attachBuff($N);\n}"
         }
@@ -19659,7 +19849,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "if (oppo.buff($X).count > 0 || oppo.buff($Y).count > 0 || oppo.buff($Z).count > 0) {\n    self.anger += $N;\n}"
+          "code": "if (oppo.hasBuff($X) || oppo.hasBuff($Y) || oppo.hasBuff($Z)) {\n    self.anger += $N;\n}"
         }
       ]
     },
@@ -19845,7 +20035,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "if (isAttackCategory(currentAction.category) && currentTurnDamage() > 0 && oppo.buff($N).count > 0) {\n    oppo.buff($N).round = config.buff($N).defaultRound;\n}"
+          "code": "if (isAttackCategory(currentAction.category) && currentTurnDamage() > 0 && oppo.hasBuff($N)) {\n    oppo.buff($N).round = config.buff($N).defaultRound;\n}"
         }
       ]
     },
@@ -19977,7 +20167,7 @@
         {
           "hook": "onRoundEnd",
           "args": {},
-          "code": "if (self.alive > 0 && (self.buff($X).count > 0 || self.buff($Y).count > 0)) {\n    self.anger += $N;\n}"
+          "code": "if (self.alive > 0 && (self.hasBuff($X) || self.hasBuff($Y))) {\n    self.anger += $N;\n}"
         }
       ]
     },
@@ -20235,7 +20425,7 @@
           }
         },
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:03000",
             "M": "1"
@@ -20422,7 +20612,7 @@
       "tips": "使对手获得2个弱点记号",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:03000",
             "M": "2"
@@ -21496,7 +21686,7 @@
       "tips": "使自身获得1层增重",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03005",
             "M": "1"
@@ -21630,7 +21820,7 @@
       "tips": "使自身获得2层增重",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03005",
             "M": "2"
@@ -22266,7 +22456,7 @@
       "tips": "使对手获得1层慢性毒药",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:01008",
             "M": "1"
@@ -22295,7 +22485,7 @@
       "tips": "70%使对手获得1层慢性毒药",
       "effects": [
         {
-          "effect": "chance_buff_value_opponent",
+          "effect": "chance_buff_count_opponent",
           "args": {
             "N": "buff:01008",
             "M": "1",
@@ -22325,7 +22515,7 @@
       "tips": "70%使对手获得1层慢性毒药",
       "effects": [
         {
-          "effect": "chance_buff_value_opponent",
+          "effect": "chance_buff_count_opponent",
           "args": {
             "N": "buff:01008",
             "M": "1",
@@ -22377,7 +22567,7 @@
       "tips": "70%使对手获得1层慢性毒药",
       "effects": [
         {
-          "effect": "chance_buff_value_opponent",
+          "effect": "chance_buff_count_opponent",
           "args": {
             "N": "buff:01008",
             "M": "1",
@@ -22397,7 +22587,7 @@
           "args": {}
         },
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:01008",
             "M": "5"
@@ -22523,7 +22713,7 @@
       "tips": "使自身获得100点空气值 70%强化自身速度1级",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_point_self",
           "args": {
             "N": "buff:03049",
             "M": "100"
@@ -22998,7 +23188,7 @@
       "tips": "使自身获得自身最大体力25%点数的水纹屏障",
       "effects": [
         {
-          "effect": "self_buff_value_max_hp_ratio",
+          "effect": "self_buff_point_max_hp_ratio",
           "args": {
             "N": "buff:04002",
             "A": "1",
@@ -24014,7 +24204,7 @@
       "tips": "使对手获得1层削弱水泡",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:03042",
             "M": "1"
@@ -24029,7 +24219,7 @@
       "tips": "使对手获得1层虚弱水泡",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:03041",
             "M": "1"
@@ -24693,7 +24883,7 @@
       "tips": "使对手获得45点音波值",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_point_opponent",
           "args": {
             "N": "buff:03050",
             "M": "45"
@@ -24708,7 +24898,7 @@
       "tips": "【75】使对手获得40点音波值",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_point_opponent",
           "args": {
             "N": "buff:03050",
             "M": "40"
@@ -24769,7 +24959,7 @@
       "tips": "使对手获得35点音波值",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_point_opponent",
           "args": {
             "N": "buff:03050",
             "M": "35"
@@ -24841,7 +25031,7 @@
           "args": {}
         },
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_point_opponent",
           "args": {
             "N": "buff:03050",
             "M": "40"
@@ -24856,7 +25046,7 @@
       "tips": "使对手获得30点音波值",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_point_opponent",
           "args": {
             "N": "buff:03050",
             "M": "30"
@@ -24892,7 +25082,7 @@
           }
         },
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_point_opponent",
           "args": {
             "N": "buff:03050",
             "M": "50"
@@ -26000,7 +26190,7 @@
       "tips": "使自身获得1层蓄力",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03073",
             "M": "1"
@@ -26145,7 +26335,7 @@
       "tips": "使自身获得5层蓄力",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03073",
             "M": "5"
@@ -26470,7 +26660,7 @@
       "tips": "使自身获得3层沙之蛋壳",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03075",
             "M": "3"
@@ -27018,7 +27208,7 @@
       "tips": "使自身获得3个火环之心",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03071",
             "M": "3"
@@ -27048,7 +27238,7 @@
       "tips": "使自身获得2个火环之心",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03071",
             "M": "2"
@@ -27092,7 +27282,7 @@
       "tips": "使自身获得1个火环之心",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03071",
             "M": "1"
@@ -28576,7 +28766,7 @@
       "tips": "使自身获得1个电荷",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03085",
             "M": "1"
@@ -29379,7 +29569,7 @@
       "tips": "使对手获得1层恐惧之念",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:03103",
             "M": "1"
@@ -32274,7 +32464,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (skill.vars.round != arena.round) {\n    skill.vars.round = arena.round;\n    skill.vars.trick = randRange(1, 4);\n}\nif (skill.vars.trick == 1) {\n    oppo.attachBuff(buff:03013, count = 15);\n} else if (skill.vars.trick == 2) {\n    self.attachBuff(buff:03016, count = 50);\n    oppo.attachBuff(buff:03016, count = 50);\n} else if (skill.vars.trick == 4 && self.hp * 8 < self.mhp && !hasActedThisRound(oppo.pid)) {\n    self.attachBuff(buff:03023);\n}"
+          "code": "if (skill.vars.round != arena.round) {\n    skill.vars.round = arena.round;\n    skill.vars.trick = randRange(1, 4);\n}\nif (skill.vars.trick == 1) {\n    oppo.attachBuff(buff:03013, value = 15);\n} else if (skill.vars.trick == 2) {\n    self.attachBuff(buff:03016, value = 50);\n    oppo.attachBuff(buff:03016, value = 50);\n} else if (skill.vars.trick == 4 && self.hp * 8 < self.mhp && !hasActedThisRound(oppo.pid)) {\n    self.attachBuff(buff:03023);\n}"
         }
       ],
       "reviewed": false
@@ -32314,7 +32504,7 @@
       "tips": "使自身获得1个砂分身",
       "effects": [
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03136",
             "M": "1"
@@ -32456,7 +32646,7 @@
           "args": {}
         },
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03136",
             "M": "1"
@@ -32764,7 +32954,7 @@
           }
         },
         {
-          "effect": "buff_value_self",
+          "effect": "buff_count_self",
           "args": {
             "N": "buff:03140",
             "M": "1"
@@ -35256,7 +35446,7 @@
       "tips": "使对手获得1层蜂纹",
       "effects": [
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:03279",
             "M": "1"
@@ -35373,7 +35563,7 @@
           "args": {}
         },
         {
-          "effect": "buff_value_opponent",
+          "effect": "buff_count_opponent",
           "args": {
             "N": "buff:03279",
             "M": "1"
@@ -46251,7 +46441,7 @@
     {
       "key": "system:204",
       "name": "印记变更，默认上限与回合",
-      "tips": "印记施加或数量变更时先结算动态上限 maxCount（初始取 BuffConfig.maxCount），再按 eventBuff.maxCount 约束 count；施加省略回合时按 BuffConfig.defaultRound 补齐默认回合",
+      "tips": "印记施加或变更时先结算动态上限 maxCount / maxPoint，再约束 count 非负与上限、约束 point 上限，并在省略回合时补齐 defaultRound",
       "effects": [
         {
           "hook": "onBuffChange",
@@ -46279,9 +46469,29 @@
             "target": "self",
             "when": "attach",
             "phase": "before",
+            "attr": "maxPoint"
+          },
+          "code": "changeAttr(set, value = () => config.buff(eventBuff.id).maxPoint);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "change",
+            "phase": "before",
+            "attr": "maxPoint"
+          },
+          "code": "changeAttr(set, value = () => config.buff(eventBuff.id).maxPoint);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
             "attr": "count"
           },
-          "code": "if (eventBuff.maxCount > 0) {\n    changeAttr(ngt, eventBuff.maxCount);\n}"
+          "code": "changeAttr(nlt, 0);\nif (eventBuff.maxCount > 0) {\n    changeAttr(ngt, eventBuff.maxCount);\n}"
         },
         {
           "hook": "onBuffChange",
@@ -46291,7 +46501,27 @@
             "phase": "before",
             "attr": "count"
           },
-          "code": "if (eventBuff.maxCount > 0) {\n    changeAttr(ngt, eventBuff.maxCount);\n}"
+          "code": "changeAttr(nlt, 0);\nif (eventBuff.maxCount > 0) {\n    changeAttr(ngt, eventBuff.maxCount);\n}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "point"
+          },
+          "code": "if (eventBuff.maxPoint > 0) {\n    changeAttr(ngt, eventBuff.maxPoint);\n}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "change",
+            "phase": "before",
+            "attr": "point"
+          },
+          "code": "if (eventBuff.maxPoint > 0) {\n    changeAttr(ngt, eventBuff.maxPoint);\n}"
         },
         {
           "hook": "onBuffChange",
@@ -46540,6 +46770,15 @@
           "hook": "onSkillAttr",
           "args": {
             "target": "self",
+            "attr": "enable",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
             "attr": "power",
             "phase": "init"
           },
@@ -46646,6 +46885,15 @@
           "hook": "onSkillAttr",
           "args": {
             "target": "self",
+            "attr": "enable",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
             "attr": "power",
             "phase": "clamp"
           },
@@ -46717,6 +46965,22 @@
       ]
     },
     {
+      "key": "system:603",
+      "name": "技能可用，怒气判定",
+      "tips": "当精灵当前怒气低于技能怒气消耗（或精灵已阵亡）时，技能不可用（enable = 0）",
+      "effects": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "enable",
+            "phase": "modify"
+          },
+          "code": "changeAttr(set, 0, condition = () => self.alive <= 0 || self.anger < self.skill(eventSkill.id).anger, description = \"怒气不足\");"
+        }
+      ]
+    },
+    {
       "key": "system:701",
       "name": "行动判定，选出行动精灵",
       "tips": "筛选本回合存活、未行动、已选招、目标存活且怒气充足的对战精灵，按先制优先级、速度、站位、阵营（左方优先）选出下一行动者写入 arena.nextMovePid",
@@ -46724,7 +46988,7 @@
         {
           "hook": "onTurnSelect",
           "args": {},
-          "code": "let bestPid = 0;\nlet bestPriority = -9999;\nlet bestSpd = -9999;\nlet bestPos = 9999;\nlet bestTeam = 9999;\nfor (const pet of arena.fightingPets) {\n    if (pet.alive > 0 && !hasActedThisRound(pet.pid) && pet.selectedSkillId > 0) {\n        let targetAlive = 0;\n        for (const other of arena.fightingPets) {\n            if (other.alive > 0) {\n                if (pet.selectedTargetPid > 0) {\n                    if (other.pid == pet.selectedTargetPid) {\n                        targetAlive = 1;\n                    }\n                } else if (other.team != pet.team) {\n                    targetAlive = 1;\n                }\n            }\n        }\n        const s = pet.skill(pet.selectedSkillId);\n        if (targetAlive > 0 && pet.anger >= s.anger) {\n            const priority = s.priority;\n            const spd = pet.spd;\n            const pos = pet.position;\n            const team = pet.team;\n            if (bestPid == 0 || priority > bestPriority || (priority == bestPriority && spd > bestSpd) || (priority == bestPriority && spd == bestSpd && pos < bestPos) || (priority == bestPriority && spd == bestSpd && pos == bestPos && team < bestTeam)) {\n                bestPid = pet.pid;\n                bestPriority = priority;\n                bestSpd = spd;\n                bestPos = pos;\n                bestTeam = team;\n            }\n        }\n    }\n}\narena.nextMovePid = bestPid;"
+          "code": "let bestPid = 0;\nlet bestPriority = -9999;\nlet bestSpd = -9999;\nlet bestPos = 9999;\nlet bestTeam = 9999;\nfor (const pet of arena.fightingPets) {\n    if (pet.alive > 0 && !hasActedThisRound(pet.pid) && pet.selectedSkillId > 0) {\n        let targetAlive = 0;\n        for (const other of arena.fightingPets) {\n            if (other.alive > 0) {\n                if (pet.selectedTargetPid > 0) {\n                    if (other.pid == pet.selectedTargetPid) {\n                        targetAlive = 1;\n                    }\n                } else if (other.team != pet.team) {\n                    targetAlive = 1;\n                }\n            }\n        }\n        const s = pet.skill(pet.selectedSkillId);\n        if (targetAlive > 0 && s.enable > 0) {\n            const priority = s.priority;\n            const spd = pet.spd;\n            const pos = pet.position;\n            const team = pet.team;\n            if (bestPid == 0 || priority > bestPriority || (priority == bestPriority && spd > bestSpd) || (priority == bestPriority && spd == bestSpd && pos < bestPos) || (priority == bestPriority && spd == bestSpd && pos == bestPos && team < bestTeam)) {\n                bestPid = pet.pid;\n                bestPriority = priority;\n                bestSpd = spd;\n                bestPos = pos;\n                bestTeam = team;\n            }\n        }\n    }\n}\narena.nextMovePid = bestPid;"
         }
       ]
     },

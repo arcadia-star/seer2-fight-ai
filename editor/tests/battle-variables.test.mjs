@@ -19,7 +19,7 @@ const demo = fs.readFileSync(new URL('../client/data/demo.json', import.meta.url
 const data = JSON.parse(demo), ws = createWorkspace(data);
 const complete = code => getCompletions(ws, { hookCode: 'onSkillDefault', code, cursor: code.length }).items;
 const labels = code => complete(code).map(item => item.label);
-const petFields = [...PET_FIELDS, ...PET_BUFF_MUTATIONS].map(field => field.key).concat('skill', 'buff', 'item', 'hasEmblem');
+const petFields = [...PET_FIELDS, ...PET_BUFF_MUTATIONS].map(field => field.key).concat('skill', 'buff', 'hasBuff', 'item', 'hasEmblem');
 const check = code => validateBlock(ws, null, createBlock({ hook: 'onSkillDefault', args: { target: 'this', when: 'hit' }, code }));
 for (const removed of ['clearPetState', 'copyPetState', 'transferPetState', 'modifyPetBuffExt']) {
   assert.ok(!allFunctions(ws).some(fn => fn.code === removed), removed + ' 不再作为可用函数');
@@ -55,14 +55,15 @@ assert.deepEqual(PET_FIELDS.filter(field => field.operators).map(field => field.
 const monsterIdIndex = PET_FIELDS.findIndex(field => field.key === 'monsterId');
 assert.deepEqual(PET_FIELDS.slice(monsterIdIndex + 1, monsterIdIndex + 12).map(field => field.key), ['selectedSkillId', 'selectedTargetPid', 'init', 'skills', 'buffs', 'items', 'emblems', 'alive', 'hp', 'mhp', 'anger']);
 const petSchema=VARIABLES_TS.match(/export interface Pet \{([\s\S]*?)\n\}/)[1];
-assert.match(petSchema, /readonly monsterId: i32;[^\n]*\n    readonly selectedSkillId: i32;[^\n]*\n    readonly selectedTargetPid: i32;[^\n]*\n    readonly init: PetInit;[^\n]*\n    readonly skills: Skill\[\];[^\n]*\n    readonly skill\(skillId: i32\): Skill;[^\n]*\n    readonly buffs: Buff\[\];[^\n]*\n(?:    \/\/[^\n]*\n)*    readonly buff\(buffId: i32\): Buff;[^\n]*\n    readonly items: Item\[\];[^\n]*\n    readonly item\(itemId: i32\): Item;[^\n]*\n    readonly emblems: i32\[\];[^\n]*\n    readonly hasEmblem\(emblemId: i32\): boolean;[^\n]*\n\n    #\[op\(set\)\]\n    alive: i32;/);
-assert.deepEqual(petSchema.split('\n').filter(line => /^    (?:readonly (?:skill|buff|item|hasEmblem)|attachBuff|consumeBuff|removeBuff)\(/.test(line)), [
+assert.match(petSchema, /readonly monsterId: i32;[^\n]*\n    readonly selectedSkillId: i32;[^\n]*\n    readonly selectedTargetPid: i32;[^\n]*\n    readonly init: PetInit;[^\n]*\n    readonly skills: Skill\[\];[^\n]*\n    readonly skill\(skillId: i32\): Skill;[^\n]*\n    readonly buffs: Buff\[\];[^\n]*\n(?:    \/\/[^\n]*\n)*    readonly buff\(buffId: i32\): Buff;[^\n]*\n    readonly hasBuff\(buffId: i32\): boolean;[^\n]*\n    readonly items: Item\[\];[^\n]*\n    readonly item\(itemId: i32\): Item;[^\n]*\n    readonly emblems: i32\[\];[^\n]*\n    readonly hasEmblem\(emblemId: i32\): boolean;[^\n]*\n\n    #\[op\(set\)\]\n    alive: i32;/);
+assert.deepEqual(petSchema.split('\n').filter(line => /^    (?:readonly (?:skill|buff|hasBuff|item|hasEmblem)|attachBuff|consumeBuff|removeBuff)\(/.test(line)), [
   '    readonly skill(skillId: i32): Skill; // 查询技能',
   '    readonly buff(buffId: i32): Buff; // 查询印记',
+  '    readonly hasBuff(buffId: i32): boolean; // 是否持有指定印记',
   '    readonly item(itemId: i32): Item; // 查询道具',
   '    readonly hasEmblem(emblemId: i32): boolean; // 是否佩戴指定纹章',
-  '    attachBuff(buffId: i32, *, count?: i32, round?: i32): void; // 施加印记',
-  '    consumeBuff(buffId: i32, *, count?: i32): i32; // 消耗印记，返回消耗数量',
+  '    attachBuff(buffId: i32, *, round?: i32, count?: i32, point?: i32, value?: i32, roundOp?: BuffMergeOp, countOp?: BuffMergeOp, pointOp?: BuffMergeOp, valueOp?: BuffMergeOp): void; // 施加印记',
+  '    consumeBuff(buffId: i32, *, count?: i32, point?: i32): i32; // 消耗印记个数/层数或点数，返回实际消耗量',
   '    removeBuff(buffId: i32): void; // 移除印记',
 ]);
 assert.doesNotMatch(petSchema, /clearBuff\(/);
@@ -154,8 +155,10 @@ assert.ok(check('self.buffs[0].elapse = 0').some(item => item.message.includes('
 assert.ok(VARIABLES_TS.includes('export interface Item {'));
 assert.deepEqual(check('self.items[0].count -= 1'), []);
 assert.ok(check('self.items[0].id = 1').some(item => item.message.includes('只读')));
-for (const field of ['count', 'round']) assert.match(VARIABLES_TS,
+for (const field of ['round', 'count', 'point', 'value']) assert.match(VARIABLES_TS,
   new RegExp('#\\[op\\(set, add, sub, mul\\)\\]\\n    '+field+': i32;'));
+const buffSchema = VARIABLES_TS.match(/export interface Buff \{([\s\S]*?)\n\}/)[1];
+assert.match(buffSchema, /readonly valueMerge: BuffMergeOp;[^\n]*\n    readonly vars: BuffVars;[^\n]*\n\n    #\[op\(set, add, sub, mul\)\]\n    round: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    count: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    point: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    value: i32;/, 'Buff 只读字段在前，空行分隔，可写字段按 round/count/point/value 排列');
 assert.match(VARIABLES_TS, /#\[op\(set\)\]\n    weatherId: i32;/);
 assert.match(VARIABLES_TS, /export interface PetInit \{\n    readonly hp: i32;[^\n]*\n    readonly mhp: i32;/);
 assert.match(VARIABLES_TS, /readonly init: PetInit;/);
@@ -168,7 +171,7 @@ assert.deepEqual(labelsAt(buffLoop('if (config.buff(buff.id).ela|) { buff.round 
 assert.equal(completeAt(buffLoop('bu|')).find(item => item.label === 'buff').detail, 'buff: Buff');
 assert.deepEqual(labelsAt(loop('for (const buff of pet.buffs) {}\nbuff.|')), [], '印记循环变量不泄漏');
 assert.deepEqual(labelsAt(buffLoop('{ const buff = 1; buff.| }')), [], '同名变量会遮蔽印记类型');
-assert.deepEqual(labelsAt(buffLoop('{ const buff = 1; }\nbuff.ro|')).sort(), ['defaultRound', 'round']);
+assert.deepEqual(labelsAt(buffLoop('{ const buff = 1; }\nbuff.ro|')).sort(), ['defaultRound', 'round', 'roundMerge']);
 assert.deepEqual(labelsAt(loop('const marks = pet.buffs;\nfor (const mark of marks) { mark.| }')).sort(), buffFields);
 assert.deepEqual(labelsAt(loop('const mark = pet.buff(buff:01003);\nmark.|')).sort(), buffFields);
 const petInitKeys = PET_INIT_FIELDS.map(field => field.key).sort();
@@ -180,7 +183,7 @@ assert.deepEqual(labels('config.character(self.init.character).'), ['atk', 'def'
 assert.deepEqual(labels('self.buffs[0].').sort(), buffFields);
 assert.deepEqual(labels('arena.fightingPets[0].init.'), petInitKeys);
 for (const owner of ['self.buff(buff:01003)', 'self.buffs[0]']) {
-  for (const field of ['count', 'round']) {
+  for (const field of ['round', 'count', 'point', 'value']) {
     for (const op of ['+=', '-=', '=', '*=']) assert.deepEqual(check(`${owner}.${field} ${op} 1`), []);
     for (const op of ['/=', '%=', '**=', '&&=', '||=', '??=', '&=', '|=', '^=', '<<=', '>>=', '>>>=', '++', '--']) {
       assert.ok(check(`${owner}.${field} ${op} 1`).some(item => item.message.includes('只支持')), field + op);
@@ -188,7 +191,7 @@ for (const owner of ['self.buff(buff:01003)', 'self.buffs[0]']) {
   }
   assert.ok(check(`${owner}.id = 1`).some(item => item.message.includes('只读')));
 }
-for (const field of ['count', 'round']) for (const op of ['+=', '-=', '=', '*=']) {
+for (const field of ['round', 'count', 'point', 'value']) for (const op of ['+=', '-=', '=', '*=']) {
   assert.deepEqual(check(buffLoop(`buff.${field} ${op} 1`)), []);
   assert.deepEqual(check(`const mark = self.buff(buff:01003); mark['${field}'] ${op} 1`), []);
   const code = `const mark = self.buff(buff:01003); mark.${field} ${op} 1`;
@@ -240,7 +243,7 @@ for (const code of ['arena.weatherId = ', 'if (arena.weatherId === ', 'arena.wea
 }
 assert.ok(!complete('arena.weatherId += ').some(item => item.label.startsWith('weather:')));
 assert.deepEqual(labels('changeAttr(add,self.h'), ['height', 'hp', 'mhp', 'weight',
-  'attachBuff', 'hasEmblem']);
+  'attachBuff', 'hasBuff', 'hasEmblem']);
 assert.deepEqual(labels('config.buff(buff:01003).st'), ['sticky']);
 assert.deepEqual(new Set(labels('oppo.buff(\n buff:01003\n).')), new Set(buffFields));
 assert.deepEqual(new Set(labels('self.buff(self.buff(buff:01003).count).')), new Set(buffFields));
@@ -266,14 +269,17 @@ const previewCode = 'let t1 = self.buff(buff:01003).count + oppo.buff(buff:01004
 const rendered = renderObject(ws, { effects: [createBlock({ hook: 'onSkillDefault', code: previewCode })] });
 assert.match(rendered, /count \+ oppo.buff\(buff:01004\).count\/\/buff:01003 中毒;buff:01004 流血/);
 assert.ok(check('config.buff(buff:01003).sticky = 1').some(item => item.message.includes('只读')));
-for (const options of ['', ', count = 2', ', round = 2', ', count = 0, round = max(2, 3)', ', round = 2, count = -1']) {
+for (const options of ['', ', count = 2', ', round = 2', ', point = 50', ', value = -30', ', value = 10, valueOp = add', ', round = 3, roundOp = nlt', ', count = 0, round = max(2, 3)', ', round = 2, count = -1']) {
   assert.deepEqual(check(`oppo.attachBuff(1003${options});`), []);
 }
-assert.deepEqual(labels('oppo.attachBuff(1003, '), ['count', 'round']);
-assert.deepEqual(labels('oppo.attachBuff(1003, count = max(0, 2), '), ['round']);
-assert.equal(complete('oppo.attachBuff(1003, c')[0].insert, 'count = ');
-assert.deepEqual(check('self.consumeBuff(1003); self.consumeBuff(1003, count = 2); self.removeBuff(1003);'), []);
-assert.deepEqual(labels('oppo.consumeBuff(1003, '), ['count']);
+assert.deepEqual(labels('oppo.attachBuff(1003, '), ['count', 'countOp', 'point', 'pointOp', 'round', 'roundOp', 'value', 'valueOp']);
+assert.deepEqual(labels('oppo.attachBuff(1003, count = max(0, 2), '), ['countOp', 'point', 'pointOp', 'round', 'roundOp', 'value', 'valueOp']);
+assert.equal(complete('oppo.attachBuff(1003, c').find(i => i.label === 'count').insert, 'count = ');
+assert.deepEqual(new Set(labels('oppo.attachBuff(1003, valueOp = ')), new Set(['set', 'add', 'nlt']));
+assert.ok(check('oppo.attachBuff(1003, valueOp = bad);').some(issue => issue.severity === 'error'));
+assert.deepEqual(check('self.hasBuff(buff:01003); self.consumeBuff(1003); self.consumeBuff(1003, count = 2); self.consumeBuff(1003, point = 50); self.removeBuff(1003);'), []);
+assert.ok(complete('self.hasBuff(').every(item => item.kind === 'enum' && item.label.startsWith('buff:')));
+assert.deepEqual(labels('oppo.consumeBuff(1003, '), ['count', 'point']);
 assert.ok(check('self.consumeBuff(1003, 2)').some(issue => issue.severity === 'error'));
 assert.ok(check('self.consumeBuff(1003, round = 2)').some(issue => issue.severity === 'error'));
 for (const [args, message] of [

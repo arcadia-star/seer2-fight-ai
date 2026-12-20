@@ -113,13 +113,18 @@ export const BUFF_CHANGE_OPTIONS = {
   ],
   attr: [
     { key: 'none', label: '无' },
+    { key: 'blocked', label: '拦截施加' },
     { key: 'round', label: '回合' },
-    { key: 'count', label: '数量' },
-    { key: 'maxCount', label: '上限' },
+    { key: 'count', label: '个数/层数' },
+    { key: 'maxCount', label: '个数/层数上限' },
+    { key: 'point', label: '点数' },
+    { key: 'maxPoint', label: '点数上限' },
+    { key: 'value', label: '数值' },
   ],
   reason: [
     { key: 'round', label: '回合到期' },
-    { key: 'count', label: '数量耗尽' },
+    { key: 'count', label: '个数/层数耗尽' },
+    { key: 'point', label: '点数耗尽' },
     { key: 'remove', label: '主动移除' },
     { key: 'any', label: '任意原因' },
   ],
@@ -177,7 +182,7 @@ export function resolveHookArgs(hook, args = {}) {
 
 export function buffChangeOptions(phase, key) {
   if (key === 'when') return phase === 'before' ? BUFF_CHANGE_BEFORE_WHENS : BUFF_CHANGE_AFTER_WHENS;
-  if (key === 'attr') return phase === 'before' ? ['round', 'count', 'maxCount'] : ['none'];
+  if (key === 'attr') return phase === 'before' ? ['blocked', 'round', 'count', 'maxCount', 'point', 'maxPoint', 'value'] : ['none'];
   return null;
 }
 
@@ -236,12 +241,17 @@ export const EVENT_STATE_CHANGE_FIELDS = [
 export const EVENT_BUFF_FIELDS = [
   { key: 'id', type: 'i32', enumType: 'buff', description: '印记 ID，使用 buff: 标记' },
   { key: 'targetPid', type: 'i32', description: '持有者精灵 pid' },
-  { key: 'beforeCount', type: 'i32', description: '变化前的印记数量（首次获得为 0）' },
   { key: 'beforeRound', type: 'i32', description: '变化前的剩余回合（首次获得为 0）' },
-  { key: 'count', type: 'i32', description: '当前数量（when = end 时为移除前快照）' },
+  { key: 'beforeCount', type: 'i32', description: '变化前的个数 / 层数（首次获得为 0）' },
+  { key: 'beforePoint', type: 'i32', description: '变化前的点数（首次获得为 0）' },
+  { key: 'beforeValue', type: 'i32', description: '变化前的数值（首次获得为 0）' },
   { key: 'round', type: 'i32', description: '当前剩余回合（when = end 时为移除前快照）' },
-  { key: 'maxCount', type: 'i32', description: '当前印记生效的最大数量上限（0 表示无上限）' },
-  { key: 'reason', type: 'BuffReason', description: '变化/消失原因：attach / refresh / consume / round / count / remove' },
+  { key: 'count', type: 'i32', description: '当前个数 / 层数（when = end 时为移除前快照）' },
+  { key: 'point', type: 'i32', description: '当前点数（when = end 时为移除前快照）' },
+  { key: 'value', type: 'i32', description: '当前数值（when = end 时为移除前快照）' },
+  { key: 'maxCount', type: 'i32', description: '当前生效的最大个数 / 层数上限（0 表示无上限）' },
+  { key: 'maxPoint', type: 'i32', description: '当前生效的最大点数上限（0 表示无上限）' },
+  { key: 'reason', type: 'BuffReason', description: '变化/消失原因：attach / refresh / consume / round / count / point / remove' },
   { key: 'abnormal', type: 'i32', description: '运行端判定的异常印记标记（buff 1~999），默认 0' },
   { key: 'negative', type: 'i32', description: '运行端判定的不良印记标记（buff 1000~1999），默认 0' },
 ];

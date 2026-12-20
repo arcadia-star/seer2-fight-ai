@@ -137,7 +137,7 @@ check('爱的名义效果只在持有印记时生效', () => {
     const usage = skill.effects.find((item) => item.effect === key);
     assert.deepEqual(usage.args, { X: 'buff:03057', N: value });
     const effect = demoData.skillEffects.find((item) => item.key === key);
-    assert.match(effect.blocks[0].code, /self\.buff\(\$X\)\.count\s*>\s*0/);
+    assert.match(effect.blocks[0].code, /self\.hasBuff\(\$X\)/);
     if (key === 'self_has_buff_damage_minimum') {
       assert.match(effect.blocks[0].code, /^changeAttr\(nlt, \$N, condition =/);
     }

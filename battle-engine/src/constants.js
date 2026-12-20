@@ -37,9 +37,15 @@ export const PET_ATTR_META = Object.freeze([
   { key: 'level', label: '等级' },
   { key: 'height', label: '身高' },
   { key: 'weight', label: '体重' },
+  { key: 'sex', label: '性别' },
+  { key: 'type1', label: '主属性' },
+  { key: 'type2', label: '副属性' },
 ]);
 
 export const SKILL_ATTR_META = Object.freeze([
+  { key: 'category', label: '类别' },
+  { key: 'type1', label: '属性' },
+  { key: 'enable', label: '可用' },
   { key: 'power', label: '威力' },
   { key: 'anger', label: '怒气' },
   { key: 'priority', label: '先制' },

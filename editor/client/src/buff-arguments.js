@@ -1,8 +1,9 @@
 import { codeCalls, maskNonCode } from './code-syntax.js';
 
+export const BUFF_MERGE_OP_VALUES = Object.freeze(['set', 'add', 'nlt']);
 export const BUFF_NAMED_OPTIONS = {
-  attachBuff: ['count', 'round'],
-  consumeBuff: ['count'],
+  attachBuff: ['round', 'count', 'point', 'value', 'roundOp', 'countOp', 'pointOp', 'valueOp'],
+  consumeBuff: ['count', 'point'],
 };
 export const CHANGE_ATTR_NAMED_OPTIONS = Object.freeze(['value', 'lazy', 'condition', 'description']);
 export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield']);
@@ -43,6 +44,12 @@ export function buffMethodArguments(call, method) {
     else if (!names.includes(option.name)) message = `${method} 不支持命名参数「${option.name}」`;
     else if (seen.has(option.name)) message = `${method} 的命名参数「${option.name}」重复`;
     else if (!hasValue(option.value)) message = `${method} 的命名参数「${option.name}」缺少值`;
+    else if (option.name.endsWith('Op')) {
+      const opVal = option.value.replace(/^['"]|['"]$/g, '').trim();
+      if (!BUFF_MERGE_OP_VALUES.includes(opVal)) {
+        message = `${method} 的合并方式「${option.name}」仅支持 ${BUFF_MERGE_OP_VALUES.join(' / ')}`;
+      }
+    }
     if (message) issues.push({ index: option?.index ?? arg.start, length: option?.name.length || arg.raw.length || 1, message });
     if (option) {
       options.push(option);

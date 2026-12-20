@@ -3,10 +3,28 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>赛尔号 DSL 对战引擎</title>
+  <title>赛尔号 DSL 对战引擎 · FightUI</title>
   <link rel="stylesheet" href="./client/styles.css" />
+  <script src="/fight-ui/ruffle/ruffle.js"></script>
+  <script>
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = {
+      fontSources: ['/fight-ui/FallbackFont.swf'],
+      defaultFonts: {
+        sans: ['fallback'],
+      },
+    };
+  </script>
 </head>
 <body>
+  <div id="app-top"></div>
+  <div id="fight-ui-shell" class="fight-ui-shell" hidden>
+    <div id="fight-ui-stage-bar" class="fight-ui-stage-bar"></div>
+    <div class="fight-ui-stage-wrap">
+      <div id="fight-ui-player-mount" class="fight-ui-player-mount"></div>
+      <div id="fight-ui-status-overlay" class="fight-ui-status-overlay">正在初始化 FightUI (Ruffle) 播放器…</div>
+    </div>
+  </div>
   <div id="app" class="app-shell">
     <div class="loading-state">正在加载 DSL 配置并编译战斗规则…</div>
   </div>

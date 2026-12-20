@@ -8,6 +8,28 @@ const ATTR_TO_PET_FIELD = Object.freeze({
   hit: 'accuracyStage', eva: 'evasionStage',
 });
 
+const STATE_ATTR_LABELS = Object.freeze({
+  hp: '体力',
+  anger: '怒气',
+  atk: '物攻',
+  def: '物防',
+  spk: '特攻',
+  spf: '特防',
+  spd: '速度',
+  hit: '命中',
+  eva: '闪避',
+});
+
+const DAMAGE_CHANNEL_LABELS = Object.freeze({
+  attack: '攻击伤害',
+  buff: '印记伤害',
+  fixed: '固定伤害',
+  percent: '百分比伤害',
+  pure: '真实伤害',
+  recoil: '反噬伤害',
+  reflect: '弹伤',
+});
+
 const DEFAULT_HURT_CATEGORY = Object.freeze({
   attack: 1,
   fixed: 21,
@@ -17,6 +39,28 @@ const DEFAULT_HURT_CATEGORY = Object.freeze({
   recoil: 25,
   reflect: 21,
 });
+
+function applyBuffMerge(cur, incoming, op) {
+  if (op === 'set') return incoming;
+  if (op === 'nlt') return Math.max(cur, incoming);
+  return cur + incoming;
+}
+
+function formatBuffSummaryParts({ count = 0, point = 0, value = 0, round = 0 }, prev = null) {
+  const parts = [];
+  if (prev) {
+    if (count !== prev.count || count > 0) parts.push(`个数 ${prev.count}→${count}`);
+    if (point !== prev.point || point !== 0) parts.push(`点数 ${prev.point}→${point}`);
+    if (value !== prev.value || value !== 0) parts.push(`数值 ${prev.value}→${value}`);
+    if (round !== prev.round) parts.push(`回合 ${prev.round}→${round}`);
+  } else {
+    if (count > 0) parts.push(`个数 ${count}`);
+    if (point !== 0) parts.push(`点数 ${point}`);
+    if (value !== 0) parts.push(`数值 ${value}`);
+    if (round > 0) parts.push(`回合 ${round}`);
+  }
+  return parts.length ? `（${parts.join('，')}）` : '';
+}
 
 function createZeroProxy(target) {
   return new Proxy(target, {
@@ -36,11 +80,14 @@ function defaultStatBlock(v) {
 }
 
 export class BattleEngine {
-  constructor({ configStore, compiled, seed = 20260101, weatherId = 0, leftTeam, rightTeam }) {
+  constructor({ configStore, compiled, seed = 20260101, weatherId = 0, leftTeam, rightTeam, recordTimeline = false }) {
     this.configStore = configStore;
     this.compiled = compiled;
     this.rng = new DeterministicRng(seed);
     this.attrPipeline = new AttrPipeline(this);
+    this.recordTimeline = Boolean(recordTimeline);
+    this.timeline = [];
+    this._pendingMoveEmit = null;
 
     this.initialSetup = structuredClone({
       seed: this.rng.initialSeed,
@@ -55,6 +102,7 @@ export class BattleEngine {
     this.activeInstances = new Set();
     this.logs = [];
     this.nextLogId = 1;
+    this._timelineLogCursor = 0;
     this.initialized = false;
     this.gameEndFired = false;
     this.phase = 'init'; // 'init' | 'waiting_input' | 'waiting_faint_switch' | 'ended'
@@ -256,6 +304,7 @@ export class BattleEngine {
       return;
     }
     this.phase = 'waiting_input';
+    this._pushTimeline({ type: 'stateSync', reason: 'roundStart', round: this.arena.round });
   }
 
   /**
@@ -332,8 +381,10 @@ export class BattleEngine {
     }
 
     // 4. Round end
+    this.log('turn', `— 第 ${this.arena.round} 回合 · 回合结束 —`);
     this._fireGlobalHook('onRoundEnd');
     this.attrPipeline.clearRoundLazy();
+    this._pushTimeline({ type: 'stateSync', reason: 'roundEnd', round: this.arena.round });
 
     if (this.isGameEnded()) {
       this._finishGame();
@@ -408,6 +459,13 @@ export class BattleEngine {
     this.attrPipeline.invalidate();
 
     this._firePetChangeHook(inPet, 'in', reason, null);
+    this._pushTimeline({
+      type: 'switch',
+      side: team,
+      outName: outPet ? outPet.name : '',
+      inName: inPet.name,
+      reason,
+    });
   }
 
   _hasActedThisRound(pid) {
@@ -475,6 +533,7 @@ export class BattleEngine {
     };
 
     this.currentActionContext = this._makeActionContext(actor, actionSkillId, record);
+    const preAnger = actor.anger;
     this.log('turn', `— 第 ${this.arena.round} 回合 · 轮次 ${this.arena.turn}：${actor.name} 准备使用「${initialCfg.name}」`);
 
     // 1. onTurnStart (includes system:702 anger deduction & buff_cannot_act blocking)
@@ -483,6 +542,8 @@ export class BattleEngine {
       this._archiveTurnRecord(record);
       return;
     }
+
+    const postCostAnger = actor.anger;
 
     // Update currentActionContext with final skillId/target after onTurnStart
     this.currentActionContext = this._makeActionContext(actor, actionSkillId, record);
@@ -493,12 +554,27 @@ export class BattleEngine {
 
     if (actionBlocked !== 0) {
       this.log('action', `${actor.name} 无法行动（被拦截）`);
+      this._pushTimeline({ type: 'blocked', side: actor.team, actorName: actor.name });
     } else if (actionSkillId > 0 && actionTarget) {
       this.activeSkillForAction = { pid: actor.pid, skillId: actionSkillId };
       this.attrPipeline.invalidate();
+      this._pendingMoveEmit = {
+        emitted: false,
+        side: actor.team,
+        actorName: actor.name,
+        skillId: actionSkillId,
+        skillName: finalSkillCfg.name,
+        category: finalSkillCfg.category,
+        preAnger,
+        postCostAnger,
+        record,
+        damages: [],
+      };
       try {
         this._executeSkillDefault(actor, actionTarget, actionSkillId, record);
       } finally {
+        this._flushPendingMove();
+        this._pendingMoveEmit = null;
         this.activeSkillForAction = null;
         this.attrPipeline.invalidate();
       }
@@ -513,6 +589,7 @@ export class BattleEngine {
     this._fireTurnHook('onTurnEnd', actor, actionTarget, {});
     this._archiveTurnRecord(record);
     this.attrPipeline.clearTurnLazy();
+    this._pushTimeline({ type: 'stateSync', reason: 'turnEnd', round: this.arena.round });
   }
 
   _archiveTurnRecord(record) {
@@ -534,6 +611,7 @@ export class BattleEngine {
     const skillName = this.configStore.sourceName('skill', skillId);
     if (!didHit) {
       this.log('action', `${actor.name} 的「${skillName}」未命中！`);
+      this._flushPendingMove();
     } else {
       this.log('action', `${actor.name} 的「${skillName}」命中（连击 ${Math.max(1, record.combo)}）`);
       // Phase B1: system:704 (attack damage)
@@ -542,6 +620,7 @@ export class BattleEngine {
         if (this.isGameEnded()) return;
         this._runCandidate(this._makeSystemCandidate(block, actor, target), {});
       }
+      this._flushPendingMove();
       if (this.isGameEnded()) return;
 
       // Phase B2: Skill bonus channels (fixed / percent / pure) from onDamageAttr(this, dealt, ch, calculate)
@@ -618,6 +697,7 @@ export class BattleEngine {
     const label = this.arena.end === 1 ? '左方胜利' : this.arena.end === 2 ? '右方胜利' : '平局';
     this.log('end', `===== 对局结束：${label} =====`);
     this._fireGlobalHook('onGameEnd', { ignoreEnd: true });
+    this._pushTimeline({ type: 'end', winner: this.arena.end });
   }
 
   // =========================================================================
@@ -688,26 +768,50 @@ export class BattleEngine {
     pet[field] = after;
     this.attrPipeline.invalidate();
 
-    // Capture exact non-negative HP loss for system:301 damage application
-    if (attr === 'hp' && op === 'sub' && this.lastHpLossCapture && this.lastHpLossCapture.pid === pet.pid) {
+    // Capture exact non-negative HP loss & hurt-anger gain for unified damage log (`system:301` / `system:302`)
+    const curSysId = this.currentExecutingSource?.system || 0;
+    const isHurtHpApply = attr === 'hp' && op === 'sub'
+      && this.lastHpLossCapture && this.lastHpLossCapture.pid === pet.pid
+      && curSysId === 301;
+    const isHurtAngerGain = attr === 'anger' && op === 'add'
+      && this.lastHpLossCapture && this.lastHpLossCapture.pid === pet.pid
+      && curSysId === 302;
+
+    if (isHurtHpApply) {
       const lost = Math.max(Math.max(before, 0) - Math.max(after, 0), 0);
       this.lastHpLossCapture.lost = lost;
+      this.lastHpLossCapture.hpChanged = after !== before;
       this.lastHpLossCapture.before = before;
       this.lastHpLossCapture.after = after;
+    } else if (isHurtAngerGain && after !== before) {
+      this.lastHpLossCapture.angerChanged = true;
+      this.lastHpLossCapture.angerBefore = before;
+      this.lastHpLossCapture.angerAfter = after;
+      this.lastHpLossCapture.angerGain = after - before;
     }
 
     if (after !== before) {
-      if (attr === 'hp') {
-        const diff = after - before;
-        this.log('state', `${pet.name} 体力 ${before} → ${after}（${diff >= 0 ? '+' : ''}${diff}）`);
-      } else if (attr === 'anger') {
-        const diff = after - before;
-        this.log('state', `${pet.name} 怒气 ${before} → ${after}（${diff >= 0 ? '+' : ''}${diff}）`);
-      } else if (attr === 'alive') {
+      if (attr === 'alive') {
         this.log('state', `${pet.name} ${after <= 0 ? '阵亡！' : '复活！'}`);
-      } else if (attr !== 'mhp') {
-        const diff = after - before;
-        this.log('state', `${pet.name} ${attr}等级 ${before} → ${after}（${diff >= 0 ? '+' : ''}${diff}）`);
+      } else if (attr !== 'mhp' && !isHurtHpApply && !isHurtAngerGain) {
+        const label = STATE_ATTR_LABELS[attr] || attr;
+        const effVal = Math.floor(effective);
+        const srcName = this._inferSourceLabel('');
+        const detail = srcName ? `${op} ${effVal}，${srcName}` : `${op} ${effVal}`;
+        this.log('state', `${pet.name} ${label} ${before}→${after}（${detail}）`);
+        if (attr === 'hp' && this.initialized && !isHurtHpApply) {
+          const diff = after - before;
+          this._pushTimeline({
+            type: 'extraHp',
+            side: pet.team,
+            pid: pet.pid,
+            petName: pet.name,
+            position: pet.position,
+            changeHp: diff,
+            isDamage: false,
+            label: srcName || (diff > 0 ? '体力回复' : '体力减少'),
+          });
+        }
       }
 
       // 3. `phase = after` (skip system:203 ending check while initializing)
@@ -726,17 +830,22 @@ export class BattleEngine {
   }
 
   // =========================================================================
-  // Buff Changes (`onBuffChange`: before(maxCount/count/round) -> write -> after(start/change/end))
+  // Buff Changes (`onBuffChange`: before(blocked/maxCount/maxPoint/count/point/value/round) -> write -> after(start/change/end))
   // =========================================================================
   _makeEventBuff(pet, buffId, fields) {
     return Object.freeze({
       id: buffId,
       targetPid: pet.pid,
-      beforeCount: fields.beforeCount ?? 0,
       beforeRound: fields.beforeRound ?? 0,
-      count: fields.count ?? 0,
+      beforeCount: fields.beforeCount ?? 0,
+      beforePoint: fields.beforePoint ?? 0,
+      beforeValue: fields.beforeValue ?? 0,
       round: fields.round ?? 0,
+      count: fields.count ?? 0,
+      point: fields.point ?? 0,
+      value: fields.value ?? 0,
       maxCount: fields.maxCount ?? 0,
+      maxPoint: fields.maxPoint ?? 0,
       reason: fields.reason || 'attach',
       abnormal: (buffId >= 1 && buffId <= 999) ? 1 : 0,
       negative: (buffId >= 1000 && buffId <= 1999) ? 1 : 0,
@@ -789,38 +898,100 @@ export class BattleEngine {
     const cfg = this.configStore.dslConfig.buff(id);
     const existing = targetPet.buffs.find(b => b.id === id && !b.removed) || null;
     const isNew = !existing;
-    const beforeCount = existing ? existing.count : 0;
+    const reason = isNew ? 'attach' : 'refresh';
     const beforeRound = existing ? existing.round : 0;
-    const reqCount = opts?.count !== undefined ? Math.floor(Number(opts.count)) : 1;
-    const reqRound = opts?.round !== undefined ? Math.floor(Number(opts.round)) : 0;
+    const beforeCount = existing ? existing.count : 0;
+    const beforePoint = existing ? existing.point : 0;
+    const beforeValue = existing ? existing.value : 0;
 
-    // 1. Resolve dynamic `maxCount` (candidate buff participates even if not owned!)
+    const hasRound = opts != null && Object.hasOwn(opts, 'round') && opts.round !== undefined;
+    const hasCount = opts != null && Object.hasOwn(opts, 'count') && opts.count !== undefined;
+    const hasPoint = opts != null && Object.hasOwn(opts, 'point') && opts.point !== undefined;
+    const hasValue = opts != null && Object.hasOwn(opts, 'value') && opts.value !== undefined;
+
+    const roundOp = opts?.roundOp || cfg.roundMerge || 'set';
+    const countOp = opts?.countOp || cfg.countMerge || 'add';
+    const pointOp = opts?.pointOp || cfg.pointMerge || 'add';
+    const valueOp = opts?.valueOp || cfg.valueMerge || 'set';
+
+    const countTouched = hasCount || (!hasPoint && !hasValue && countOp === 'add');
+    const mergedCountInit = countTouched
+      ? applyBuffMerge(beforeCount, hasCount ? Math.floor(Number(opts.count)) : 1, countOp)
+      : beforeCount;
+    const mergedPointInit = hasPoint
+      ? applyBuffMerge(beforePoint, Math.floor(Number(opts.point)), pointOp)
+      : beforePoint;
+    const mergedValueInit = hasValue
+      ? applyBuffMerge(beforeValue, Math.floor(Number(opts.value)), valueOp)
+      : beforeValue;
+    const rawRoundInit = isNew
+      ? (hasRound ? Math.floor(Number(opts.round)) : 0)
+      : (hasRound
+        ? applyBuffMerge(beforeRound, Math.floor(Number(opts.round)), roundOp)
+        : (cfg.defaultRound > 0 ? applyBuffMerge(beforeRound, cfg.defaultRound, roundOp) : beforeRound));
+
+    // 1. Immunity / block check (`attr = 'blocked'`)
     const baseEv = this._makeEventBuff(targetPet, id, {
-      beforeCount, beforeRound, count: beforeCount + reqCount, round: beforeRound + reqRound,
-      maxCount: cfg.maxCount, reason: isNew ? 'attach' : 'refresh',
+      beforeRound, beforeCount, beforePoint, beforeValue,
+      round: rawRoundInit, count: mergedCountInit, point: mergedPointInit, value: mergedValueInit,
+      maxCount: cfg.maxCount, maxPoint: cfg.maxPoint, reason,
     });
-    const maxCount = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'attach', 'maxCount', cfg.maxCount, baseEv, existing));
-
-    // 2. Resolve `count` (system:204 clamps by eventBuff.maxCount, immune buffs can final 0!)
-    const countEv = this._makeEventBuff(targetPet, id, {
-      beforeCount, beforeRound, count: beforeCount + reqCount, round: beforeRound + reqRound,
-      maxCount, reason: isNew ? 'attach' : 'refresh',
-    });
-    const nextCount = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'attach', 'count', beforeCount + reqCount, countEv, existing));
-
-    // If newly attaching and blocked to 0 count (and not sticky), abort!
-    if (isNew && nextCount <= 0 && !cfg.sticky) {
-      this.log('buff', `${targetPet.name} 免疫或未获得印记「${cfg.name}」`);
+    const blocked = this._runBuffBeforeAttr(targetPet, id, 'attach', 'blocked', 0, baseEv, existing);
+    if (blocked > 0) {
+      this.log('buff', `${targetPet.name} 免疫印记「${cfg.name}」`);
       return 0;
     }
 
-    // 3. Resolve `round` (system:204 fills defaultRound when <= 0)
-    const roundInit = reqRound > 0 ? (isNew ? reqRound : Math.max(beforeRound, reqRound)) : beforeRound;
+    // 2. Resolve dynamic `maxCount` and `maxPoint`
+    const maxCount = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'attach', 'maxCount', cfg.maxCount, baseEv, existing));
+    const maxPoint = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'attach', 'maxPoint', cfg.maxPoint, baseEv, existing));
+
+    // 3. Resolve `count`, `point`, `value`
+    let nextCount = beforeCount;
+    if (countTouched) {
+      const countEv = this._makeEventBuff(targetPet, id, {
+        beforeRound, beforeCount, beforePoint, beforeValue,
+        round: rawRoundInit, count: mergedCountInit, point: mergedPointInit, value: mergedValueInit,
+        maxCount, maxPoint, reason,
+      });
+      nextCount = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'attach', 'count', mergedCountInit, countEv, existing));
+      if (isNew && nextCount <= 0 && !hasPoint && !hasValue && !cfg.sticky) {
+        this.log('buff', `${targetPet.name} 未获得印记「${cfg.name}」`);
+        return 0;
+      }
+    }
+
+    let nextPoint = beforePoint;
+    if (hasPoint) {
+      const pointEv = this._makeEventBuff(targetPet, id, {
+        beforeRound, beforeCount, beforePoint, beforeValue,
+        round: rawRoundInit, count: nextCount, point: mergedPointInit, value: mergedValueInit,
+        maxCount, maxPoint, reason,
+      });
+      nextPoint = this._runBuffBeforeAttr(targetPet, id, 'attach', 'point', mergedPointInit, pointEv, existing);
+      if (isNew && nextPoint <= 0 && !countTouched && !hasValue && !cfg.sticky) {
+        this.log('buff', `${targetPet.name} 未获得印记「${cfg.name}」`);
+        return 0;
+      }
+    }
+
+    let nextValue = beforeValue;
+    if (hasValue) {
+      const valueEv = this._makeEventBuff(targetPet, id, {
+        beforeRound, beforeCount, beforePoint, beforeValue,
+        round: rawRoundInit, count: nextCount, point: nextPoint, value: mergedValueInit,
+        maxCount, maxPoint, reason,
+      });
+      nextValue = this._runBuffBeforeAttr(targetPet, id, 'attach', 'value', mergedValueInit, valueEv, existing);
+    }
+
+    // 4. Resolve `round` (on new attach, system:204 fills defaultRound when <= 0; on refresh, runs `when = 'change'`)
     const roundEv = this._makeEventBuff(targetPet, id, {
-      beforeCount, beforeRound, count: nextCount, round: roundInit,
-      maxCount, reason: isNew ? 'attach' : 'refresh',
+      beforeRound, beforeCount, beforePoint, beforeValue,
+      round: rawRoundInit, count: nextCount, point: nextPoint, value: nextValue,
+      maxCount, maxPoint, reason,
     });
-    const nextRound = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'attach', 'round', roundInit, roundEv, existing));
+    const nextRound = Math.max(0, this._runBuffBeforeAttr(targetPet, id, isNew ? 'attach' : 'change', 'round', rawRoundInit, roundEv, existing));
 
     let inst = existing;
     if (isNew) {
@@ -832,26 +1003,38 @@ export class BattleEngine {
         sticky: cfg.sticky,
         defaultRound: cfg.defaultRound,
         maxCount,
+        maxPoint,
+        roundMerge: cfg.roundMerge,
+        countMerge: cfg.countMerge,
+        pointMerge: cfg.pointMerge,
+        valueMerge: cfg.valueMerge,
         sourcePid: sourcePet ? sourcePet.pid : targetPet.pid,
-        count: nextCount,
         round: nextRound,
+        count: nextCount,
+        point: nextPoint,
+        value: nextValue,
         vars: Object.create(null),
         removed: false,
       };
       targetPet.buffs.push(inst);
-      this.log('buff', `${targetPet.name} 获得印记「${cfg.name}」（数量 ${nextCount}${nextRound ? `，回合 ${nextRound}` : ''}）`);
+      this.log('buff', `${targetPet.name} 获得印记「${cfg.name}」${formatBuffSummaryParts(inst)}`);
     } else {
-      inst.count = nextCount;
+      const prev = { round: beforeRound, count: beforeCount, point: beforePoint, value: beforeValue };
       inst.round = nextRound;
+      inst.count = nextCount;
+      inst.point = nextPoint;
+      inst.value = nextValue;
       inst.maxCount = maxCount;
-      this.log('buff', `${targetPet.name} 刷新印记「${cfg.name}」（数量 ${beforeCount}→${nextCount}${nextRound !== beforeRound ? `，回合 ${beforeRound}→${nextRound}` : ''}）`);
+      inst.maxPoint = maxPoint;
+      this.log('buff', `${targetPet.name} 刷新印记「${cfg.name}」${formatBuffSummaryParts(inst, prev)}`);
     }
     this.attrPipeline.invalidate();
 
-    // 4. Fire `onBuffChange(after)`: `start` (if new) and `change`
+    // 5. Fire `onBuffChange(after)`: `start` (if new) and `change`
     const afterEv = this._makeEventBuff(targetPet, id, {
-      beforeCount, beforeRound, count: inst.count, round: inst.round,
-      maxCount: inst.maxCount, reason: isNew ? 'attach' : 'refresh',
+      beforeRound, beforeCount, beforePoint, beforeValue,
+      round: inst.round, count: inst.count, point: inst.point, value: inst.value,
+      maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason,
     });
     if (isNew && !this.isGameEnded()) {
       this._fireBuffAfterHook(targetPet, inst, 'start', afterEv);
@@ -859,7 +1042,7 @@ export class BattleEngine {
     if (!this.isGameEnded() && !inst.removed) {
       this._fireBuffAfterHook(targetPet, inst, 'change', afterEv);
     }
-    return Math.max(0, nextCount - beforeCount);
+    return 1;
   }
 
   consumeBuff(targetPet, buffId, opts = {}) {
@@ -874,33 +1057,43 @@ export class BattleEngine {
     const inst = targetPet.buffs.find(b => b.id === id && !b.removed);
     if (!inst) return 0;
 
-    const hasAmount = opts && Object.hasOwn(opts, 'count');
-    const beforeCount = inst.count;
-    const beforeRound = inst.round;
+    const hasCount = opts != null && Object.hasOwn(opts, 'count') && opts.count !== undefined;
+    const hasPoint = opts != null && Object.hasOwn(opts, 'point') && opts.point !== undefined;
+    const before = { beforeRound: inst.round, beforeCount: inst.count, beforePoint: inst.point, beforeValue: inst.value };
 
-    if (!hasAmount) {
-      const consumed = beforeCount;
-      inst.count = 0;
+    if (!hasCount && !hasPoint) {
+      const field = inst.count > 0 ? 'count' : (inst.point > 0 ? 'point' : null);
+      const consumed = field ? inst[field] : (!inst.sticky ? 1 : 0);
+      if (field) inst[field] = 0;
       this.attrPipeline.invalidate();
-      this.log('buff', `${targetPet.name} 清空印记「${inst.name}」（消耗 ${consumed}）`);
+      const unit = field === 'point' ? '点数' : field === 'count' ? '个数' : '印记';
+      this.log('buff', `${targetPet.name} 清空印记「${inst.name}」（消耗${unit} ${consumed}）`);
       if (!inst.sticky) {
-        this._removeBuffInstance(targetPet, inst, 'count', { beforeCount, beforeRound });
+        this._removeBuffInstance(targetPet, inst, field === 'point' ? 'point' : 'count', before);
       } else if (consumed !== 0) {
-        const ev = this._makeEventBuff(targetPet, id, { beforeCount, beforeRound, count: 0, round: inst.round, maxCount: inst.maxCount, reason: 'consume' });
+        const ev = this._makeEventBuff(targetPet, id, {
+          ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value,
+          maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'consume',
+        });
         this._fireBuffAfterHook(targetPet, inst, 'change', ev);
       }
       return consumed;
     }
 
-    const req = Math.floor(Number(opts.count));
-    if (!(req > 0) || beforeCount < req) return 0;
-    inst.count = beforeCount - req;
+    const field = hasPoint ? 'point' : 'count';
+    const req = Math.floor(Number(opts[field]));
+    if (!(req > 0) || inst[field] < req) return 0;
+    inst[field] -= req;
     this.attrPipeline.invalidate();
-    this.log('buff', `${targetPet.name} 消耗印记「${inst.name}」×${req}（剩余 ${inst.count}）`);
-    if (inst.count <= 0 && !inst.sticky) {
-      this._removeBuffInstance(targetPet, inst, 'count', { beforeCount, beforeRound });
+    const unit = field === 'point' ? '点' : '个';
+    this.log('buff', `${targetPet.name} 消耗印记「${inst.name}」${req}${unit}（剩余 ${inst[field]}）`);
+    if (inst[field] <= 0 && !inst.sticky) {
+      this._removeBuffInstance(targetPet, inst, field, before);
     } else {
-      const ev = this._makeEventBuff(targetPet, id, { beforeCount, beforeRound, count: inst.count, round: inst.round, maxCount: inst.maxCount, reason: 'consume' });
+      const ev = this._makeEventBuff(targetPet, id, {
+        ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value,
+        maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'consume',
+      });
       this._fireBuffAfterHook(targetPet, inst, 'change', ev);
     }
     return req;
@@ -914,7 +1107,9 @@ export class BattleEngine {
       const id = Number(buffId);
       const inst = targetPet.buffs.find(b => b.id === id && !b.removed);
       if (!inst) return;
-      this._removeBuffInstance(targetPet, inst, 'remove', { beforeCount: inst.count, beforeRound: inst.round });
+      this._removeBuffInstance(targetPet, inst, 'remove', {
+        beforeRound: inst.round, beforeCount: inst.count, beforePoint: inst.point, beforeValue: inst.value,
+      });
     });
   }
 
@@ -925,51 +1120,77 @@ export class BattleEngine {
     const id = Number(buffId);
     const inst = targetPet.buffs.find(b => b.id === id && !b.removed);
     if (!inst) return;
-    const beforeCount = inst.count;
-    const beforeRound = inst.round;
+    const before = { beforeRound: inst.round, beforeCount: inst.count, beforePoint: inst.point, beforeValue: inst.value };
     let nextVal = Math.floor(Number(rawVal));
 
     if (field === 'count') {
-      const baseEv = this._makeEventBuff(targetPet, id, { beforeCount, beforeRound, count: nextVal, round: beforeRound, maxCount: inst.maxCount, reason: 'refresh' });
+      const baseEv = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: nextVal, point: inst.point, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
       const maxCount = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'change', 'maxCount', inst.maxCount, baseEv, inst));
-      const countEv = this._makeEventBuff(targetPet, id, { beforeCount, beforeRound, count: nextVal, round: beforeRound, maxCount, reason: 'refresh' });
+      const countEv = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: nextVal, point: inst.point, value: inst.value, maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
       nextVal = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'change', 'count', nextVal, countEv, inst));
       inst.maxCount = maxCount;
       inst.count = nextVal;
       this.attrPipeline.invalidate();
       if (inst.count <= 0 && !inst.sticky) {
-        this._removeBuffInstance(targetPet, inst, 'count', { beforeCount, beforeRound });
-      } else if (inst.count !== beforeCount) {
-        const ev = this._makeEventBuff(targetPet, id, { beforeCount, beforeRound, count: inst.count, round: inst.round, maxCount: inst.maxCount, reason: 'refresh' });
+        this._removeBuffInstance(targetPet, inst, 'count', before);
+      } else if (inst.count !== before.beforeCount) {
+        const ev = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
+        this._fireBuffAfterHook(targetPet, inst, 'change', ev);
+      }
+    } else if (field === 'point') {
+      const baseEv = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: nextVal, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
+      const maxPoint = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'change', 'maxPoint', inst.maxPoint, baseEv, inst));
+      const pointEv = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: nextVal, value: inst.value, maxCount: inst.maxCount, maxPoint, reason: 'refresh' });
+      nextVal = this._runBuffBeforeAttr(targetPet, id, 'change', 'point', nextVal, pointEv, inst);
+      inst.maxPoint = maxPoint;
+      inst.point = nextVal;
+      this.attrPipeline.invalidate();
+      if (inst.point <= 0 && !inst.sticky) {
+        this._removeBuffInstance(targetPet, inst, 'point', before);
+      } else if (inst.point !== before.beforePoint) {
+        const ev = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
+        this._fireBuffAfterHook(targetPet, inst, 'change', ev);
+      }
+    } else if (field === 'value') {
+      const valEv = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: inst.point, value: nextVal, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
+      nextVal = this._runBuffBeforeAttr(targetPet, id, 'change', 'value', nextVal, valEv, inst);
+      inst.value = nextVal;
+      this.attrPipeline.invalidate();
+      if (inst.value !== before.beforeValue) {
+        const ev = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
         this._fireBuffAfterHook(targetPet, inst, 'change', ev);
       }
     } else if (field === 'round') {
-      nextVal = Math.max(0, nextVal);
+      const roundEv = this._makeEventBuff(targetPet, id, { ...before, round: nextVal, count: inst.count, point: inst.point, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
+      nextVal = Math.max(0, this._runBuffBeforeAttr(targetPet, id, 'change', 'round', nextVal, roundEv, inst));
       inst.round = nextVal;
       this.attrPipeline.invalidate();
-      if (inst.round <= 0 && beforeRound > 0) {
-        this._removeBuffInstance(targetPet, inst, 'round', { beforeCount, beforeRound });
-      } else if (inst.round !== beforeRound) {
-        const ev = this._makeEventBuff(targetPet, id, { beforeCount, beforeRound, count: inst.count, round: inst.round, maxCount: inst.maxCount, reason: 'refresh' });
+      if (inst.round <= 0 && before.beforeRound > 0) {
+        this._removeBuffInstance(targetPet, inst, 'round', before);
+      } else if (inst.round !== before.beforeRound) {
+        const ev = this._makeEventBuff(targetPet, id, { ...before, round: inst.round, count: inst.count, point: inst.point, value: inst.value, maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason: 'refresh' });
         this._fireBuffAfterHook(targetPet, inst, 'change', ev);
       }
     }
   }
 
-  _removeBuffInstance(targetPet, inst, reason, { beforeCount, beforeRound }) {
+  _removeBuffInstance(targetPet, inst, reason, { beforeRound, beforeCount, beforePoint = 0, beforeValue = 0 }) {
     if (inst.removed) return;
-    const snapshot = { ...inst, count: beforeCount, round: beforeRound };
+    const snapshot = { ...inst, round: beforeRound, count: beforeCount, point: beforePoint, value: beforeValue };
     inst.removed = true;
-    inst.count = 0;
     inst.round = 0;
+    inst.count = 0;
+    inst.point = 0;
+    inst.value = 0;
     targetPet.buffs = targetPet.buffs.filter(b => b !== inst);
     this.attrPipeline.invalidate();
     this.log('buff', `${targetPet.name} 印记「${inst.name}」消失（原因：${reason}）`);
 
     if (!this.isGameEnded()) {
       const ev = this._makeEventBuff(targetPet, inst.id, {
-        beforeCount, beforeRound, count: beforeCount, round: beforeRound,
-        maxCount: inst.maxCount, reason,
+        beforeRound, beforeCount, beforePoint, beforeValue,
+        round: beforeRound, count: beforeCount, point: beforePoint, value: beforeValue,
+        maxCount: inst.maxCount, maxPoint: inst.maxPoint, reason,
       });
       this._fireBuffAfterHook(targetPet, snapshot, 'end', ev, { endSnapshot: snapshot });
     }
@@ -1023,12 +1244,25 @@ export class BattleEngine {
         ? (this.currentActionContext.category === 80 || this.currentActionContext.category === 81 ? 3 : this.currentActionContext.category)
         : (DEFAULT_HURT_CATEGORY[channel] || 21));
 
+    let damageSourceLabel = '';
+    if (channel === 'buff' && sourceBuffId > 0) {
+      damageSourceLabel = this.configStore.sourceName('buff', sourceBuffId) || '';
+    } else if (channel === 'attack' && this.currentActionContext?.id > 0) {
+      damageSourceLabel = this.configStore.sourceName('skill', this.currentActionContext.id) || '';
+    } else {
+      damageSourceLabel = this._inferNonSystemSourceLabel('');
+      if (!damageSourceLabel && this.currentActionContext?.id > 0) {
+        damageSourceLabel = this.configStore.sourceName('skill', this.currentActionContext.id) || '';
+      }
+    }
+
     const item = {
       sourcePet,
       targetPet,
       sourcePid: sourcePet ? sourcePet.pid : 0,
       targetPid: targetPet.pid,
       sourceBuffId,
+      sourceLabel: damageSourceLabel,
       channel,
       category,
       petTypes: opts.petTypes || (channel === 'attack' && this.currentActionContext ? [this.currentActionContext.petType] : []),
@@ -1109,11 +1343,32 @@ export class BattleEngine {
 
         if (stage === 'apply') {
           finalDamage = Math.max(0, Math.floor(cur));
-          if (finalDamage <= 0) break;
+          const chLabel = item.split ? '分摊伤害' : (DAMAGE_CHANNEL_LABELS[item.channel] || `${item.channel}伤害`);
+          const srcName = item.sourceLabel || (item.sourceBuffId > 0 ? this.configStore.sourceName('buff', item.sourceBuffId) : '');
+          if (finalDamage <= 0) {
+            if (blockedTotal > 0) {
+              const metaParts = [];
+              if (srcName) metaParts.push(srcName);
+              metaParts.push(`抵挡 ${Math.floor(blockedTotal)}`);
+              this.log('damage', `${item.targetPet.name} 受到${chLabel} 0（${metaParts.join('，')}）`);
+            }
+            break;
+          }
 
           const evDmg = makeEventDamage();
           const applyCands = this._collectDamageCandidates(item, 'apply');
-          const capture = { pid: item.targetPet.pid, lost: 0, before: item.targetPet.hp, after: item.targetPet.hp };
+          const insertIdx = this.logs.length;
+          const capture = {
+            pid: item.targetPet.pid,
+            lost: 0,
+            hpChanged: false,
+            before: item.targetPet.hp,
+            after: item.targetPet.hp,
+            angerChanged: false,
+            angerBefore: item.targetPet.anger,
+            angerAfter: item.targetPet.anger,
+            angerGain: 0,
+          };
           const prevCap = this.lastHpLossCapture;
           this.lastHpLossCapture = capture;
           try {
@@ -1147,7 +1402,55 @@ export class BattleEngine {
               rec.attackDamage = (rec.attackDamage < 0 ? 0 : rec.attackDamage) + actualLost;
             }
           }
-          this.log('damage', `${item.targetPet.name} 受到 ${item.channel} 伤害 ${actualLost}${blockedTotal > 0 ? `（抵挡 ${Math.floor(blockedTotal)}）` : ''}${item.critical > 0 ? ' [暴击]' : ''}`);
+
+          // Unified single-line damage log: damage + source + HP delta + hurt-anger gain
+          const metaParts = [];
+          if (srcName) metaParts.push(srcName);
+          if (blockedTotal > 0) metaParts.push(`抵挡 ${Math.floor(blockedTotal)}`);
+          const metaText = metaParts.length ? `（${metaParts.join('，')}）` : '';
+          const critText = item.critical > 0 ? ' [暴击]' : '';
+          const tailParts = [];
+          if (capture.hpChanged) {
+            tailParts.push(`体力 ${capture.before}→${capture.after}`);
+          }
+          if (capture.angerChanged && capture.angerGain !== 0) {
+            const sign = capture.angerGain >= 0 ? '+' : '';
+            tailParts.push(`怒气 ${capture.angerBefore}→${capture.angerAfter}（${sign}${capture.angerGain}）`);
+          }
+          const dmgText = `${item.targetPet.name} 受到${chLabel} ${actualLost}${critText}${metaText}${tailParts.length ? `，${tailParts.join('，')}` : ''}`;
+          const safeIdx = Math.max(insertIdx, this._timelineLogCursor);
+          if (safeIdx < this.logs.length) {
+            this.logs.splice(safeIdx, 0, {
+              id: this.nextLogId++,
+              round: this.arena.round,
+              kind: 'damage',
+              text: dmgText,
+            });
+          } else {
+            this.log('damage', dmgText);
+          }
+
+          if (item.channel === 'attack' && !item.split) {
+            if (this._pendingMoveEmit && !this._pendingMoveEmit.emitted) {
+              this._pendingMoveEmit.damages.push(actualLost);
+              if (this.damageQueue.length > 0) {
+                // Capture post-primary-attack frame BEFORE derived reflect/split damages run
+                this._flushPendingMove();
+              }
+            }
+          } else if (actualLost > 0) {
+            const label = srcName || chLabel;
+            this._pushTimeline({
+              type: 'extraHp',
+              side: item.targetPet.team,
+              pid: item.targetPet.pid,
+              petName: item.targetPet.name,
+              position: item.targetPet.position,
+              changeHp: -actualLost,
+              isDamage: true,
+              label,
+            });
+          }
           return actualLost;
         }
 
@@ -1396,7 +1699,12 @@ export class BattleEngine {
             ownerPet: holderPet,
             selfPet: holderPet,
             oppoPet: opponent,
-            buffInst: liveOrSnapBuff || { id: buffId, name: thisSrc.name, count: 0, round: 0, maxCount: 0, elapse: 0, sticky: 0, defaultRound: 0, sourcePid: holderPet.pid, vars: Object.create(null) },
+            buffInst: liveOrSnapBuff || {
+              id: buffId, name: thisSrc.name, round: 0, count: 0, point: 0, value: 0,
+              maxCount: 0, maxPoint: 0, elapse: 0, sticky: 0, defaultRound: 0,
+              roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set',
+              sourcePid: holderPet.pid, vars: Object.create(null),
+            },
             endSnapshot,
             instanceKey: `buff:${holderPet.pid}:${liveOrSnapBuff?.instanceId || 'cand'}:${b.id}`,
             sourceObj: { buff: buffId, pid: holderPet.pid },
@@ -1721,11 +2029,13 @@ export class BattleEngine {
 
       changeAttr: extraEnv.changeAttr || (() => {}),
       dealHurt: (src, tgt, amount, ch, fifth, sixth) => {
+        if (engine.attrPipeline.isReadOnly) throw new Error('只读属性计算中禁止调用 dealHurt');
         const srcPet = src?.__pet || (src?.pid ? engine.petsByPid.get(src.pid) : cand.selfPet);
         const tgtPet = tgt?.__pet || (tgt?.pid ? engine.petsByPid.get(tgt.pid) : cand.oppoPet);
         return engine.dealHurt(srcPet, tgtPet, amount, ch, fifth, sixth);
       },
       reflectHurt: (amount) => {
+        if (engine.attrPipeline.isReadOnly) throw new Error('只读属性计算中禁止调用 reflectHurt');
         if (engine.currentDamageContext?.reflected || engine.currentDamageContext?.split) return 0;
         const srcPet = cand.selfPet;
         const tgtPet = engine.currentDamageContext?.sourcePet || cand.oppoPet;
@@ -1734,6 +2044,7 @@ export class BattleEngine {
           sourcePet: srcPet, targetPet: tgtPet,
           sourcePid: srcPet ? srcPet.pid : 0, targetPid: tgtPet.pid,
           sourceBuffId: cand.buffInst?.id || 0,
+          sourceLabel: cand.block.sourceName || '',
           channel: 'reflect', category: 21, petTypes: [], critical: 0, ignoreShield: 0, reflected: 1, split: 0,
           baseDamage: Math.max(0, Number(amount || 0)),
         };
@@ -1744,6 +2055,7 @@ export class BattleEngine {
         return engine.dealHurt(srcPet, tgtPet, amount, 'reflect', { category: 21, reflected: 1 });
       },
       splitHurt: (newTarget, amount) => {
+        if (engine.attrPipeline.isReadOnly) throw new Error('只读属性计算中禁止调用 splitHurt');
         const tgtPet = newTarget?.__pet || (newTarget?.pid ? engine.petsByPid.get(newTarget.pid) : cand.selfPet);
         const curDmg = engine.currentDamageContext;
         if (!tgtPet || !curDmg || curDmg.split) return 0;
@@ -1751,13 +2063,17 @@ export class BattleEngine {
           sourcePet: curDmg.sourcePet, targetPet: tgtPet,
           sourcePid: curDmg.sourcePid, targetPid: tgtPet.pid,
           sourceBuffId: curDmg.sourceBuffId,
+          sourceLabel: cand.block.sourceName || curDmg.sourceLabel || '',
           channel: curDmg.channel, category: curDmg.category, petTypes: curDmg.petTypes,
           critical: curDmg.critical, ignoreShield: curDmg.ignoreShield, reflected: curDmg.reflected, split: 1,
           baseDamage: Math.max(0, Number(amount || 0)),
         });
         return Math.floor(Number(amount || 0));
       },
-      replaySkillEffects: (sid) => engine.replaySkillEffects(cand.selfPet, cand.oppoPet, sid),
+      replaySkillEffects: (sid) => {
+        if (engine.attrPipeline.isReadOnly) throw new Error('只读属性计算中禁止调用 replaySkillEffects');
+        return engine.replaySkillEffects(cand.selfPet, cand.oppoPet, sid);
+      },
 
       // Enum constants
       add: 'add', sub: 'sub', set: 'set', mul: 'mul', nlt: 'nlt', ngt: 'ngt', final: 'final', addPct: 'addPct', subPct: 'subPct',
@@ -1830,9 +2146,16 @@ export class BattleEngine {
       elapse: inst.elapse,
       sticky: inst.sticky,
       defaultRound: inst.defaultRound,
-      get maxCount() { return readInst().maxCount; },
-      get count() { return readInst().count; },
-      get round() { return readInst().round; },
+      get maxCount() { return readInst().maxCount ?? 0; },
+      get maxPoint() { return readInst().maxPoint ?? 0; },
+      roundMerge: inst.roundMerge || 'set',
+      countMerge: inst.countMerge || 'add',
+      pointMerge: inst.pointMerge || 'add',
+      valueMerge: inst.valueMerge || 'set',
+      get round() { return readInst().round ?? 0; },
+      get count() { return readInst().count ?? 0; },
+      get point() { return readInst().point ?? 0; },
+      get value() { return readInst().value ?? 0; },
       get source() { return engine.makePetView(srcPet); },
       vars: this._makeGuardedVarsProxy(inst.vars),
     };
@@ -1851,10 +2174,19 @@ export class BattleEngine {
       sticky: cfg.sticky,
       defaultRound: cfg.defaultRound,
       get maxCount() { return find()?.maxCount ?? cfg.maxCount; },
-      get count() { return find()?.count ?? 0; },
-      set count(v) { engine.setBuffField(pet, id, 'count', v); },
+      get maxPoint() { return find()?.maxPoint ?? cfg.maxPoint; },
+      roundMerge: cfg.roundMerge,
+      countMerge: cfg.countMerge,
+      pointMerge: cfg.pointMerge,
+      valueMerge: cfg.valueMerge,
       get round() { return find()?.round ?? 0; },
       set round(v) { engine.setBuffField(pet, id, 'round', v); },
+      get count() { return find()?.count ?? 0; },
+      set count(v) { engine.setBuffField(pet, id, 'count', v); },
+      get point() { return find()?.point ?? 0; },
+      set point(v) { engine.setBuffField(pet, id, 'point', v); },
+      get value() { return find()?.value ?? 0; },
+      set value(v) { engine.setBuffField(pet, id, 'value', v); },
       get vars() {
         const b = find();
         return b ? engine._makeGuardedVarsProxy(b.vars) : emptyVars;
@@ -1874,8 +2206,9 @@ export class BattleEngine {
     return {
       id: cfg.id,
       name: cfg.name,
-      category: cfg.category,
-      type1: cfg.type1,
+      get category() { return readOrSettle('category'); },
+      get type1() { return readOrSettle('type1'); },
+      get enable() { return readOrSettle('enable'); },
       get power() { return readOrSettle('power'); },
       get anger() { return readOrSettle('anger'); },
       get combo() { return readOrSettle('combo'); },
@@ -1910,6 +2243,7 @@ export class BattleEngine {
       skill: (id) => engine.makeSkillView(pet, Number(id)),
       get buffs() { return pet.buffs.filter(b => !b.removed).map(b => engine.makeBuffView(pet, b.id)); },
       buff: (id) => engine.makeBuffView(pet, Number(id)),
+      hasBuff: (id) => pet.buffs.some(b => b.id === Number(id) && !b.removed),
       get items() { return pet.items.map(it => engine._makeItemView(it)); },
       item: (id) => {
         const found = pet.items.find(it => it.id === Number(id));
@@ -2053,6 +2387,372 @@ export class BattleEngine {
     return out;
   }
 
+  _previewDamagePipeline(item, initialAmount, actionContext, activeSkill) {
+    const PREVIEW_STAGES = ['calculate', 'immune', 'nullify', 'absorb', 'shield', 'survive'];
+    let cur = Math.max(0, Number(initialAmount || 0));
+    let rawDamage = cur;
+    const modifiers = [];
+    let hasPendingLazy = false;
+
+    const makeEventDamage = () => Object.freeze({
+      sourcePid: item.sourcePid,
+      targetPid: item.targetPid,
+      ...(item.sourceBuffId ? { sourceBuffId: item.sourceBuffId } : {}),
+      channel: item.channel,
+      category: item.category,
+      petTypes: item.petTypes,
+      critical: item.critical,
+      ignoreShield: item.ignoreShield,
+      reflected: item.reflected,
+      split: item.split,
+      baseDamage: Math.floor(item.baseDamage),
+      rawDamage: Math.floor(rawDamage),
+      damage: Math.floor(cur),
+    });
+
+    const prevDamageCtx = this.currentDamageContext;
+    const prevActionCtx = this.currentActionContext;
+    const prevActiveSkill = this.activeSkillForAction;
+    this.currentDamageContext = item;
+    this.currentActionContext = actionContext;
+    this.activeSkillForAction = activeSkill;
+    try {
+      for (const stage of PREVIEW_STAGES) {
+        if (['nullify', 'absorb', 'shield'].includes(stage) && (item.channel === 'pure' || item.ignoreShield > 0)) {
+          continue;
+        }
+        const evDmg = makeEventDamage();
+        const cands = this._collectDamageCandidates(item, stage);
+        for (const cand of cands) {
+          if (!this._isCandidateStillValid(cand)) continue;
+          const regs = [];
+          try {
+            this._runCandidate(cand, {
+              eventDamage: evDmg,
+              changeAttr: (op, second, third) => regs.push(parseChangeAttrCall(op, second, third)),
+            });
+          } catch {
+            // Strictly read-only preview: ignore any block that attempts state mutation or RNG
+            continue;
+          }
+          for (const reg of regs) {
+            const sourceLabel = makeSourceLabel(cand.block.sourceKind, cand.block.sourceName);
+            let condOk = true;
+            if (reg.conditionFn) {
+              try {
+                condOk = Boolean(reg.conditionFn(cur));
+              } catch {
+                condOk = false;
+              }
+            }
+            if (!condOk) continue;
+
+            if (reg.isLazy) {
+              hasPendingLazy = true;
+              modifiers.push({
+                op: reg.op,
+                value: null,
+                isLazy: true,
+                settled: false,
+                active: true,
+                conditionPassed: true,
+                stage,
+                sourceKind: cand.block.sourceKind,
+                sourceId: cand.block.sourceId,
+                sourceName: cand.block.sourceName,
+                sourceLabel,
+                description: reg.description || '',
+              });
+              continue;
+            }
+            let operand;
+            try {
+              operand = reg.valueFn ? Number(reg.valueFn(cur)) : Number(reg.amount);
+            } catch {
+              continue;
+            }
+            if (!Number.isFinite(operand)) continue;
+            const before = cur;
+            cur = Math.max(0, applyAttrOp(cur, reg.op, operand));
+            const shown = (reg.op === 'mul' && !Number.isInteger(operand))
+              ? Number(operand.toFixed(2))
+              : Math.floor(operand);
+            modifiers.push({
+              op: reg.op,
+              value: shown,
+              isLazy: false,
+              settled: true,
+              active: true,
+              conditionPassed: true,
+              changed: cur !== before,
+              stage,
+              sourceKind: cand.block.sourceKind,
+              sourceId: cand.block.sourceId,
+              sourceName: cand.block.sourceName,
+              sourceLabel,
+              description: reg.description || '',
+            });
+          }
+        }
+        if (stage === 'calculate') {
+          rawDamage = Math.max(0, cur);
+          if (rawDamage <= 0 && !hasPendingLazy) {
+            return { damage: 0, rawDamage: 0, modifiers, hasPendingLazy };
+          }
+        } else if (cur <= 0) {
+          cur = 0;
+        }
+      }
+    } finally {
+      this.currentDamageContext = prevDamageCtx;
+      this.currentActionContext = prevActionCtx;
+      this.activeSkillForAction = prevActiveSkill;
+    }
+
+    return {
+      damage: Math.max(0, Math.floor(cur)),
+      rawDamage: Math.max(0, Math.floor(rawDamage)),
+      modifiers,
+      hasPendingLazy,
+    };
+  }
+
+  /**
+   * Strictly read-only skill damage estimation (NEVER mutates state, buffs, vars, or RNG).
+   * Mirrors `system:704` bounds (217/255 ~ 255/255, crit ×2, combo, stab, typeRate, oppoDef/Spf stage override)
+   * and dry-runs `onDamageAttr` (calculate..survive) plus skill bonus channels (`fixed`/`percent`/`pure`).
+   */
+  estimateSkillDamage(pet, skillId, precomputedAttrs = null) {
+    if (!pet || pet.alive <= 0) return null;
+    const oppo = this.getOpponent(pet);
+    if (!oppo || oppo.alive <= 0) return null;
+
+    this.attrPipeline.readOnlyDepth += 1;
+    try {
+      const attrs = precomputedAttrs || this.inspectSkillAttrs(pet, skillId);
+      const category = attrs.category ? attrs.category.value : this.configStore.dslConfig.skill(skillId).category;
+      const type1 = attrs.type1 ? attrs.type1.value : this.configStore.dslConfig.skill(skillId).type1;
+      const powerInfo = attrs.power;
+      const comboInfo = attrs.combo;
+      const power = powerInfo ? powerInfo.value : 0;
+      const combo = Math.max(1, comboInfo ? comboInfo.value : 1);
+      const accInfo = attrs.accuracy;
+      const accRateInfo = attrs.accuracyRate;
+      const acc = accInfo ? accInfo.value : 0;
+      const accRate = accRateInfo ? accRateInfo.value : 100;
+      const oppoEvaRate = this.attrPipeline.readPetAttr(oppo, 'evasionRate').value;
+      let hitRate = 0;
+      let hitMode = 'normal';
+      if (acc > 0) {
+        hitRate = 100;
+        hitMode = 'guaranteed';
+      } else if (acc < 0) {
+        hitRate = 0;
+        hitMode = 'miss';
+      } else {
+        const netStage = Math.max(-6, Math.min(6, pet.accuracyStage - oppo.evasionStage));
+        const stageAcc = accRate * (3 + Math.max(netStage, 0)) / (3 - Math.min(netStage, 0));
+        const rawHit = stageAcc * (100 - oppoEvaRate) / 100;
+        hitRate = Math.max(0, Math.min(100, Number(rawHit.toFixed(1))));
+      }
+      const hit = {
+        rate: hitRate,
+        mode: hitMode,
+        hasLazy: Boolean(accInfo?.hasPendingLazy || accRateInfo?.hasPendingLazy),
+      };
+
+      const critInfo = attrs.critical;
+      const critRateInfo = attrs.criticalRate;
+      const crit = critInfo ? critInfo.value : 0;
+      const critRate = critRateInfo ? critRateInfo.value : 0;
+      const ignoreShield = attrs.ignoreShield ? attrs.ignoreShield.value : 0;
+      const oppoDefStage = attrs.oppoDefStage ? attrs.oppoDefStage.value : oppo.defStage;
+      const oppoSpfStage = attrs.oppoSpfStage ? attrs.oppoSpfStage.value : oppo.spfStage;
+
+      const isAttack = category === 1 || category === 2 || category === 80 || category === 81;
+      let critPreview = null;
+      if (isAttack) {
+        let cRate = 0;
+        let critMode = 'normal';
+        if (crit > 0) {
+          cRate = 100;
+          critMode = 'guaranteed';
+        } else if (crit < 0) {
+          cRate = 0;
+          critMode = 'forbidden';
+        } else {
+          cRate = Math.max(0, Math.min(100, Number(Number(critRate).toFixed(1))));
+        }
+        critPreview = {
+          rate: cRate,
+          mode: critMode,
+          hasLazy: Boolean(critInfo?.hasPendingLazy || critRateInfo?.hasPendingLazy),
+        };
+      }
+      const actionContext = {
+        user: this.makePetView(pet),
+        id: skillId,
+        category,
+        petType: type1,
+        ultimate: (category === 80 || category === 81) ? 1 : 0,
+        combo,
+      };
+      const activeSkill = { pid: pet.pid, skillId };
+
+      let attack = null;
+      if (isAttack) {
+        const selfAtk = this.attrPipeline.readPetAttr(pet, 'atk').value;
+        const selfSpk = this.attrPipeline.readPetAttr(pet, 'spk').value;
+        const selfLevel = this.attrPipeline.readPetAttr(pet, 'level').value;
+        let effDef = this.attrPipeline.readPetAttr(oppo, 'def').value;
+        if (oppoDefStage !== oppo.defStage) {
+          effDef = Math.max(
+            1,
+            effDef
+              * (2 - Math.min(oppo.defStage, 0))
+              * (2 + Math.max(oppoDefStage, 0))
+              / (2 + Math.max(oppo.defStage, 0))
+              / (2 - Math.min(oppoDefStage, 0)),
+          );
+        }
+        let effSpf = this.attrPipeline.readPetAttr(oppo, 'spf').value;
+        if (oppoSpfStage !== oppo.spfStage) {
+          effSpf = Math.max(
+            1,
+            effSpf
+              * (2 - Math.min(oppo.spfStage, 0))
+              * (2 + Math.max(oppoSpfStage, 0))
+              / (2 + Math.max(oppo.spfStage, 0))
+              / (2 - Math.min(oppoSpfStage, 0)),
+          );
+        }
+        let atkVal = selfAtk;
+        let defVal = effDef;
+        if (category === 2) {
+          atkVal = selfSpk;
+          defVal = effSpf;
+        } else if (category !== 1) {
+          if (selfSpk - effSpf > selfAtk - effDef) {
+            atkVal = selfSpk;
+            defVal = effSpf;
+          }
+        }
+        let typeRate = this.configStore.dslConfig.typeRate(type1, oppo.type1);
+        if (oppo.type2 > 0) {
+          typeRate = typeRate * this.configStore.dslConfig.typeRate(type1, oppo.type2) / 100;
+        }
+        const stabRate = (pet.type1 === type1 || pet.type2 === type1) ? 150 : 100;
+        const levelRate = selfLevel * 8 / 10 + 4;
+        const base = (atkVal * power / Math.max(1, defVal) + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;
+
+        const perHit = (mult) => {
+          const v = base * mult;
+          return typeRate > 0 ? Math.max(1, v) : v;
+        };
+        const rawMin = perHit(217 / 255) * combo;
+        const rawMax = perHit(1) * combo;
+        const critRawMin = perHit((217 / 255) * 2) * combo;
+        const critRawMax = perHit(2) * combo;
+
+        const hurtCat = (category === 80 || category === 81) ? 3 : category;
+        const makeAtkItem = (baseDamage, critCount) => ({
+          sourcePet: pet,
+          targetPet: oppo,
+          sourcePid: pet.pid,
+          targetPid: oppo.pid,
+          sourceBuffId: 0,
+          channel: 'attack',
+          category: hurtCat,
+          petTypes: [type1],
+          critical: critCount,
+          ignoreShield,
+          reflected: 0,
+          split: 0,
+          baseDamage,
+        });
+
+        const guaranteedCrit = crit > 0;
+        const canCrit = guaranteedCrit || (crit === 0 && critRate > 0);
+
+        let normalMin = 0;
+        let normalMax = 0;
+        let critMin = 0;
+        let critMax = 0;
+        let sampleRes = null;
+
+        if (!guaranteedCrit) {
+          const resMin = this._previewDamagePipeline(makeAtkItem(rawMin, 0), rawMin, actionContext, activeSkill);
+          const resMax = this._previewDamagePipeline(makeAtkItem(rawMax, 0), rawMax, actionContext, activeSkill);
+          normalMin = resMin.damage;
+          normalMax = resMax.damage;
+          sampleRes = resMax;
+        }
+        if (canCrit) {
+          const resCMin = this._previewDamagePipeline(makeAtkItem(critRawMin, combo), critRawMin, actionContext, activeSkill);
+          const resCMax = this._previewDamagePipeline(makeAtkItem(critRawMax, combo), critRawMax, actionContext, activeSkill);
+          critMin = resCMin.damage;
+          critMax = resCMax.damage;
+          if (!sampleRes) sampleRes = resCMax;
+        }
+
+        attack = {
+          min: guaranteedCrit ? critMin : normalMin,
+          max: guaranteedCrit ? critMax : normalMax,
+          critMin: canCrit ? critMin : null,
+          critMax: canCrit ? critMax : null,
+          guaranteedCrit,
+          canCrit,
+          typeRate,
+          hasAttrLazy: Boolean(powerInfo?.hasPendingLazy || comboInfo?.hasPendingLazy),
+          hasDamageLazy: Boolean(sampleRes?.hasPendingLazy),
+          modifiers: sampleRes?.modifiers || [],
+        };
+      }
+
+      // Bonus skill channels (fixed / percent / pure)
+      const bonuses = [];
+      const compiledSkill = this.compiled.getSource('skill', skillId);
+      if (compiledSkill) {
+        const chLabels = { fixed: '固定伤害', percent: '百分比伤害', pure: '真实伤害' };
+        for (const ch of ['fixed', 'percent', 'pure']) {
+          const hasCh = compiledSkill.blocks.some(
+            b => b.hook === 'onDamageAttr' && b.args.target === 'this' && b.args.stage === 'calculate' && b.args.channel === ch,
+          );
+          if (!hasCh) continue;
+          const bonusItem = {
+            sourcePet: pet,
+            targetPet: oppo,
+            sourcePid: pet.pid,
+            targetPid: oppo.pid,
+            sourceBuffId: 0,
+            channel: ch,
+            category: DEFAULT_HURT_CATEGORY[ch] || 21,
+            petTypes: [],
+            critical: 0,
+            ignoreShield: 0,
+            reflected: 0,
+            split: 0,
+            baseDamage: 0,
+          };
+          const res = this._previewDamagePipeline(bonusItem, 0, actionContext, activeSkill);
+          if (res.damage > 0 || res.hasPendingLazy || res.modifiers.length > 0) {
+            bonuses.push({
+              channel: ch,
+              label: chLabels[ch],
+              damage: res.damage,
+              hasPendingLazy: res.hasPendingLazy,
+              modifiers: res.modifiers,
+            });
+          }
+        }
+      }
+
+      return { hit, crit: critPreview, attack, bonuses };
+    } finally {
+      this.attrPipeline.readOnlyDepth -= 1;
+    }
+  }
+
   getViewState() {
     const buildPetState = (pet) => {
       const isActive = pet.position === 1;
@@ -2084,9 +2784,16 @@ export class BattleEngine {
           id: b.id,
           name: b.name,
           tips: this.configStore.dslConfig.buff(b.id).tips || '',
-          count: b.count,
           round: b.round,
+          count: b.count,
+          point: b.point,
+          value: b.value,
           maxCount: b.maxCount,
+          maxPoint: b.maxPoint,
+          roundMerge: b.roundMerge,
+          countMerge: b.countMerge,
+          pointMerge: b.pointMerge,
+          valueMerge: b.valueMerge,
           elapse: b.elapse,
           sticky: b.sticky,
           vars: { ...b.vars },
@@ -2094,6 +2801,7 @@ export class BattleEngine {
         stats: isActive ? this.inspectPetAttrs(pet) : null,
         skills: pet.skillIds.map(sid => {
           const cfg = this.configStore.dslConfig.skill(sid);
+          const attrs = isActive ? this.inspectSkillAttrs(pet, sid) : null;
           return {
             id: cfg.id,
             name: cfg.name,
@@ -2102,7 +2810,8 @@ export class BattleEngine {
             isUltimate: cfg.category === 80 || cfg.category === 81,
             type1: cfg.type1,
             vars: { ...this.getSkillVarsObj(pet, sid) },
-            attrs: isActive ? this.inspectSkillAttrs(pet, sid) : null,
+            attrs,
+            damagePreview: isActive ? this.estimateSkillDamage(pet, sid, attrs) : null,
           };
         }),
       };
@@ -2128,6 +2837,90 @@ export class BattleEngine {
       turnRecords: [...this.arena.turnRecords],
       logs: [...this.logs],
     };
+  }
+
+  _drainTimelineLogs() {
+    if (this._timelineLogCursor >= this.logs.length) return [];
+    const out = this.logs.slice(this._timelineLogCursor);
+    this._timelineLogCursor = this.logs.length;
+    return out;
+  }
+
+  drainUnsyncedLogs() {
+    return this._drainTimelineLogs();
+  }
+
+  drainTimeline() {
+    const out = this.timeline;
+    this.timeline = [];
+    const trailing = this._drainTimelineLogs();
+    if (trailing.length > 0 && out.length > 0) {
+      out[out.length - 1].engineLogs = [...(out[out.length - 1].engineLogs || []), ...trailing];
+    }
+    return out;
+  }
+
+  _inferNonSystemSourceLabel(fallback = '') {
+    const candidates = [
+      this.currentExecutingSource,
+      ...this.arena.sourceStack.slice().reverse(),
+    ];
+    for (const src of candidates) {
+      if (!src) continue;
+      if (src.buff) return this.configStore.sourceName('buff', src.buff) || fallback;
+      if (src.skill) return this.configStore.sourceName('skill', src.skill) || fallback;
+      if (src.emblem) return this.configStore.sourceName('emblem', src.emblem) || fallback;
+      if (src.feature) return this.configStore.sourceName('feature', src.feature) || fallback;
+      if (src.item) return this.configStore.sourceName('item', src.item) || fallback;
+      if (src.weather) return this.configStore.sourceName('weather', src.weather) || fallback;
+    }
+    return fallback;
+  }
+
+  _inferSourceLabel(fallback = '') {
+    const src = this.currentExecutingSource || this.arena.sourceStack.at(-1);
+    if (!src) return fallback;
+    if (src.buff) return this.configStore.sourceName('buff', src.buff) || fallback;
+    if (src.skill) return this.configStore.sourceName('skill', src.skill) || fallback;
+    if (src.emblem) return this.configStore.sourceName('emblem', src.emblem) || fallback;
+    if (src.feature) return this.configStore.sourceName('feature', src.feature) || fallback;
+    if (src.item) return this.configStore.sourceName('item', src.item) || fallback;
+    if (src.weather) return this.configStore.sourceName('weather', src.weather) || fallback;
+    if (src.system) {
+      const name = this.configStore.sourceName('system', src.system);
+      return name ? name.replace(/，/g, '·') : fallback;
+    }
+    return fallback;
+  }
+
+  _flushPendingMove() {
+    const pm = this._pendingMoveEmit;
+    if (!pm || pm.emitted) return;
+    pm.emitted = true;
+    this._pushTimeline({
+      type: 'move',
+      side: pm.side,
+      actorName: pm.actorName,
+      skillId: pm.skillId,
+      skillName: pm.skillName,
+      category: pm.category,
+      preAnger: pm.preAnger,
+      postCostAnger: pm.postCostAnger,
+      critical: pm.record.critical > 0 ? 1 : 0,
+      miss: pm.record.hit === 0 ? 1 : 0,
+      rate: pm.record.typeRate || 100,
+      damages: pm.damages.length ? [...pm.damages] : [Math.max(0, pm.record.attackDamage > 0 ? pm.record.attackDamage : 0)],
+    });
+  }
+
+  _pushTimeline(event) {
+    if (!this.recordTimeline) return;
+    this.timeline.push({
+      ...event,
+      round: event.round ?? this.arena.round,
+      engineLogs: this._drainTimelineLogs(),
+      state: this.getViewState(),
+    });
   }
 
   // =========================================================================
@@ -2194,12 +2987,17 @@ export class BattleEngine {
     this.log('phase', `[沙盒] ${pet.name} 怒气调整为 ${pet.anger}/100`);
   }
 
-  debugAttachBuff(pid, buffId, count = 1, round = 0) {
+  debugAttachBuff(pid, buffId, optsOrCount = {}, round = 0) {
     const pet = this.petsByPid.get(Number(pid));
     if (!pet) return;
     this.debugModified = true;
-    const opts = { count: Math.max(1, Math.floor(Number(count) || 1)) };
-    if (Number(round) > 0) opts.round = Math.floor(Number(round));
+    let opts = {};
+    if (optsOrCount && typeof optsOrCount === 'object') {
+      opts = { ...optsOrCount };
+    } else {
+      if (optsOrCount !== undefined && optsOrCount !== null) opts.count = Math.max(0, Math.floor(Number(optsOrCount)));
+      if (Number(round) > 0) opts.round = Math.floor(Number(round));
+    }
     this.attachBuff(pet, Number(buffId), opts, pet);
   }
 

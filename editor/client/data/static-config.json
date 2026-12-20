@@ -16595,7 +16595,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 2,
@@ -16603,7 +16608,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3,
@@ -16611,7 +16621,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 4,
@@ -16619,7 +16634,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 5,
@@ -16627,7 +16647,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 6,
@@ -16635,7 +16660,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 7,
@@ -16643,7 +16673,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 8,
@@ -16651,7 +16686,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 9,
@@ -16659,7 +16699,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 10,
@@ -16667,7 +16712,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 11,
@@ -16675,7 +16725,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 12,
@@ -16683,7 +16738,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 13,
@@ -16691,7 +16751,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 14,
@@ -16699,7 +16764,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1000,
@@ -16707,7 +16777,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1001,
@@ -16715,7 +16790,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1002,
@@ -16723,7 +16803,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1003,
@@ -16731,7 +16816,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1004,
@@ -16739,7 +16829,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1005,
@@ -16747,7 +16842,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1006,
@@ -16755,7 +16855,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1007,
@@ -16763,7 +16868,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 1008,
@@ -16771,7 +16881,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3000,
@@ -16779,7 +16894,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3001,
@@ -16787,7 +16907,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3002,
@@ -16795,7 +16920,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3003,
@@ -16803,7 +16933,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3004,
@@ -16811,7 +16946,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3005,
@@ -16819,7 +16959,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3006,
@@ -16827,7 +16972,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3007,
@@ -16835,7 +16985,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3008,
@@ -16843,7 +16998,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3009,
@@ -16851,7 +17011,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3010,
@@ -16859,7 +17024,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3011,
@@ -16867,7 +17037,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3012,
@@ -16875,7 +17050,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3013,
@@ -16883,7 +17063,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3014,
@@ -16891,7 +17076,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3015,
@@ -16899,7 +17089,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3016,
@@ -16907,7 +17102,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3017,
@@ -16915,7 +17115,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3018,
@@ -16923,7 +17128,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3019,
@@ -16931,7 +17141,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3021,
@@ -16939,7 +17154,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3022,
@@ -16947,7 +17167,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3023,
@@ -16955,7 +17180,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3024,
@@ -16963,7 +17193,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3025,
@@ -16971,7 +17206,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3026,
@@ -16979,7 +17219,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3027,
@@ -16987,7 +17232,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3028,
@@ -16995,7 +17245,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 3029,
@@ -17003,7 +17258,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3030,
@@ -17011,7 +17271,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3031,
@@ -17019,7 +17284,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3032,
@@ -17027,7 +17297,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3033,
@@ -17035,7 +17310,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3035,
@@ -17043,7 +17323,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3036,
@@ -17051,7 +17336,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3037,
@@ -17059,7 +17349,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3039,
@@ -17067,7 +17362,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3040,
@@ -17075,7 +17375,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3041,
@@ -17083,7 +17388,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3042,
@@ -17091,7 +17401,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3043,
@@ -17099,7 +17414,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3044,
@@ -17107,7 +17427,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3045,
@@ -17115,7 +17440,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3046,
@@ -17123,7 +17453,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3047,
@@ -17131,7 +17466,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3048,
@@ -17139,7 +17479,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3049,
@@ -17147,7 +17492,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3050,
@@ -17155,7 +17505,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3051,
@@ -17163,7 +17518,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3052,
@@ -17171,7 +17531,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3053,
@@ -17179,7 +17544,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3054,
@@ -17187,7 +17557,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3055,
@@ -17195,7 +17570,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3056,
@@ -17203,7 +17583,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3057,
@@ -17211,7 +17596,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3058,
@@ -17219,7 +17609,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3059,
@@ -17227,7 +17622,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3061,
@@ -17235,7 +17635,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3062,
@@ -17243,7 +17648,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3063,
@@ -17251,7 +17661,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3064,
@@ -17259,7 +17674,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3065,
@@ -17267,7 +17687,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3066,
@@ -17275,7 +17700,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3067,
@@ -17283,7 +17713,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3068,
@@ -17291,7 +17726,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3069,
@@ -17299,7 +17739,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3070,
@@ -17307,7 +17752,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3071,
@@ -17315,7 +17765,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3072,
@@ -17323,7 +17778,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3073,
@@ -17331,7 +17791,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3074,
@@ -17339,7 +17804,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3075,
@@ -17347,7 +17817,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3076,
@@ -17355,7 +17830,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3077,
@@ -17363,7 +17843,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3078,
@@ -17371,7 +17856,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3079,
@@ -17379,7 +17869,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3080,
@@ -17387,7 +17882,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3081,
@@ -17395,7 +17895,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3082,
@@ -17403,7 +17908,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3083,
@@ -17411,7 +17921,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3084,
@@ -17419,7 +17934,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3085,
@@ -17427,7 +17947,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3086,
@@ -17435,7 +17960,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3087,
@@ -17443,7 +17973,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3088,
@@ -17451,7 +17986,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3089,
@@ -17459,7 +17999,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3091,
@@ -17467,7 +18012,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3092,
@@ -17475,7 +18025,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3093,
@@ -17483,7 +18038,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3094,
@@ -17491,7 +18051,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3095,
@@ -17499,7 +18064,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3096,
@@ -17507,7 +18077,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3097,
@@ -17515,7 +18090,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3098,
@@ -17523,7 +18103,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3099,
@@ -17531,7 +18116,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3100,
@@ -17539,7 +18129,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3101,
@@ -17547,7 +18142,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3102,
@@ -17555,7 +18155,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3103,
@@ -17563,7 +18168,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3104,
@@ -17571,7 +18181,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3105,
@@ -17579,7 +18194,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3106,
@@ -17587,7 +18207,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3107,
@@ -17595,7 +18220,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3108,
@@ -17603,7 +18233,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3109,
@@ -17611,7 +18246,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3110,
@@ -17619,7 +18259,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3111,
@@ -17627,7 +18272,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3112,
@@ -17635,7 +18285,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3113,
@@ -17643,7 +18298,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3114,
@@ -17651,7 +18311,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3115,
@@ -17659,7 +18324,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3117,
@@ -17667,7 +18337,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3118,
@@ -17675,7 +18350,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3119,
@@ -17683,7 +18363,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3120,
@@ -17691,7 +18376,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3121,
@@ -17699,7 +18389,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3122,
@@ -17707,7 +18402,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3123,
@@ -17715,7 +18415,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3124,
@@ -17723,7 +18428,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3125,
@@ -17731,7 +18441,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3127,
@@ -17739,7 +18454,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3128,
@@ -17747,7 +18467,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3129,
@@ -17755,7 +18480,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3130,
@@ -17763,7 +18493,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3131,
@@ -17771,7 +18506,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3132,
@@ -17779,7 +18519,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3133,
@@ -17787,7 +18532,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3134,
@@ -17795,7 +18545,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3135,
@@ -17803,7 +18558,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "add"
     },
     {
       "id": 3136,
@@ -17811,7 +18571,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3137,
@@ -17819,7 +18584,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3138,
@@ -17827,7 +18597,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3139,
@@ -17835,7 +18610,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3140,
@@ -17843,7 +18623,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3141,
@@ -17851,7 +18636,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3142,
@@ -17859,7 +18649,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3143,
@@ -17867,7 +18662,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3144,
@@ -17875,7 +18675,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3145,
@@ -17883,7 +18688,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3149,
@@ -17891,7 +18701,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3150,
@@ -17899,7 +18714,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3151,
@@ -17907,7 +18727,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3154,
@@ -17915,7 +18740,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3185,
@@ -17923,7 +18753,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3190,
@@ -17931,7 +18766,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3213,
@@ -17939,7 +18779,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3216,
@@ -17947,7 +18792,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3217,
@@ -17955,7 +18805,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3218,
@@ -17963,7 +18818,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3219,
@@ -17971,7 +18831,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3220,
@@ -17979,7 +18844,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3221,
@@ -17987,7 +18857,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3222,
@@ -17995,7 +18870,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3223,
@@ -18003,7 +18883,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3224,
@@ -18011,7 +18896,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3225,
@@ -18019,7 +18909,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3226,
@@ -18027,7 +18922,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3227,
@@ -18035,7 +18935,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3279,
@@ -18043,7 +18948,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3280,
@@ -18051,7 +18961,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3281,
@@ -18059,7 +18974,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3282,
@@ -18067,7 +18987,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3351,
@@ -18075,7 +19000,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3474,
@@ -18083,7 +19013,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3475,
@@ -18091,7 +19026,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3484,
@@ -18099,7 +19039,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3485,
@@ -18107,7 +19052,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3486,
@@ -18115,7 +19065,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3487,
@@ -18123,7 +19078,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3488,
@@ -18131,7 +19091,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3489,
@@ -18139,7 +19104,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3490,
@@ -18147,7 +19117,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3729,
@@ -18155,7 +19130,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3730,
@@ -18163,7 +19143,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3731,
@@ -18171,7 +19156,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3754,
@@ -18179,7 +19169,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3755,
@@ -18187,7 +19182,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3756,
@@ -18195,7 +19195,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3778,
@@ -18203,7 +19208,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3779,
@@ -18211,7 +19221,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3884,
@@ -18219,7 +19234,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3885,
@@ -18227,7 +19247,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3886,
@@ -18235,7 +19260,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3898,
@@ -18243,7 +19273,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3899,
@@ -18251,7 +19286,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3900,
@@ -18259,7 +19299,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3906,
@@ -18267,7 +19312,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3907,
@@ -18275,7 +19325,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 3908,
@@ -18283,7 +19338,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 4000,
@@ -18291,7 +19351,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 4001,
@@ -18299,7 +19364,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 4002,
@@ -18307,7 +19377,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 4003,
@@ -18315,7 +19390,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 4004,
@@ -18323,7 +19403,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 4005,
@@ -18331,7 +19416,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 4006,
@@ -18339,7 +19429,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 4008,
@@ -18347,7 +19442,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 4009,
@@ -18355,7 +19455,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 4010,
@@ -18363,7 +19468,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 4011,
@@ -18371,7 +19481,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 4012,
@@ -18379,7 +19494,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 4043,
@@ -18387,7 +19507,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 4044,
@@ -18395,7 +19520,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     },
     {
       "id": 11399,
@@ -18403,7 +19533,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     },
     {
       "id": 20012,
@@ -18411,7 +19546,12 @@
       "elapse": 1,
       "sticky": 0,
       "defaultRound": 3,
-      "maxCount": 0
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     }
   ],
   "characters": [
@@ -19458,13 +20598,13 @@
     },
     {
       "atkType": 3,
-      "defType": 4,
-      "rate": 200
+      "defType": 2,
+      "rate": 50
     },
     {
       "atkType": 3,
-      "defType": 2,
-      "rate": 50
+      "defType": 4,
+      "rate": 200
     },
     {
       "atkType": 3,

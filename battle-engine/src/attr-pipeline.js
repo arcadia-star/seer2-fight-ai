@@ -1,5 +1,13 @@
 import { SOURCE_KIND_LABELS, formatModifierValue } from './constants.js';
 
+function displayOperand(op, operand) {
+  const n = Number(operand);
+  if (op === 'mul' && Number.isFinite(n) && !Number.isInteger(n)) {
+    return Number(n.toFixed(2));
+  }
+  return Math.floor(n);
+}
+
 export function applyAttrOp(cur, op, val) {
   const n = Number(val);
   switch (op) {
@@ -46,7 +54,7 @@ export function makeSourceLabel(sourceKind, sourceName) {
   return `${prefix}：${sourceName}`;
 }
 
-const ROUND_SCOPED_SKILL_ATTRS = new Set(['priority', 'anger']);
+const ROUND_SCOPED_SKILL_ATTRS = new Set(['enable', 'priority', 'anger']);
 
 /**
  * Attribute calculation pipeline implementing:
@@ -152,6 +160,11 @@ export class AttrPipeline {
       this.initStack.add(cacheKey);
       let initial = 0;
       const initCandidates = this.engine._collectPetAttrCandidates(pet, attr, 'init');
+      if (initCandidates.length === 0) {
+        if (attr === 'sex') initial = Number(pet.sex || 0);
+        else if (attr === 'type1') initial = Number(pet.type1 || 0);
+        else if (attr === 'type2') initial = Number(pet.type2 || 0);
+      }
       try {
         for (const cand of initCandidates) {
           const regs = [];
@@ -211,9 +224,10 @@ export class AttrPipeline {
           cur = applyAttrOp(cur, reg.op, operand);
           const clamped = this._applyClamps(clampCandidates, cur, {});
           cur = clamped.value;
+          const shown = displayOperand(reg.op, operand);
           modifiers.push({
             op: reg.op,
-            value: Math.floor(operand),
+            value: shown,
             isLazy: false,
             settled: true,
             active: true,
@@ -223,7 +237,7 @@ export class AttrPipeline {
             sourceName: cand.block.sourceName,
             sourceLabel,
             description: reg.description || '',
-            formatted: formatModifierValue({ op: reg.op, value: Math.floor(operand), isLazy: false, settled: true }),
+            formatted: formatModifierValue({ op: reg.op, value: shown, isLazy: false, settled: true }),
           });
           for (const c of clamped.applied) {
             modifiers.push({ ...c, formatted: formatModifierValue(c) });
@@ -274,6 +288,11 @@ export class AttrPipeline {
       let initial = 0;
       const initCandidates = this.engine._collectSkillAttrCandidates(pet, skillId, attr, 'init');
       try {
+        if (initCandidates.length === 0) {
+          const cfg = this.engine.configStore.dslConfig.skill(skillId);
+          if (attr === 'category') initial = Number(cfg.category ?? 1);
+          else if (attr === 'type1') initial = Number(cfg.type1 ?? 1);
+        }
         for (const cand of initCandidates) {
           const regs = [];
           this.engine._runCandidate(cand, {
@@ -323,9 +342,10 @@ export class AttrPipeline {
                 cur = applyAttrOp(cur, reg.op, settled.value);
                 const clamped = this._applyClamps(clampCandidates, cur, extraEnv);
                 cur = clamped.value;
+                const shown = displayOperand(reg.op, settled.value);
                 modifiers.push({
                   op: reg.op,
-                  value: Math.floor(settled.value),
+                  value: shown,
                   isLazy: true,
                   settled: true,
                   active: true,
@@ -336,7 +356,7 @@ export class AttrPipeline {
                   sourceName: cand.block.sourceName,
                   sourceLabel,
                   description: reg.description || '',
-                  formatted: formatModifierValue({ op: reg.op, value: Math.floor(settled.value), isLazy: true, settled: true }),
+                  formatted: formatModifierValue({ op: reg.op, value: shown, isLazy: true, settled: true }),
                 });
                 for (const c of clamped.applied) modifiers.push({ ...c, formatted: formatModifierValue(c) });
               } else {
@@ -415,9 +435,10 @@ export class AttrPipeline {
           cur = applyAttrOp(cur, reg.op, operand);
           const clamped = this._applyClamps(clampCandidates, cur, extraEnv);
           cur = clamped.value;
+          const shown = displayOperand(reg.op, operand);
           modifiers.push({
             op: reg.op,
-            value: Math.floor(operand),
+            value: shown,
             isLazy: false,
             settled: true,
             active: true,
@@ -427,7 +448,7 @@ export class AttrPipeline {
             sourceName: cand.block.sourceName,
             sourceLabel,
             description: reg.description || '',
-            formatted: formatModifierValue({ op: reg.op, value: Math.floor(operand), isLazy: false, settled: true }),
+            formatted: formatModifierValue({ op: reg.op, value: shown, isLazy: false, settled: true }),
           });
           for (const c of clamped.applied) modifiers.push({ ...c, formatted: formatModifierValue(c) });
         });

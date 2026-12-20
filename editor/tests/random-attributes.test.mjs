@@ -181,6 +181,7 @@ for (const countAtSettlement of [0, 1]) {
   const reads = [], calls = [];
   const pet = target => ({
     buff(id) { reads.push([target, id]); return { count }; },
+    hasBuff(id) { reads.push([target, id]); return count > 0; },
   });
   const context = {
     self: pet('self'), oppo: pet('oppo'), add: 'add', nlt: 'nlt',

@@ -58,6 +58,7 @@ export class ConfigStore {
       }
     }
 
+    const normMerge = (v, fb) => (v === 'set' || v === 'add' || v === 'nlt' ? v : fb);
     this.buffsById = new Map();
     const demoBuffsById = new Map((demoData.buffs || []).map(b => [parseEntityId(b.key), b]));
     for (const b of staticConfig.buffs || []) {
@@ -72,13 +73,19 @@ export class ConfigStore {
         sticky: Number(b.sticky ?? 0),
         defaultRound: Number(b.defaultRound ?? 0),
         maxCount: Number(b.maxCount ?? 0),
+        maxPoint: Number(b.maxPoint ?? 0),
+        roundMerge: normMerge(b.roundMerge, 'set'),
+        countMerge: normMerge(b.countMerge, 'add'),
+        pointMerge: normMerge(b.pointMerge, 'add'),
+        valueMerge: normMerge(b.valueMerge, 'set'),
       }));
     }
     for (const [id, db] of demoBuffsById) {
       if (!this.buffsById.has(id)) {
         this.buffsById.set(id, Object.freeze({
           id, key: db.key, name: db.name || `印记${id}`, tips: db.tips || '',
-          elapse: 1, sticky: 0, defaultRound: 3, maxCount: 0,
+          elapse: 1, sticky: 0, defaultRound: 3, maxCount: 0, maxPoint: 0,
+          roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set',
         }));
       }
     }
@@ -144,7 +151,7 @@ export class ConfigStore {
       items: this.items,
       monster: (id) => this.monstersById.get(Number(id)) || { id: Number(id), name: '', type1: 1, type2: 0, hp: 60, atk: 60, def: 60, spk: 60, spf: 60, spd: 60, height: 50, weight: 50, moveIds: [] },
       skill: (id) => this.skillsById.get(Number(id)) || { id: Number(id), name: '', category: 1, type1: 1, power: 0, anger: 0, combo: 1, accuracy: 100, critical: 5, priority: 0 },
-      buff: (id) => this.buffsById.get(Number(id)) || { id: Number(id), name: '', elapse: 0, sticky: 0, defaultRound: 0, maxCount: 0 },
+      buff: (id) => this.buffsById.get(Number(id)) || { id: Number(id), name: '', elapse: 0, sticky: 0, defaultRound: 0, maxCount: 0, maxPoint: 0, roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set' },
       character: (id) => this.charactersById.get(Number(id)) || { id: Number(id), name: '', hp: 100, atk: 100, def: 100, spk: 100, spf: 100, spd: 100 },
       item: (id) => this.itemsById.get(Number(id)) || { id: Number(id), name: '' },
       typeRate: (atkType, defType) => {

@@ -15,7 +15,7 @@ import { PET_TYPES } from './pet-constants.js';
 import { DAMAGE_CHANNELS, HURT_CATEGORIES } from './hurt-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
 import { maskNonCode, readCall } from './code-syntax.js';
-import { CHANGE_ATTR_NAMED_OPTIONS, DEAL_HURT_NAMED_OPTIONS, readBuffOption } from './buff-arguments.js';
+import { BUFF_MERGE_OP_VALUES, CHANGE_ATTR_NAMED_OPTIONS, DEAL_HURT_NAMED_OPTIONS, readBuffOption } from './buff-arguments.js';
 import { variableContext } from './code-variables.js';
 
 import { attributePolicy, DAMAGE_ATTR_HOOK, EVENT_GLOBALS, PET_ATTR_HOOK, eventGlobalAvailable } from './event-types.js';
@@ -142,7 +142,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
   const fields = (isBuffVarsType(memberType) ? runtimeVarsFields(memberType) : variableFields(memberType)).filter(field => !field.legacy);
   if (fields.length) {
     for (const { key, description, params, signature: methodSignature, mutates, blocked } of fields) {
-      const group = memberType === 'Pet' && key === 'buff' ? '印记状态' : memberType === 'Pet' && key === 'skill' ? '技能状态' : memberType === 'Pet' && key === 'item' ? '道具状态' : memberType === 'Pet' && key === 'hasEmblem' ? '纹章状态'
+      const group = memberType === 'Pet' && (key === 'buff' || key === 'hasBuff') ? '印记状态' : memberType === 'Pet' && key === 'skill' ? '技能状态' : memberType === 'Pet' && key === 'item' ? '道具状态' : memberType === 'Pet' && key === 'hasEmblem' ? '纹章状态'
         : memberType === 'SkillVars' ? '技能自定义变量'
           : isBuffVarsType(memberType) ? '印记自定义变量'
             : memberType.endsWith('EffectSource') ? '效果来源'
@@ -215,15 +215,36 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
   const ctx = callContext(code, cursor);
   if (ctx) {
     const def = variableFunction(ctx.name, context, ctx.index) || functions.find((d) => d.code === ctx.name);
-    if (def?.namedParams && ctx.argIndex > 0 && !maskNonCode(code.slice(ctx.argStart, start)).trim()) {
-      const prior = code.slice(ctx.open, ctx.argStart - 1) + ')';
-      const used = new Set(readCall(prior, maskNonCode(prior), 0)?.args.slice(1).map(arg => readBuffOption(arg)?.name));
-      const hasEquals = /^\s*=(?!=|>)/.test(maskNonCode(code.slice(end)));
-      for (const name of def.namedParams) {
-        if (!used.has(name)) push({ label: name, insert: hasEquals ? name : name + ' = ', kind: 'param',
-          group: `${def.key} 命名参数`, detail: name === 'count' ? '印记数量' : '印记回合' });
+    if (def?.namedParams && ctx.argIndex > 0) {
+      const curArgBefore = maskNonCode(code.slice(ctx.argStart, start));
+      const opAssign = /^\s*(roundOp|countOp|pointOp|valueOp)\s*=(?!=|>)\s*$/.exec(curArgBefore);
+      if (opAssign) {
+        const opLabels = { set: '覆盖（用本次值替换）', add: '叠加（累加到原值）', nlt: '取较大值（max）' };
+        for (const op of BUFF_MERGE_OP_VALUES) {
+          push({ label: op, insert: op, kind: 'enum', group: `${opAssign[1]} 合并方式`, detail: opLabels[op] });
+        }
+        return { items: sortItems(items), start, end };
       }
-      return { items: sortItems(items), start, end };
+      if (!curArgBefore.trim()) {
+        const prior = code.slice(ctx.open, ctx.argStart - 1) + ')';
+        const used = new Set(readCall(prior, maskNonCode(prior), 0)?.args.slice(1).map(arg => readBuffOption(arg)?.name));
+        const hasEquals = /^\s*=(?!=|>)/.test(maskNonCode(code.slice(end)));
+        const namedDetails = {
+          round: '印记持续回合',
+          count: '印记个数 / 层数（非负）',
+          point: '印记点数（护盾 / 资源池）',
+          value: '印记数值（可正可负）',
+          roundOp: '回合合并方式（set 覆盖 / add 叠加 / nlt 取较大）',
+          countOp: '个数 / 层数合并方式（set 覆盖 / add 叠加 / nlt 取较大）',
+          pointOp: '点数合并方式（set 覆盖 / add 叠加 / nlt 取较大）',
+          valueOp: '数值合并方式（set 覆盖 / add 叠加 / nlt 取较大）',
+        };
+        for (const name of def.namedParams) {
+          if (!used.has(name)) push({ label: name, insert: hasEquals ? name : name + ' = ', kind: 'param',
+            group: `${def.key} 命名参数`, detail: namedDetails[name] || name });
+        }
+        return { items: sortItems(items), start, end };
+      }
     }
     if (ctx.name === CHANGE_ATTR_FUNCTION && ctx.argIndex > 0 && !maskNonCode(code.slice(ctx.argStart, start)).trim()) {
       const prior = code.slice(ctx.open, ctx.argStart - 1) + ')';

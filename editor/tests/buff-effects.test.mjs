@@ -137,8 +137,8 @@ const oldSource=normalizeWorkspace({effects:[{key:'old_buff',kind:'buff',blocks:
   {hook:'onBuffEnd',code:'self.hp -= currentBuff.value; // currentBuff.value'},
   {hook:'onSkillAttr',code:'if (skill.category == skillCategory:1) changeAttr(add, currentBuff.value);'},
 ]}]}).buffEffects[0].blocks;
-assert.equal(oldSource[0].code,'self.hp -= buff.count; // currentBuff.value');
-assert.equal(oldSource[1].code,'if (eventSkill.category == skillCategory:1) changeAttr(add, buff.count);');
+assert.equal(oldSource[0].code,'self.hp -= buff.value; // currentBuff.value');
+assert.equal(oldSource[1].code,'if (eventSkill.category == skillCategory:1) changeAttr(add, buff.value);');
 
 // Small execution harness: run rendered configuration with per-reference lifetimes and event stacks.
 function world(id,options={}){
@@ -157,15 +157,22 @@ function world(id,options={}){
     oppo:{pid:2,hp:200,mhp:400,anger:20,weight:70,monsterId:2,type1:1,type2:0,...options.oppo}};
   const pets={self:{},oppo:{}};
   const key=target=>target===pets.self?'self':target===pets.oppo?'oppo':String(target);
-  const read=(target,id)=>marks.get(key(target)+':'+Number(id))||{count:0,round:0,elapse:1,sticky:0,vars:makeVars()};
-  const ensure=(target,id)=>{const k=key(target)+':'+Number(id);if(!marks.has(k))marks.set(k,{count:0,round:0,elapse:1,sticky:0,vars:makeVars()});return marks.get(k);};
+  const read=(target,id)=>marks.get(key(target)+':'+Number(id))||{count:0,point:0,value:0,round:0,elapse:1,sticky:0,maxCount:0,maxPoint:0,vars:makeVars()};
+  const ensure=(target,id)=>{const k=key(target)+':'+Number(id);if(!marks.has(k))marks.set(k,{count:0,point:0,value:0,round:0,elapse:1,sticky:0,maxCount:0,maxPoint:0,vars:makeVars()});return marks.get(k);};
   const state={hurt:null,stat:null,buff:null,eventBuff:null,action:{user:pets.self,id:10001,category:1,petType:1,ultimate:0,combo:1,...options.action},beforeAction:null,switch:null,endSnapshot:null};
   const queriedSkill={...state.action,...options.skill};
-  const own=ensure(pets.self,id);Object.assign(own,{count:options.value??options.count??1,round:3,sticky:options.sticky??0});
-  for(const [k,{value,...mark}]of Object.entries(options.marks||{})){
-  const[target,markId]=k.split(':');
-  Object.assign(ensure(pets[target],markId),mark,value===undefined?{}:{count:value});
-}
+  const own=ensure(pets.self,id);
+  Object.assign(own,{
+    count:options.count??1,
+    point:options.point??0,
+    value:options.value??0,
+    round:options.round??3,
+    sticky:options.sticky??0,
+  });
+  for(const [k,mark]of Object.entries(options.marks||{})){
+    const[target,markId]=k.split(':');
+    Object.assign(ensure(pets[target],markId),mark);
+  }
   let applyStateAttr;
   const attrOperations = {
     add: (amount, value) => amount + value,
@@ -225,10 +232,10 @@ function world(id,options={}){
   }
   const constants=Object.fromEntries(data.functions.flatMap(fn=>fn.params.flatMap(param=>param.type==='enum'?param.options:[])).map(value=>[value,value]));
   let applyBuffAttr;
-  function resolveBuffChangeBefore(attr, base, { id: markId = id, target = pets.self, abnormal = 0, negative = 0, reason = 'any', when = 'attach' } = {}) {
+  function resolveBuffChangeBefore(attr, base, { id: markId = id, target = pets.self, abnormal = 0, negative = 0, reason = 'any', when = 'attach', maxCount = 0, maxPoint = 0 } = {}) {
     const previous = applyBuffAttr;
     const previousEvent = state.eventBuff;
-    state.eventBuff = { id: markId, targetPid: target.pid, beforeCount: 0, beforeRound: 0, count: base, round: base, reason, abnormal, negative };
+    state.eventBuff = { id: markId, targetPid: target.pid, beforeRound: 0, beforeCount: 0, beforePoint: 0, beforeValue: 0, round: base, count: base, point: base, value: base, maxCount, maxPoint, reason, abnormal, negative };
     applyBuffAttr = (op, value) => { base = attrOperations[op](base, value); };
     try {
       if (markId === id && target === pets.self) run('onBuffChange', attr, null, 'this', { when, phase: 'before', reason });
@@ -281,7 +288,7 @@ function world(id,options={}){
   function disappear(target,markId,old,reason){
     if(target!==pets.self||Number(markId)!==id)return;
     const previous=state.eventBuff,snapshot=state.endSnapshot;
-    state.eventBuff={targetPid:target.pid,id:markId,reason,beforeCount:old.count,beforeRound:old.round,count:old.count,round:old.round,abnormal:0,negative:0};
+    state.eventBuff={targetPid:target.pid,id:markId,reason,beforeRound:old.round,beforeCount:old.count,beforePoint:old.point,beforeValue:old.value,round:old.round,count:old.count,point:old.point,value:old.value,maxCount:old.maxCount??0,maxPoint:old.maxPoint??0,abnormal:0,negative:0};
     state.endSnapshot=old;
     try { run('onBuffChange',null,reason,'this',{when:'end',phase:'after'}); }
     finally { state.eventBuff=previous;state.endSnapshot=snapshot; }
@@ -363,16 +370,24 @@ function world(id,options={}){
     const registration=installSkillAttr(sandbox, { defer: options.deferSkillAttr, current: () => currentDamageCur });
     attrItems.push(registration.items);
     const current={id,source:options.foreignSource?pets.oppo:pets.self,vars:own.vars};
-    for(const field of ['count','round','maxCount'])Object.defineProperty(current,field,{get:()=>state.endSnapshot?.[field]??read(pets.self,id)[field]??0});
+    for(const field of ['round','count','point','value','maxCount','maxPoint'])Object.defineProperty(current,field,{get:()=>state.endSnapshot?.[field]??read(pets.self,id)[field]??0});
     for(const [name,get]of Object.entries({buff:()=>current,currentAction:()=>state.action,eventSkill:()=>queriedSkill,eventDamage:()=>state.hurt,eventStateChange:()=>state.stat,eventBuff:()=>state.eventBuff,eventPetChange:()=>state.petChange,actionEvent:()=>state.beforeAction}))Object.defineProperty(sandbox,name,{get});
     const callbacks=vm.runInNewContext(`[${blocks.map(block=>'()=>{\n'+translate(block.code)+'\n}').join(',')}];`,sandbox);
     instances.push({key:position,blocks,callbacks});
   }
   return{pets,calls,marks,read,own,run,hurt,settleSkill,stat,state,
     start:()=>{
+      const blocked = resolveBuffChangeBefore('blocked', 0, { id, target: pets.self, when: 'attach' });
+      if (blocked > 0) {
+        own.count = 0; own.point = 0; own.value = 0; own.round = 0;
+        own.removed = true;
+        return;
+      }
       const cap = resolveBuffChangeBefore('maxCount', 0, { id, target: pets.self, when: 'attach' });
       own.maxCount = cap;
-      const maxCount = resolveBuffChangeBefore('count', cap > 0 ? cap : Infinity, { id, target: pets.self, when: 'attach' });
+      const pointCap = resolveBuffChangeBefore('maxPoint', 0, { id, target: pets.self, when: 'attach' });
+      own.maxPoint = pointCap;
+      const maxCount = resolveBuffChangeBefore('count', cap > 0 ? cap : Infinity, { id, target: pets.self, when: 'attach', maxCount: cap });
       own.count = Math.min(own.count, maxCount);
       if (maxCount === 0) {
         own.round = 0;
@@ -380,21 +395,24 @@ function world(id,options={}){
         return;
       }
       const prev = state.eventBuff;
-      state.eventBuff = { id, targetPid: pets.self.pid, beforeCount: 0, beforeRound: 0, count: own.count, round: own.round, maxCount: cap, reason: 'attach', abnormal: 0, negative: 0 };
+      state.eventBuff = { id, targetPid: pets.self.pid, beforeRound: 0, beforeCount: 0, beforePoint: 0, beforeValue: 0, round: own.round, count: own.count, point: own.point, value: own.value, maxCount: cap, maxPoint: pointCap, reason: 'attach', abnormal: 0, negative: 0 };
       try { run('onBuffChange', null, null, 'this', { when: 'start', phase: 'after' }); } finally { state.eventBuff = prev; }
     },round:()=>{run('onRoundEnd');arena.round+=1;},
     ready:()=>{},
     attr:(attr,target='self')=>{
       options.attrTarget=target;
-      const skillAttr = ['critical','criticalRate','accuracy','accuracyRate','combo','priority','power','anger','ignoreShield','oppoDefStage','oppoSpfStage'].includes(attr);
+      const skillAttr = ['enable','critical','criticalRate','accuracy','accuracyRate','combo','priority','power','anger','ignoreShield','oppoDefStage','oppoSpfStage'].includes(attr);
       run(skillAttr ? 'onSkillAttr' : 'onPetAttr', attr);
     },
     attrItems:()=>attrItems.flat(),
     act:()=>{state.beforeAction={user:pets.self,target:pets.oppo,skillId:state.action.id,blocked:0};run('onTurnStart',null,null,'self');return state.beforeAction;},
     changeBuff:event=>{
-      const ev={target:pets.self,id,beforeCount:1,count:1,beforeRound:3,round:3,reason:'attach',cancelled:0,abnormal:0,negative:0,sideEffect:0,...event};
+      const ev={target:pets.self,id,beforeRound:3,round:3,beforeCount:1,count:1,beforePoint:0,point:0,beforeValue:0,value:0,maxCount:0,maxPoint:0,reason:'attach',blocked:0,abnormal:0,negative:0,sideEffect:0,...event};
       if (ev.abnormal && !ev.id) ev.id = 1;
       if (ev.negative && !ev.id) ev.id = 1000;
+      if (ev.reason === 'attach' || ev.reason === 'refresh') {
+        ev.blocked = resolveBuffChangeBefore('blocked', 0, { ...ev, when: 'attach' });
+      }
       ev.round = resolveBuffChangeBefore('round', ev.round, { ...ev, when: ev.reason === 'attach' ? 'attach' : 'change' });
       if (ev.reason === 'attach' || ev.reason === 'refresh' || ev.count > ev.beforeCount) {
         ev.count = resolveBuffChangeBefore('count', ev.count, { ...ev, when: 'attach' });
@@ -420,7 +438,7 @@ for (const [id, type] of [[1000, 3], [1001, 4], [1002, 10], [1007, 2]]) {
   for (const [type1, type2] of [[type, 0], [1, type], [1, 0]]) {
     const candidate = world(id, { self: { type1, type2 } });
     const immune = type1 === type || type2 === type;
-    assert.equal(candidate.changeBuff({ id, count: 2, reason: 'refresh' }).count, immune ? 0 : 2);
+    assert.equal(candidate.changeBuff({ id, count: 2, reason: 'refresh' }).blocked, immune ? 1 : 0);
     candidate.start();
     assert.equal(candidate.own.count, immune ? 0 : 1);
     assert.equal(candidate.own.removed === true, immune);
@@ -494,7 +512,7 @@ for (const category of [1, 2, 4, 80, 81]) {
   assert.equal(w.hurt(20, { ...outgoing, type: 2 }), 20);
 }
 
-w = world(3091, { value: 2 });
+w = world(3091, { count: 2 });
 assert.equal(w.hurt(20), 30);
 assert.equal(w.own.count, 1);
 w.marks.set('self:9', { count: 1 });
@@ -541,7 +559,7 @@ w.settleSkill(10, { category: 1, hit: 0 });
 assert.equal(w.read(w.pets.oppo, 3118).count, 0);
 w.settleSkill(10, { category: 1 });
 assert.equal(w.read(w.pets.oppo, 3118).count, 1);
-w = world(3143, { count: 25 });
+w = world(3143, { value: 25 });
 const outgoing = { source: w.pets.self, target: w.pets.oppo };
 w.hurt(40, outgoing);
 w.settleSkill(40, { ...outgoing, hit: 0 });
@@ -567,10 +585,10 @@ for (const [id, blocked, allowed] of [
   [3100, { id: 1003 }, { id: 1004, abnormal: 1, negative: 1 }],
 ]) {
   w = world(id);
-  assert.equal(w.changeBuff(blocked).count, 0);
-  assert.equal(w.changeBuff(allowed).count, 1);
-  assert.equal(w.changeBuff({ ...blocked, target: w.pets.oppo }).count, 1);
-  assert.equal(w.changeBuff({ ...blocked, reason: 'consume' }).count, 1);
+  assert.equal(w.changeBuff(blocked).blocked, 1);
+  assert.equal(w.changeBuff(allowed).blocked, 0);
+  assert.equal(w.changeBuff({ ...blocked, target: w.pets.oppo }).blocked, 0);
+  assert.equal(w.changeBuff({ ...blocked, reason: 'consume' }).blocked, 0);
 }
 w = world(3040);
 assert.equal(w.changeBuff({ id: 3039, round: 3 }).round, 6);
@@ -591,7 +609,7 @@ w.attr('priority');assert.deepEqual(w.calls,[]);
 assert.equal(w.own.count,2);
 assert.equal(w.attrItems()[0].value().value,1);
 assert.equal(w.own.count,1);
-w=world(3050,{value:100});assert.equal(w.hurt(40),100);w=world(3050,{value:99});assert.equal(w.hurt(40),40);
+w=world(3050,{point:100});assert.equal(w.hurt(40),100);w=world(3050,{point:99});assert.equal(w.hurt(40),40);
 w=world(3058,{self:{hp:10}});w.clear();assert.equal(w.pets.self.hp,10);w=world(3058,{self:{hp:10}});w.expire();assert.equal(w.pets.self.hp,400);
 w=world(3002,{value:50});w.clear();assert.equal(w.pets.self.hp,200);
 w=world(3002,{value:50});w.switch();assert.equal(w.own.count,0);assert.equal(w.pets.self.hp,200);
@@ -604,7 +622,7 @@ for(const [hp,expected]of [[300,100],[299,130],[200,130],[199,150],[100,150],[99
 w=world(3127);w.round();assert.equal(w.pets.self.hp,240);
 w.hurt(10,{type:2});w.settleSkill(0);assert.equal(w.own.count,1);
 w.settleSkill(10,{category:4});assert.equal(w.own.count,1);
-w.settleSkill(10);assert.equal(w.own.count,0);assert.equal(w.read(w.pets.self,3110).count,100);
+w.settleSkill(10);assert.equal(w.own.count,0);assert.equal(w.read(w.pets.self,3110).value,100);
 w.round();assert.equal(w.pets.self.hp,210);
 w=world(3130,{self:{mhp:600}});w.round();assert.equal(w.pets.self.hp,300);
 w.hurt(10,{type:2});assert.equal(w.pets.self.defStage,0);assert.equal(w.own.count,1);
@@ -613,7 +631,7 @@ w.round();assert.equal(w.pets.self.hp,280);
 w=world(3113);w.stat(w.pets.self,'anger',30,'hurtAnger');assert.equal(w.pets.self.anger,40);
 w=world(3048,{value:30});w.attr('skillProcPct');assert.deepEqual(w.calls,[]);
 w=world(3118);w.expire();assert.equal(w.read(w.pets.self,5).count,1);
-w=world(3134);w.settleSkill(80);assert.equal(w.read(w.pets.self,3135).count,40);
+w=world(3134);w.settleSkill(80);assert.equal(w.read(w.pets.self,3135).value,40);
 w=world(3102);
 w.settleSkill(10,{category:2,source:w.pets.self,target:w.pets.oppo});
 assert.equal(w.read(w.pets.self,1003).count,0);
@@ -710,31 +728,31 @@ for(const [id,hp,oppoHp,anger,oppoAnger]of [[3218,200,200,25,18],[3219,200,200,3
   }
 }
 for(const id of [4000,4001,4003,4012,4043,4044]){
-  w=world(id,{value:80});assert.equal(w.hurt(50),0);assert.equal(w.own.count,30);assert.equal(w.hurt(50),20);assert.equal(w.own.count,0);assert.equal(w.pets.self.hp,180);
-  w=world(id,{value:80});assert.equal(w.hurt(50,{ignoreShield:1}),50);assert.equal(w.own.count,80);
-  w=world(id,{value:80});assert.equal(w.hurt(50,{type:4}),50);assert.equal(w.own.count,80);
+  w=world(id,{point:80});assert.equal(w.hurt(50),0);assert.equal(w.own.point,30);assert.equal(w.hurt(50),20);assert.equal(w.own.point,0);assert.equal(w.pets.self.hp,180);
+  w=world(id,{point:80});assert.equal(w.hurt(50,{ignoreShield:1}),50);assert.equal(w.own.point,80);
+  w=world(id,{point:80});assert.equal(w.hurt(50,{type:4}),50);assert.equal(w.own.point,80);
 }
 for(const [id,value,reflected]of [[3006,30,24],[3030,0,120],[4008,0,20]]){
   w=world(id,{value});w.settleSkill(80);assert.deepEqual(w.calls.filter(call=>call[0]==='reflect'),[['reflect',reflected]]);
   w=world(id,{value});w.hurt(80,{reflected:1,type:2});assert.deepEqual(w.calls.filter(call=>call[0]==='reflect'),[]);
   w=world(id,{value});w.settleSkill(80,{hit:0});assert.deepEqual(w.calls.filter(call=>call[0]==='reflect'),[]);
 }
-w=world(4002,{value:30});
-assert.equal(w.hurt(20),0);assert.equal(w.own.count,10);assert.equal(w.read(w.pets.self,3016).count,0);
-assert.equal(w.hurt(10),0);assert.equal(w.own.count,0);assert.equal(w.read(w.pets.self,3016).count,50);
-w.hurt(20);assert.equal(w.read(w.pets.self,3016).count,50);
-w=world(4002,{value:30,sticky:1});
+w=world(4002,{point:30});
+assert.equal(w.hurt(20),0);assert.equal(w.own.point,10);assert.equal(w.read(w.pets.self,3016).value,0);
+assert.equal(w.hurt(10),0);assert.equal(w.own.point,0);assert.equal(w.read(w.pets.self,3016).value,50);
+w.hurt(20);assert.equal(w.read(w.pets.self,3016).value,50);
+w=world(4002,{point:30,sticky:1});
 assert.equal(w.hurt(30),0);
-assert.equal(w.own.count,0);
+assert.equal(w.own.point,0);
 assert.equal(w.own.removed,undefined);
 assert.equal(w.pets.self.buff(4002).sticky,1);
-assert.equal(w.read(w.pets.self,3016).count,0);
+assert.equal(w.read(w.pets.self,3016).value,0);
 w.clear();
 assert.equal(w.own.removed,true);
-assert.equal(w.read(w.pets.self,3016).count,0);
-w=world(4002,{value:30});assert.equal(w.hurt(50),20);assert.equal(w.read(w.pets.self,3016).count,50);
+assert.equal(w.read(w.pets.self,3016).value,0);
+w=world(4002,{point:30});assert.equal(w.hurt(50),20);assert.equal(w.read(w.pets.self,3016).value,50);
 for(const clear of [w=>w.expire(), w=>w.clear(), w=>w.hurt(50,{ignoreShield:1}), w=>w.hurt(50,{type:4})]){
-  w=world(4002,{value:30});clear(w);assert.equal(w.read(w.pets.self,3016).count,0);
+  w=world(4002,{point:30});clear(w);assert.equal(w.read(w.pets.self,3016).value,0);
 }
 w=world(4004);assert.equal(w.hurt(50,{category:2}),0);assert.equal(w.hurt(50,{category:1}),50);
 w=world(4005);assert.equal(w.hurt(59),0);assert.equal(w.hurt(60),60);
@@ -755,15 +773,15 @@ for (const [id, category, recoil] of [[3099, 1, 50], [3112, 1, 25], [3102, 2, 50
   w.settleSkill(100, { source: w.pets.self, target: w.pets.oppo, category });
   assert.equal(w.pets.self.hp, 200 - recoil);
 }
-w=world(4010,{self:{mhp:600}});w.start();assert.equal(w.own.count,22);assert.equal(w.hurt(30),8);assert.equal(w.own.count,0);
+w=world(4010,{self:{mhp:600}});w.start();assert.equal(w.own.point,22);assert.equal(w.hurt(30),8);assert.equal(w.own.point,0);
 w=world(3028,{self:{weight:80}});
-w.start();assert.equal(w.own.count,80);
-assert.equal(w.hurt(50,{category:2}),50);assert.equal(w.own.count,80);
-assert.equal(w.hurt(30,{ignoreShield:1}),30);assert.equal(w.own.count,80);
-assert.equal(w.hurt(20,{type:4}),20);assert.equal(w.own.count,80);
-assert.equal(w.hurt(50),0);assert.equal(w.own.count,30);
+w.start();assert.equal(w.own.point,80);
+assert.equal(w.hurt(50,{category:2}),50);assert.equal(w.own.point,80);
+assert.equal(w.hurt(30,{ignoreShield:1}),30);assert.equal(w.own.point,80);
+assert.equal(w.hurt(20,{type:4}),20);assert.equal(w.own.point,80);
+assert.equal(w.hurt(50),0);assert.equal(w.own.point,30);
 assert.equal(w.read(w.pets.self,3029).count,0,'护盾还未耗尽');
-assert.equal(w.hurt(40),10);assert.equal(w.own.count,0);assert.equal(w.own.count,0);
+assert.equal(w.hurt(40),10);assert.equal(w.own.point,0);
 assert.equal(w.read(w.pets.self,3029).count,1,'点数亡语获得体重降低');
 for(const remove of [world=>world.expire(),world=>world.clear()]){
   w=world(3028);w.start();remove(w);

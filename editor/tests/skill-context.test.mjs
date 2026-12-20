@@ -85,10 +85,10 @@ assert.ok(parseAiSuggestions(JSON.stringify({ suggestions: [{ hook: 'onSkillDefa
 const preview = renderObject(ws, skill);
 assert.ok(!/skill:10774|skill:10761|randRange/.test(preview), '固定戏法直接使用二星词条');
 assert.ok(!/\bv\b|#onUserReady/.test(preview), '固定戏法的状态恒为 0，移除状态变量与空准备事件');
-assert.match(preview, /#onSkillDefault\(this,hit\)\noppo\.attachBuff\(buff:03013,\s*count = 15\)/);
+assert.match(preview, /#onSkillDefault\(this,hit\)\noppo\.attachBuff\(buff:03013,\s*value = 15\)/);
 const secondTrickPreview = renderObject(ws, ws.objects.find(object => object.key === 'skill:10763'));
 assert.ok(!/\bif\b|\bv\b|#onUserReady|#onSkillAttr/.test(secondTrickPreview));
-assert.match(secondTrickPreview, /#onSkillDefault\(this,hit\)\nself\.attachBuff\(buff:03016,\s*count = 50\)[\s\S]+oppo\.attachBuff\(buff:03016,\s*count = 50\)/);
+assert.match(secondTrickPreview, /#onSkillDefault\(this,hit\)\nself\.attachBuff\(buff:03016,\s*value = 50\)[\s\S]+oppo\.attachBuff\(buff:03016,\s*value = 50\)/);
 assert.ok(!/readRoundValue|writeRoundValue|readContext|writeContext/.test(preview));
 
 function simulate(id, { hp = 40, first = true, prepare = true, round = 1, rolls = [], skillVars = {}, attrRuns = 1, runAttr = true } = {}) {
@@ -105,7 +105,11 @@ function simulate(id, { hp = 40, first = true, prepare = true, round = 1, rolls 
         changeAttr(op,value) { attrs[currentAttr] = op === 'add' ? attrs[currentAttr] + value : value; },
     };
     for (const target of ['self', 'oppo']) {
-        context[target].attachBuff = (id, { count = 1 } = {}) => { marks[`${target}:${id}`] = count; return count; };
+        context[target].attachBuff = (id, { count, point, value } = {}) => {
+          const v = value ?? point ?? count ?? 1;
+          marks[`${target}:${id}`] = v;
+          return v;
+        };
     }
     installSkillAttr(context);
     installExtendedFunctions(context, ws);

@@ -66,7 +66,8 @@ function execute(effect, args, options = {}) {
         ensureBuff: (target, id) => marks[`${target}:${id}`] ||= {},
         onBuffChange: (target, id, operation, count, round, options) => {
             if (operation !== 'attach') return;
-            calls.push(Object.hasOwn(options, 'count') ? ['attach', target, id, count] : ['attach', target, id]);
+            const hasNumeric = Object.hasOwn(options, 'count') || Object.hasOwn(options, 'point') || Object.hasOwn(options, 'value');
+            calls.push(hasNumeric ? ['attach', target, id, count] : ['attach', target, id]);
         },
         onWrite: (target, field, value) => calls.push(['write', target, field, value]),
         onBuffWrite: (target, id, field, value) => calls.push(['buffWrite', target, id, field, value]),
@@ -341,7 +342,7 @@ for (const [first, second, expected] of [[0, 0, null], [0, 1, null], [1, 0, 2], 
     } }), expected === null ? [] : [['changeAttr', 'mul', expected]], '印记与倍率交换参数名后仍对应各自的分支');
 }
 assert.deepEqual(execute('self_max_hp_restore_plus_buff_value', { X: 'buff:01003', A: '1', B: '4' }, {
-    marks: { 'self:buff:01003': { count: 25 } },
+    marks: { 'self:buff:01003': { point: 25 } },
 }), [['write', 'self', 'hp', 225]], '比例与印记参数互换时不能覆盖参数值');
 const boostedChance = { N: 'buff:01003', X: 'buff:01004', R: '20', S: '80' };
 assert.deepEqual(execute('self_buff_chance_up', boostedChance), [['rand100', 20]]);
@@ -485,9 +486,9 @@ for (const [key, attrs] of [
         attrs.map(attr => ['onSkillAttr', { target: 'this', attr }]));
 }
 assert.deepEqual(execute('opponent_buff_count_multiplier', { N: 'buff:01004' }, { marks: {
-    'oppo:buff:01004': { count: 3, round: 2 },
-}, inspect: ({ marks }) => assert.deepEqual(marks['oppo:buff:01004'], { count: 6, round: 2 }) }),
-    [['buffWrite', 'oppo', 'buff:01004', 'count', 6]], '印记数量翻倍');
+    'oppo:buff:01004': { value: 3, round: 2 },
+}, inspect: ({ marks }) => assert.deepEqual(marks['oppo:buff:01004'], { value: 6, round: 2 }) }),
+    [['buffWrite', 'oppo', 'buff:01004', 'value', 6]], '印记数值翻倍');
 assert.deepEqual(execute('opponent_buff_count_set', { N: 'buff:03279', M: '3' }, { marks: {
     'oppo:buff:03279': { count: 1 },
 } }), [['buffWrite', 'oppo', 'buff:03279', 'count', 3]], '直接设置已有印记数量');
@@ -501,12 +502,12 @@ for (const round of [0, 2]) assert.deepEqual(execute('opponent_buff_round_add', 
 }), round > 0 ? [['buffWrite', 'oppo', 'buff:01004', 'round', 5]] : [], '原有回合判断保持不变');
 assert.deepEqual(execute('clear_self_buff_apply_opponent_value_rounds', { X: 'buff:03045', N: 'buff:01004', L: '15' }, {
     marks: { 'self:buff:03045': { count: 3 } },
-    inspect: ({ marks }) => assert.deepEqual(marks['oppo:buff:01004'], { count: 15, round: 3, removed: false }),
+    inspect: ({ marks }) => assert.deepEqual(marks['oppo:buff:01004'], { value: 15, round: 3, removed: false }),
 }), [['attach', 'oppo', 'buff:01004', 15], ['buffWrite', 'oppo', 'buff:01004', 'round', 3]],
     '先获得印记，再按清空数量直接增加回合，字段视图实时读取');
 assert.deepEqual(execute('clear_self_buff_value_bonus_damage', { X: 'buff:03049' }, { marks: {
-    'self:buff:03049': { count: 80 },
-} }), [['damageAttr', 'add', 80]], '附加伤害取清空返回的数量');
+    'self:buff:03049': { point: 80 },
+} }), [['damageAttr', 'add', 80]], '附加伤害取清空返回的点数');
 assert.deepEqual(execute('clear_self_buff_value_bonus_damage', { X: 'buff:03049' }), [['damageAttr', 'add', 0]]);
 assert.deepEqual(execute('no_battle_effect', {}), []);
 

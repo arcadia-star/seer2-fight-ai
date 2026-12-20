@@ -34,6 +34,19 @@ function selectInput(options, current, onChange) {
   return el;
 }
 
+const mergeOpOptions = [
+  { value: 'set', label: 'set · 覆盖' },
+  { value: 'add', label: 'add · 叠加' },
+  { value: 'nlt', label: 'nlt · 取较大' },
+];
+
+function selectStrInput(options, current, onChange) {
+  const el = h('select', { class: 'input' }, options.map((opt) =>
+    h('option', { value: opt.value, text: opt.label, selected: String(opt.value) === String(current) })));
+  el.addEventListener('change', () => onChange(el.value));
+  return el;
+}
+
 function itemKey(kind, item) {
   return kind === 'typeRates' ? `${item.atkType}:${item.defType}` : String(item.id);
 }
@@ -47,7 +60,7 @@ function itemSub(kind, item) {
   if (kind === 'typeRates') return `${item.rate}%`;
   if (kind === 'skills') return `ID ${item.id} · ${skillCategoryName(item.category)} · ${petTypeName(item.type1)} · 威力${item.power}`;
   if (kind === 'monsters') return `ID ${item.id} · ${petTypeName(item.type1)}${item.type2 ? '/' + petTypeName(item.type2) : ''} · HP ${item.hp}`;
-  if (kind === 'buffs') return `ID ${item.id} · 回合${item.defaultRound} · 上限${item.maxCount || '不限'}`;
+  if (kind === 'buffs') return `ID ${item.id} · 回合${item.defaultRound}(${item.roundMerge}) · 数量上限${item.maxCount || '不限'}${item.maxPoint ? ` · 点数上限${item.maxPoint}` : ''}`;
   if (kind === 'characters') return `ID ${item.id} · 攻${item.atk} 防${item.def} 特攻${item.spk} 特防${item.spf} 速${item.spd}`;
   return `ID ${item.id}`;
 }
@@ -60,7 +73,7 @@ function createDefaultItem(kind, list) {
     return { id: nextStaticId(list, 10001), name: '新技能', category: 1, type1: 1, power: 60, anger: 10, combo: 1, accuracy: 100, critical: 5, priority: 0 };
   }
   if (kind === 'buffs') {
-    return { id: nextStaticId(list, 3000), name: '新印记', elapse: 1, sticky: 0, defaultRound: 3, maxCount: 0 };
+    return { id: nextStaticId(list, 3000), name: '新印记', elapse: 1, sticky: 0, defaultRound: 3, maxCount: 0, maxPoint: 0, roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set' };
   }
   if (kind === 'characters') {
     return { id: nextStaticId(list, 1), name: '新性格', hp: 100, atk: 100, def: 100, spk: 100, spf: 100, spd: 100 };
@@ -127,7 +140,12 @@ function buildForm(kind, draft) {
       field('随回合流逝 (elapse)', boolSelect('elapse')),
       field('粘滞 (sticky)', boolSelect('sticky')),
       field('默认持续回合 (defaultRound)', num('defaultRound')),
-      field('默认数量上限 (maxCount)', num('maxCount'), '0 表示无上限'),
+      field('个数/层数上限 (maxCount)', num('maxCount'), '0 表示无上限'),
+      field('点数上限 (maxPoint)', num('maxPoint'), '0 表示无上限'),
+      field('回合合并 (roundMerge)', selectStrInput(mergeOpOptions, draft.roundMerge || 'set', (v) => { draft.roundMerge = v; })),
+      field('个数/层数合并 (countMerge)', selectStrInput(mergeOpOptions, draft.countMerge || 'add', (v) => { draft.countMerge = v; })),
+      field('点数合并 (pointMerge)', selectStrInput(mergeOpOptions, draft.pointMerge || 'add', (v) => { draft.pointMerge = v; })),
+      field('数值合并 (valueMerge)', selectStrInput(mergeOpOptions, draft.valueMerge || 'set', (v) => { draft.valueMerge = v; })),
     );
     return grid;
   }

@@ -283,7 +283,7 @@ for (const [key, name, condition, values] of [
   ['clear_self_buff_power_per_count', '威力加N点', '清空自身X印记', { N: '等值A倍' }],
   ['clear_self_anger_bonus_damage', '附加N点固伤', '清空自身怒气', { N: '等值' }],
   ['clear_self_buff_value_bonus_damage', '附加N点伤害', '清空自身X印记数值', { N: '等值' }],
-  ['clear_buff_apply_self_value_per_count', '使自身获得N印记M点', '清空自身X印记数值', { M: '等值A倍' }],
+  ['clear_buff_apply_self_value_per_count', '使自身获得N印记M点数', '清空自身X印记数值', { M: '等值A倍' }],
 ]) {
   const effect = skillEffects.find(effect => effect.key === key);
   assert.equal(effect.name, name);

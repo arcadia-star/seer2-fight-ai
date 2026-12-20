@@ -42,8 +42,8 @@ flowchart TD
     FINALIZE --> GEND["onGameEnd (整局仅一次)"]
 ```
 
-- **选招与换场阶段**：双方为存活对战位精灵提交选招（写入 `selectedSkillId`、`selectedTargetPid`）或换场。换场时触发 `onPetChange(out)`、`onPetChange(in)`，并将新上场精灵写入 `arena.appearedRecords`。
-- **行动判定（`onTurnSelect`）**：每次进入前引擎先重置 `arena.nextMovePid = 0`，由 `system:701` 及外部效果写入下一行动者。Hook 结束前引擎做硬校验：目标必须存活、位于对战位且本回合尚未行动，不满足时视作 `<= 0` 并转入 `onRoundEnd`。
+- **选招与换场阶段**：双方为存活对战位精灵提交选招（写入 `selectedSkillId`、`selectedTargetPid`）或换场。前端 UI 可读取 `pet.skill(id).enable` 展示技能可用/置灰状态；若选了 `enable == 0` 的技能（如全部技能均不可用），允许提交并按 `selectedSkillId = 0`（空过）处理。换场时触发 `onPetChange(out)`、`onPetChange(in)`，并将新上场精灵写入 `arena.appearedRecords`。
+- **行动判定（`onTurnSelect`）**：每次进入前引擎先重置 `arena.nextMovePid = 0`，由 `system:701`（校验 `pet.skill(selectedSkillId).enable > 0` 与目标存活，再按先制 / 速度 / 站位 / 阵营择优）及外部效果写入下一行动者。Hook 结束前引擎做硬校验：目标必须存活、位于对战位且本回合尚未行动，不满足时视作 `<= 0` 并转入 `onRoundEnd`。
 - **行动上下文与 `blocked`**：
   - 确定行动者后，`arena.turn += 1`，初始化 `arena.currentTurnRecord`（`hit = -1`、`combo = -1`、`critical = -1`、`typeRate = 100`、`attackDamage = -1`、`damage = -1`）与 `actionEvent`（`blocked = 0`、`skillId = selectedSkillId`、`target = 选定或默认对手`），进入 `onTurnStart`。
   - 无论 `actionEvent.blocked` 是否为 `0`，只要未触发游戏结束，均须执行 `onTurnEnd` 并将 `currentTurnRecord` 归档至 `arena.turnRecords` 后清空 `currentTurnRecord`；由此保证 `hasActedThisRound(pid)` 为真，被拦截的精灵不会在同回合被 `onTurnSelect` 死循环重选。
@@ -79,7 +79,7 @@ flowchart TD
 - **管线执行顺序**：
   - `onPetAttr` / `onSkillAttr`：依次执行 `phase = init`（产生初值）→ 按优先级逐条执行 `phase = modify`；每次有效修改后立即执行 `phase = clamp` 约束合法区间。
   - `onStateChange`：变更请求先经 `phase = before` → `phase = clamp` → 唯一一次状态写入并固化 `eventStateChange.before` 与实际变化量；仅当新旧状态不同时触发 `phase = after`。
-  - `onBuffChange`：施加/变更前先结算 `phase = before, attr = maxCount`，再结算 `count` / `round`（`system:204` 依 `eventBuff.maxCount` 约束 `count` 并在省略回合时补齐 `defaultRound`），写入后触发 `phase = after`（`start` / `change` / `end`）。
+  - `onBuffChange`：施加前先结算 `phase = before, attr = blocked`（结果 `> 0` 即拦截施加）；通过后先结算 `maxCount` / `maxPoint`，再按调用显式 `*Op` 或 `BuffConfig` 默认合并策略（`set` 覆盖 / `add` 叠加 / `nlt` 取较大）合并并结算 `round` / `count` / `point` / `value`（`system:204` 约束 `count` 非负与 `maxCount`、约束 `point` 的 `maxPoint` 并在省略回合时补齐 `defaultRound`；`value` 不限制正负且不因 `<= 0` 消失）。写入后触发 `phase = after`（`start` / `change` / `end`，`end` 的 `reason` 区分 `round` / `count` / `point` / `remove`）。
 - **只读与 `lazy` 约束**：`onPetAttr` 严禁任何状态写入和 `lazy` 回调；其他属性/变更管线中，涉及扣减、随机或写 `vars` 等副作用的操作必须放在 `changeAttr(..., lazy = () => ...)` 回调内，仅在真正结算且满足前置条件时求值。
 - **属性缓存与循环依赖破环**：
   - 属性计算上下文缓存当前已求值的计算属性，且对外只暴露「初始值」或「最终值」，绝不暴露只执行了部分 `modify` 的中间值。

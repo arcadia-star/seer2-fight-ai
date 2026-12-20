@@ -70,6 +70,7 @@ ${fieldDefinitions(PET_FIELDS.slice(0, afterSkillList))}
     readonly skill(skillId: i32): Skill; // 查询技能
 ${fieldDefinitions(PET_FIELDS.slice(afterSkillList, afterBuffList))}
     readonly buff(buffId: i32): Buff; // 查询印记
+    readonly hasBuff(buffId: i32): boolean; // 是否持有指定印记
 ${fieldDefinitions(PET_FIELDS.slice(afterBuffList, afterItemList))}
     readonly item(itemId: i32): Item; // 查询道具
 ${fieldDefinitions(PET_FIELDS.slice(afterItemList, afterEmblemList))}
@@ -106,7 +107,8 @@ declare const oppo: Pet; // 对手精灵
 declare const arena: Arena; // 当前战场
 
 export type DamageChannel = 'attack' | 'fixed' | 'percent' | 'pure' | 'buff' | 'recoil' | 'reflect';
-export type BuffReason = 'attach' | 'refresh' | 'consume' | 'round' | 'count' | 'remove';
+export type BuffMergeOp = 'set' | 'add' | 'nlt';
+export type BuffReason = 'attach' | 'refresh' | 'consume' | 'round' | 'count' | 'point' | 'remove';
 export type PetChangeReason = 'switch' | 'faint';
 
 export interface HurtEvent {

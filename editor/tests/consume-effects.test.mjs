@@ -100,7 +100,7 @@ for (const [key, target, counted, args, expected] of direct) {
     }
     assert.deepEqual(rt.calls, succeeds ? expected : [], key + ' count=' + count);
     assert.equal(rt.marks[`${target}:${markId}`].count, counted ? (succeeds ? count - 2 : count) : 0, key);
-    assert.deepEqual(rt.deductions, counted && !succeeds ? [] : [[counted ? 'consume' : 'clear', target, markId, counted ? 2 : count]], key);
+    assert.deepEqual(rt.deductions, !succeeds ? [] : [[counted ? 'consume' : 'clear', target, markId, counted ? 2 : count]], key);
     if (counted) assert.deepEqual(rt.attempts, [[target, markId, 2]], key + ' delegates the sufficiency check to consume');
   }
   const other = single(key, args, target === 'self' ? 'oppo' : 'self', 4);
@@ -153,7 +153,7 @@ assert.deepEqual(validateEffect(ws, failedValueEffect), []);
 assert.deepEqual(failedValueEffect.blocks.map(block => block.hookCode), ['onDamageAttr']);
 for (const value of [0, 1, 2, 3]) {
   const rt = runtime([{ effect: failedValueEffect.key, args: failedValueArgs }], {
-    [`self:${markId}`]: { count: value },
+    [`self:${markId}`]: { point: value },
   });
   rt.run('onTurnStart');
   assert.deepEqual(rt.deductions, []);
@@ -163,22 +163,22 @@ for (const value of [0, 1, 2, 3]) {
   rt.settle();
   assert.deepEqual(rt.attempts, [['self', markId, 2]]);
   assert.deepEqual(rt.calls, value < 2 ? [['damageAttr', 'subPct', 25]] : []);
-  assert.equal(rt.marks[`self:${markId}`].count, value < 2 ? value : value - 2);
+  assert.equal(rt.marks[`self:${markId}`].point, value < 2 ? value : value - 2);
 }
 const noValueCost = runtime([{ effect: failedValueEffect.key, args: { ...failedValueArgs, A: '0' } }], {
-  [`self:${markId}`]: { count: 3 },
+  [`self:${markId}`]: { point: 3 },
 });
 noValueCost.run('onDamageAttr');
 noValueCost.settle();
 assert.deepEqual(noValueCost.calls, [['damageAttr', 'subPct', 25]], '额度为零返回失败，不扣减');
-assert.equal(noValueCost.marks[`self:${markId}`].count, 3);
+assert.equal(noValueCost.marks[`self:${markId}`].point, 3);
 const repeatedValueCost = runtime(Array.from({ length: 2 }, () => ({ effect: failedValueEffect.key, args: failedValueArgs })), {
-  [`self:${markId}`]: { count: 3 },
+  [`self:${markId}`]: { point: 3 },
 });
 repeatedValueCost.run('onDamageAttr');
 repeatedValueCost.settle();
 assert.deepEqual(repeatedValueCost.calls, [['damageAttr', 'subPct', 25]], '前一份扣除后，后一份独立判断失败');
-assert.equal(repeatedValueCost.marks[`self:${markId}`].count, 1);
+assert.equal(repeatedValueCost.marks[`self:${markId}`].point, 1);
 const boostEffect = ws.skillEffects.find(effect => effect.key === 'consume_self_buff_all_self_special_attack_up');
 assert.deepEqual(validateEffect(ws, boostEffect), []);
 for (const count of [0, 1, 3]) {

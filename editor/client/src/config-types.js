@@ -1,13 +1,20 @@
 import { HURT_CATEGORIES } from './hurt-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
 
+export const BUFF_MERGE_OPS = Object.freeze(['set', 'add', 'nlt']);
+
 export const BUFF_CONFIG_FIELDS = [
   { key: 'id', description: '印记 ID，使用 buff: 标记', type: 'i32', enumType: 'buff' },
   { key: 'name', description: '印记名称', type: 'string' },
-  { key: 'elapse', description: '是否随回合流逝', type: 'i32' },
-  { key: 'sticky', description: '是否粘滞，count 无效时不消失', type: 'i32' },
+  { key: 'elapse', description: '是否随回合流逝（0 永久，1 每回合 -1）', type: 'i32' },
+  { key: 'sticky', description: '是否粘滞（count / point 归零时不消失）', type: 'i32' },
   { key: 'defaultRound', description: '默认持续回合数（省略 round 施加时使用）', type: 'i32' },
-  { key: 'maxCount', description: '默认最大数量上限（0 表示无上限）', type: 'i32' },
+  { key: 'maxCount', description: '默认最大个数 / 层数上限（0 表示无上限）', type: 'i32' },
+  { key: 'maxPoint', description: '默认最大点数上限（0 表示无上限）', type: 'i32' },
+  { key: 'roundMerge', description: '重复施加时回合默认合并方式（set 覆盖 / add 叠加 / nlt 取较大），默认 set', type: 'BuffMergeOp' },
+  { key: 'countMerge', description: '重复施加时个数 / 层数默认合并方式（set 覆盖 / add 叠加 / nlt 取较大），默认 add', type: 'BuffMergeOp' },
+  { key: 'pointMerge', description: '重复施加时点数默认合并方式（set 覆盖 / add 叠加 / nlt 取较大），默认 add', type: 'BuffMergeOp' },
+  { key: 'valueMerge', description: '重复施加时数值默认合并方式（set 覆盖 / add 叠加 / nlt 取较大），默认 set', type: 'BuffMergeOp' },
 ];
 
 export const SKILL_CONFIG_FIELDS = [
@@ -121,6 +128,8 @@ const renderFields = fields => fields
 export const CONFIG_TS = `// 全局只读静态配置，与单场战斗的动态状态 arena 分离
 // 所有字段与查询方法均为只读，跨战斗共享同一份配置数据
 // 伤害类别参考：${HURT_CATEGORIES.map(item => item.key + ' ' + item.name).join('、')}
+
+export type BuffMergeOp = 'set' | 'add' | 'nlt';
 
 export interface BuffConfig {
 ${renderFields(BUFF_CONFIG_FIELDS)}

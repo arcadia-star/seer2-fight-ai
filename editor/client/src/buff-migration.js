@@ -30,16 +30,17 @@ function replaceFields(code) {
   const context = variableContext(code);
   const edits = [];
   for (const field of context.members()) {
-    if (field.key === 'value' && ['Buff', 'BuffContext', 'BuffEvent'].includes(field.type)) {
+    // Only rewrite legacy `BuffEvent` fields; `Buff.value` and `BuffContext.value` are first-class numeric fields.
+    if (field.key === 'value' && field.type === 'BuffEvent') {
       edits.push({ start: field.index, end: field.index + 5, text: 'count' });
     } else if (field.key === 'beforeValue' && field.type === 'BuffEvent') {
       edits.push({ start: field.index, end: field.index + 11, text: 'beforeCount' });
     }
   }
   for (const { index, end, type } of context.subscripts()) {
-    if (!['Buff', 'BuffContext', 'BuffEvent'].includes(type)) continue;
+    if (type !== 'BuffEvent') continue;
     const field = /^\[\s*(["'])(value|beforeValue)\1\s*\]$/.exec(code.slice(index, end));
-    if (!field || (field[2] === 'beforeValue' && type !== 'BuffEvent')) continue;
+    if (!field) continue;
     const start = index + field[0].indexOf(field[2]);
     edits.push({ start, end: start + field[2].length, text: field[2] === 'value' ? 'count' : 'beforeCount' });
   }

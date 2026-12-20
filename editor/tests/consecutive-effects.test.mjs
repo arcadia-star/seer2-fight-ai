@@ -85,13 +85,15 @@ function execute(effect, args, id, count, hp, mhp, pruned, options = {}) {
         changeAttr: (op, value) => calls.push(['changeAttr', op, value]),
         dealHurt: (source, target, amount, channel) => calls.push(['dealHurt', source === pets.self ? 'self' : 'oppo', target === pets.self ? 'self' : 'oppo', amount, channel]),
         arena: { round: Math.max(count, 1), turn: 1, turnRecords: records, currentTurnRecord: records.at(-1) || null } };
-    installPetVariables(context, pets, (target, id) => ({
-        count: id === 'buff:03001' ? options.buffValue ?? 0 : Number(id === starPower && target === options.starPowerTarget),
-    }), {}, {
+    installPetVariables(context, pets, (target, id) => (
+        id === 'buff:03001'
+            ? (options.buffValue ? { value: options.buffValue } : { count: 0 })
+            : { count: Number(id === starPower && target === options.starPowerTarget) }
+    ), {}, {
         onWrite: (target, field, value) => calls.push(['write', target, field, value]),
         onBuffChange: (target, id, operation, count, round, options) => {
             if (operation !== 'attach') return;
-            if (Object.hasOwn(options, 'count')) calls.push(['attachPetBuffExt', target, id, 'value', count]);
+            if (Object.hasOwn(options, 'count') || Object.hasOwn(options, 'value') || Object.hasOwn(options, 'point')) calls.push(['attachPetBuffExt', target, id, 'value', count]);
             else calls.push(['attachPetBuff', target, id]);
         },
     });
@@ -170,7 +172,7 @@ for (const [effect, args, expected] of [
     let streak = 0, damage = -1, anger = 0, atkStage = 0;
     const context = {
         add: 'add', sub: 'sub', abs: Math.abs, min: Math.min, max: Math.max,
-        self: { pid: 1, get anger() { reads.push('anger'); return anger; }, buff: () => ({ count: 0 }) },
+        self: { pid: 1, get anger() { reads.push('anger'); return anger; }, buff: () => ({ count: 0, point: 0, value: 0 }), hasBuff: () => false },
         oppo: { anger: 0, defStage: 0, spkStage: 0, spfStage: 0, spdStage: 0,
             get atkStage() { reads.push('atkStage'); return atkStage; } },
         countConsecutiveHits() { reads.push('hits'); return streak; },
