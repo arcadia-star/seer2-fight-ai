@@ -346,7 +346,7 @@ test('FightUI 适配器正确生成预估伤害、技能 tips、精灵/特性/�
 
   const startFrame = buildStartFrame(state, store);
   assert.ok(startFrame.start.urls.every(u => u.includes('/res/pet/fight/') || u.includes('/s2res/pet/fight/')), 'start.urls 应仅包含精灵动画 SWF');
-  assert.equal(startFrame.logsReset, true, 'start 帧应重置 FightUI 内置日志');
+  assert.equal(startFrame.logsReset, undefined, '帧数据不应再包含 logsReset 字段（清空日志改由 clearLogs() 调用）');
   assert.ok(startFrame.logs.some(l => l.includes('第 1 回合开始')), 'start 帧应注入引擎初始日志');
 
   const trickSkill = state.teams[0].active.skills.find(s => s.id === 10774);

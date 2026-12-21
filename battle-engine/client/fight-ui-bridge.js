@@ -22,6 +22,7 @@ export class FightUiBridge {
     this.mapVolume = 0;
     this.inputAllowed = true;
     this.pendingShowPetPanel = false;
+    this.pendingClearLogs = false;
     this.callbackName = null;
   }
 
@@ -143,13 +144,25 @@ export class FightUiBridge {
     }
   }
 
-  resetAndPlay(frames, { inputAllowed = true, showPetPanel = false } = {}) {
+  clearLogs() {
+    if (this.ready && !this.playing) {
+      this.pendingClearLogs = false;
+      this._callFlash('clearLogs');
+    } else {
+      this.pendingClearLogs = true;
+    }
+  }
+
+  resetAndPlay(frames, { inputAllowed = true, showPetPanel = false, clearLogs = false } = {}) {
     this.ensureMounted();
     this.queue = Array.isArray(frames) ? [...frames] : [];
     this.playing = false;
     this.activeVersion = null;
     this.inputAllowed = Boolean(inputAllowed);
     this.pendingShowPetPanel = Boolean(showPetPanel);
+    if (clearLogs) {
+      this.pendingClearLogs = true;
+    }
     this.onQueueChange?.({ playing: this.queue.length > 0, remaining: this.queue.length });
     if (this.ready) {
       this._pump();
@@ -169,12 +182,16 @@ export class FightUiBridge {
     }
   }
 
-  pushSnapshot(frame, { inputAllowed = true, showPetPanel = false } = {}) {
-    this.resetAndPlay(frame ? [frame] : [], { inputAllowed, showPetPanel });
+  pushSnapshot(frame, { inputAllowed = true, showPetPanel = false, clearLogs = false } = {}) {
+    this.resetAndPlay(frame ? [frame] : [], { inputAllowed, showPetPanel, clearLogs });
   }
 
   _pump() {
     if (!this.ready || this.playing) return;
+    if (this.pendingClearLogs) {
+      this.pendingClearLogs = false;
+      this._callFlash('clearLogs');
+    }
     if (this.queue.length === 0) {
       this._applyIdleControls();
       this.onQueueChange?.({ playing: false, remaining: 0 });

@@ -753,8 +753,6 @@ pub struct CompactFrame {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub smooth: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub logs_reset: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub logs: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anger_payment: Option<CompactAngerPayment>,
@@ -1349,7 +1347,6 @@ impl FightUiFrameEncoder {
         let mut frames = vec![CompactFrame {
             kind: "sync".to_string(),
             smooth: Some(1),
-            logs_reset: Some(true),
             logs: Some(logs),
             anger_payment: None,
             hp_changes: None,
@@ -1439,7 +1436,6 @@ impl FightUiFrameEncoder {
                     frames.push(CompactFrame {
                         kind: "switch".to_string(),
                         smooth: Some(2),
-                        logs_reset: None,
                         logs: if html_logs.is_empty() {
                             None
                         } else {
@@ -1526,7 +1522,6 @@ impl FightUiFrameEncoder {
                     frames.push(CompactFrame {
                         kind: "move".to_string(),
                         smooth: Some(1),
-                        logs_reset: None,
                         logs: if html_logs.is_empty() {
                             None
                         } else {
@@ -1570,7 +1565,6 @@ impl FightUiFrameEncoder {
                     frames.push(CompactFrame {
                         kind: "blocked".to_string(),
                         smooth: Some(1),
-                        logs_reset: None,
                         logs: if html_logs.is_empty() {
                             None
                         } else {
@@ -1636,7 +1630,6 @@ impl FightUiFrameEncoder {
                     frames.push(CompactFrame {
                         kind: "extraHp".to_string(),
                         smooth: Some(1),
-                        logs_reset: None,
                         logs: if html_logs.is_empty() {
                             None
                         } else {
@@ -1662,7 +1655,6 @@ impl FightUiFrameEncoder {
                         frames.push(CompactFrame {
                             kind: "sync".to_string(),
                             smooth: Some(1),
-                            logs_reset: None,
                             logs: if html_logs.is_empty() {
                                 None
                             } else {
@@ -1703,7 +1695,6 @@ impl FightUiFrameEncoder {
                             "sync".to_string()
                         },
                         smooth: Some(1),
-                        logs_reset: None,
                         logs: if html_logs.is_empty() {
                             None
                         } else {
@@ -1734,7 +1725,6 @@ impl FightUiFrameEncoder {
             frames.push(CompactFrame {
                 kind: "sync".to_string(),
                 smooth: Some(1),
-                logs_reset: None,
                 logs: None,
                 anger_payment: None,
                 hp_changes: None,

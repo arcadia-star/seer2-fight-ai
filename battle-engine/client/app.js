@@ -308,13 +308,13 @@ function getFightUiIdleOpts(state = engine?.getViewState()) {
   };
 }
 
-function syncFightUiSnapshot(smooth = 1, logs = null, { logsReset = false } = {}) {
+function syncFightUiSnapshot(smooth = 1, logs = null, { clearLogs = false } = {}) {
   if (!engine || ui.screen !== 'battle' || ui.viewMode !== 'fight-ui') return;
   const bridge = ensureFightUiBridge();
   const state = engine.getViewState();
   const swapSides = isFightUiSwapped();
   let frameLogs = logs;
-  if (logsReset && !frameLogs) {
+  if (clearLogs && !frameLogs) {
     frameLogs = formatEngineLogsToHtml(state.logs);
     engine.drainUnsyncedLogs?.();
   } else if (!frameLogs && typeof engine.drainUnsyncedLogs === 'function') {
@@ -322,8 +322,8 @@ function syncFightUiSnapshot(smooth = 1, logs = null, { logsReset = false } = {}
     if (unsynced.length) frameLogs = formatEngineLogsToHtml(unsynced);
   }
   bridge.pushSnapshot(
-    buildSnapshotFrame(state, configStore, { smooth, logs: frameLogs, logsReset, swapSides }),
-    getFightUiIdleOpts(state),
+    buildSnapshotFrame(state, configStore, { smooth, logs: frameLogs, swapSides }),
+    { ...getFightUiIdleOpts(state), clearLogs },
   );
 }
 
@@ -513,7 +513,7 @@ function startBattleFromSetup() {
   if (ui.viewMode === 'fight-ui') {
     const bridge = ensureFightUiBridge();
     const state = engine.getViewState();
-    bridge.resetAndPlay([buildStartFrame(state, configStore)], getFightUiIdleOpts(state));
+    bridge.resetAndPlay([buildStartFrame(state, configStore)], { ...getFightUiIdleOpts(state), clearLogs: true });
   }
 }
 
@@ -534,7 +534,7 @@ function enterReplay(replay, upToStep = null) {
   ui.selectedActions = { 1: null, 2: null };
   pickDefaultActions();
   render();
-  syncFightUiSnapshot(2, null, { logsReset: true });
+  syncFightUiSnapshot(2, null, { clearLogs: true });
 }
 
 function syncReplayToLive() {
@@ -1696,9 +1696,9 @@ document.body.addEventListener('click', (e) => {
       const bridge = ensureFightUiBridge();
       const state = engine.getViewState();
       if (!bridge.ready) {
-        bridge.resetAndPlay([buildStartFrame(state, configStore)], getFightUiIdleOpts(state));
+        bridge.resetAndPlay([buildStartFrame(state, configStore)], { ...getFightUiIdleOpts(state), clearLogs: true });
       } else {
-        syncFightUiSnapshot(2, null, { logsReset: true });
+        syncFightUiSnapshot(2, null, { clearLogs: true });
       }
     }
     return;

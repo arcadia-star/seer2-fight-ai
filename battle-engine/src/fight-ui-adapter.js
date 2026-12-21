@@ -534,18 +534,16 @@ export function buildStartFrame(state, configStore) {
       ],
     },
     data: arenaData,
-    logsReset: true,
     logs: initLogs.length
       ? initLogs
       : [`<font color='#38BDF8'>[对战演练]</font> <font color='#FFFFFF'>随机种子：${state.seed}，第 ${state.round} 回合开始</font>`],
   };
 }
 
-export function buildSnapshotFrame(state, configStore, { smooth = 1, logs = null, logsReset = false, swapSides = false } = {}) {
+export function buildSnapshotFrame(state, configStore, { smooth = 1, logs = null, swapSides = false } = {}) {
   return {
     data: buildArenaData(state, configStore, { swapSides }),
     smooth,
-    ...(logsReset ? { logsReset: true } : {}),
     ...(logs && logs.length ? { logs } : {}),
   };
 }
