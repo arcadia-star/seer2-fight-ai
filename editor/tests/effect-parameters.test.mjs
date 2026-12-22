@@ -73,8 +73,10 @@ function execute(effect, args, options = {}) {
         onBuffWrite: (target, id, field, value) => calls.push(['buffWrite', target, id, field, value]),
     });
     let weatherId = Number(String(options.weather || 0).replace(/^weather:/, ''));
-    const round = options.turn ?? (options.switched ? 3 : 1);
-    const previousRecords = Array.from({ length: options.streak || 0 }, (_, turn) => ({ round: round - 1, turn, movePid: pets.self.pid, skill: options.skillId || 0, hit: 1, damage: options.previousDamage ?? -1 }));
+    const streakLen = options.streak || 0;
+    const baseRound = options.turn ?? (options.switched ? 3 : 1);
+    const round = streakLen > 0 ? Math.max(baseRound, streakLen + 1) : baseRound;
+    const previousRecords = Array.from({ length: streakLen }, (_, idx) => ({ round: round - streakLen + idx, turn: 1, movePid: pets.self.pid, skill: options.skillId || 0, hit: 1, damage: options.previousDamage ?? -1 }));
     if (round > 1 && options.previousDamage !== undefined && !previousRecords.length) previousRecords.push({ round: round - 1, turn: 0, movePid: pets.self.pid, damage: options.previousDamage });
     if (options.switched && !options.firstUse && !previousRecords.some(record=>record.round>=2&&record.skill===(options.skillId||0))) previousRecords.push({round:2,turn:0,movePid:pets.self.pid,skill:options.skillId||0});
     const currentRecord = { round, turn: 1, movePid: pets.self.pid, skill: options.skillId || 0, hit: 1, combo: options.combo ?? 1, damage: options.damage ?? 100 };

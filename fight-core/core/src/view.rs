@@ -2,9 +2,9 @@ use crate::compiler::CompiledWorkspace;
 use crate::config::{CharacterCfg, ConfigFallback, DslConfigStore, SourceKind};
 use crate::engine::{BattleEngine, PetSetupSpec};
 use crate::model::{
-    ActiveSkillAction, ActionContextData, AttachBuffOpts, AttrModifierRecord, BattleAction,
+    ActiveSkillAction, ActionContextData, AttachBuffOpts, AttrModifierRecord, AttrOp, BattleAction,
     BattlePhase, DamageItem, ItemInst, LogEntry, NumVal, PetState, StatBlock, TurnRecord, Value,
-    make_source_label,
+    format_modifier_value, format_predicted_modifier_value, make_source_label,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -285,6 +285,10 @@ pub struct SkillAttrView {
     pub label: String,
     pub suffix: String,
     pub value: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_value: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_value: Option<i32>,
     pub base: i32,
     pub has_pending_lazy: bool,
     pub modifiers: Vec<AttrModifierRecord>,
@@ -319,6 +323,8 @@ pub struct BonusDamagePreviewView {
     pub channel: String,
     pub label: String,
     pub damage: i32,
+    pub min: i32,
+    pub max: i32,
     pub has_pending_lazy: bool,
     pub modifiers: Vec<AttrModifierRecord>,
 }
@@ -538,7 +544,8 @@ fn num_clean_f64(v: f64) -> NumVal {
 }
 
 struct DamagePreviewPipelineResult {
-    damage: i32,
+    damage_min: i32,
+    damage_max: i32,
     modifiers: Vec<AttrModifierRecord>,
     has_pending_lazy: bool,
 }
@@ -677,7 +684,7 @@ impl BattleEngine {
     pub fn inspect_skill_attrs(&mut self, pid: i32, skill_id: i32) -> BTreeMap<String, SkillAttrView> {
         let mut out = BTreeMap::new();
         for &(key, label, suffix) in SKILL_ATTR_META {
-            let res = self.read_skill_attr(pid, skill_id, key, false);
+            let res = self.read_skill_attr_preview(pid, skill_id, key);
             out.insert(
                 key.to_string(),
                 SkillAttrView {
@@ -685,6 +692,8 @@ impl BattleEngine {
                     label: label.to_string(),
                     suffix: suffix.to_string(),
                     value: res.value,
+                    min_value: res.min_value,
+                    max_value: res.max_value,
                     base: res.base,
                     has_pending_lazy: res.has_pending_lazy,
                     modifiers: res.modifiers,
@@ -697,20 +706,23 @@ impl BattleEngine {
     fn preview_damage_pipeline(
         &mut self,
         item: &DamageItem,
-        initial_amount: f64,
+        initial_min: f64,
+        initial_max: f64,
         action_context: ActionContextData,
         active_skill: ActiveSkillAction,
     ) -> DamagePreviewPipelineResult {
-        const PREVIEW_STAGES: [&str; 6] = [
+        const PREVIEW_STAGES: [&str; 7] = [
             "calculate",
+            "split",
             "immune",
             "nullify",
             "absorb",
             "shield",
             "survive",
         ];
-        let mut cur = initial_amount.max(0.0);
-        let mut raw_damage = cur;
+        let mut cur_min = initial_min.max(0.0);
+        let mut cur_max = initial_max.max(cur_min);
+        let mut raw_max = cur_max;
         let mut modifiers = Vec::new();
         let mut has_pending_lazy = false;
 
@@ -719,6 +731,15 @@ impl BattleEngine {
         let prev_active_skill = self.active_skill_for_action.replace(active_skill);
 
         for stage in PREVIEW_STAGES {
+            if stage == "split"
+                && (item.split != 0
+                    || matches!(
+                        item.channel.as_str(),
+                        "pure" | "buff" | "recoil" | "reflect"
+                    ))
+            {
+                continue;
+            }
             if matches!(stage, "nullify" | "absorb" | "shield")
                 && (matches!(item.channel.as_str(), "pure" | "buff" | "recoil")
                     || item.ignore_shield > 0)
@@ -737,8 +758,8 @@ impl BattleEngine {
                 reflected: item.reflected,
                 split: item.split,
                 base_damage: item.base_damage.floor() as i32,
-                raw_damage: raw_damage.floor() as i32,
-                damage: cur.floor() as i32,
+                raw_damage: raw_max.floor() as i32,
+                damage: cur_max.floor() as i32,
             };
             let cands = self.collect_damage_candidates_pub(item, stage);
             for cand in cands {
@@ -767,16 +788,32 @@ impl BattleEngine {
                     let cond_ok = match &reg.condition_fn {
                         Some(cf) => {
                             self.read_only_aborted = false;
-                            let v = self.run_closure_with_source_pub(
+                            let v_lo = self.run_closure_with_source_pub(
                                 &cand.source_obj,
                                 cf,
-                                vec![Value::Num(cur)],
+                                vec![Value::Num(cur_min)],
                             );
-                            if self.read_only_aborted {
+                            let ok_lo = if self.read_only_aborted {
                                 self.read_only_aborted = false;
                                 false
                             } else {
-                                v.is_truthy()
+                                v_lo.is_truthy()
+                            };
+                            if ok_lo || (cur_max - cur_min).abs() <= 1e-9 {
+                                ok_lo
+                            } else {
+                                self.read_only_aborted = false;
+                                let v_hi = self.run_closure_with_source_pub(
+                                    &cand.source_obj,
+                                    cf,
+                                    vec![Value::Num(cur_max)],
+                                );
+                                if self.read_only_aborted {
+                                    self.read_only_aborted = false;
+                                    false
+                                } else {
+                                    v_hi.is_truthy()
+                                }
                             }
                         }
                         None => true,
@@ -785,12 +822,80 @@ impl BattleEngine {
                         continue;
                     }
                     if reg.is_lazy {
+                        if let Some(pf) = reg.preview_fn.clone() {
+                            match self.eval_attr_preview_endpoints(
+                                &cand.source_obj,
+                                &pf,
+                                reg.op,
+                                cur_min,
+                                cur_max,
+                            ) {
+                                Some(Some((n_min, n_max, op_min, op_max, chance_opt))) => {
+                                    let before_min = cur_min;
+                                    let before_max = cur_max;
+                                    cur_min = n_min.max(0.0);
+                                    cur_max = n_max.max(cur_min);
+                                    let is_range = (op_max - op_min).abs() > 1e-9;
+                                    let (val_opt, vmin_opt, vmax_opt) = if is_range {
+                                        (
+                                            None,
+                                            Some(NumVal::display_operand(reg.op, op_min)),
+                                            Some(NumVal::display_operand(reg.op, op_max)),
+                                        )
+                                    } else {
+                                        (Some(NumVal::display_operand(reg.op, op_min)), None, None)
+                                    };
+                                    let formatted = format_predicted_modifier_value(
+                                        reg.op, val_opt, vmin_opt, vmax_opt, chance_opt,
+                                    );
+                                    modifiers.push(AttrModifierRecord {
+                                        op: reg.op.as_str().to_string(),
+                                        value: val_opt,
+                                        value_min: vmin_opt,
+                                        value_max: vmax_opt,
+                                        is_lazy: true,
+                                        settled: false,
+                                        predicted: Some(true),
+                                        chance: chance_opt,
+                                        active: true,
+                                        ok: Some(true),
+                                        reason: None,
+                                        is_clamp: None,
+                                        condition_passed: Some(true),
+                                        changed: Some(
+                                            (cur_min - before_min).abs() > 1e-9
+                                                || (cur_max - before_max).abs() > 1e-9,
+                                        ),
+                                        stage: Some(stage.to_string()),
+                                        source_kind: cand.block.source_kind.as_str().to_string(),
+                                        source_id: cand.block.source_id,
+                                        source_name: cand.block.source_name.clone(),
+                                        source_label,
+                                        description: reg.description.clone(),
+                                        formatted,
+                                    });
+                                    continue;
+                                }
+                                Some(None) => {
+                                    // Predicted inactive ({ ok: false }): skip cleanly without ?
+                                    continue;
+                                }
+                                None => {
+                                    // Preview aborted: fallback to ?
+                                }
+                            }
+                        }
                         has_pending_lazy = true;
+                        let formatted = format_modifier_value(reg.op, None, true, false);
                         modifiers.push(AttrModifierRecord {
                             op: reg.op.as_str().to_string(),
                             value: None,
+                            value_min: None,
+                            value_max: None,
                             is_lazy: true,
                             settled: false,
+                            predicted: None,
+                            chance: None,
                             active: true,
                             ok: None,
                             reason: None,
@@ -803,67 +908,141 @@ impl BattleEngine {
                             source_name: cand.block.source_name.clone(),
                             source_label,
                             description: reg.description.clone(),
-                            formatted: String::new(),
+                            formatted,
                         });
                         continue;
                     }
-                    let operand = match &reg.value_fn {
+                    let (n_min, n_max, op_lo, op_hi) = match &reg.value_fn {
                         Some(vf) => {
                             self.read_only_aborted = false;
-                            let v = self.run_closure_with_source_pub(
+                            let v_lo = self.run_closure_with_source_pub(
                                 &cand.source_obj,
                                 vf,
-                                vec![Value::Num(cur)],
+                                vec![Value::Num(cur_min)],
                             );
                             if self.read_only_aborted {
                                 self.read_only_aborted = false;
                                 continue;
                             }
-                            v.as_f64()
+                            let op_l = v_lo.as_f64();
+                            if !op_l.is_finite() {
+                                continue;
+                            }
+                            let op_h = if (cur_max - cur_min).abs() > 1e-9 {
+                                self.read_only_aborted = false;
+                                let v_hi = self.run_closure_with_source_pub(
+                                    &cand.source_obj,
+                                    vf,
+                                    vec![Value::Num(cur_max)],
+                                );
+                                if self.read_only_aborted {
+                                    self.read_only_aborted = false;
+                                    continue;
+                                }
+                                let h = v_hi.as_f64();
+                                if !h.is_finite() {
+                                    continue;
+                                }
+                                h
+                            } else {
+                                op_l
+                            };
+                            let out_lo = reg.op.apply(cur_min, op_l);
+                            let out_hi = reg.op.apply(cur_max, op_h);
+                            (
+                                out_lo.min(out_hi).max(0.0),
+                                out_lo.max(out_hi).max(0.0),
+                                op_l.min(op_h),
+                                op_l.max(op_h),
+                            )
                         }
-                        None => reg.amount.unwrap_or(0.0),
+                        None => {
+                            let operand = reg.amount.unwrap_or(0.0);
+                            if !operand.is_finite() {
+                                continue;
+                            }
+                            let (a, b) = reg.op.apply_range(cur_min, cur_max, operand, operand);
+                            (a.max(0.0), b.max(0.0), operand, operand)
+                        }
                     };
-                    if !operand.is_finite() {
-                        continue;
-                    }
-                    let before = cur;
-                    cur = reg.op.apply(cur, operand).max(0.0);
-                    let shown = NumVal::display_operand(reg.op, operand);
+                    let before_min = cur_min;
+                    let before_max = cur_max;
+                    cur_min = n_min;
+                    cur_max = n_max.max(cur_min);
+                    let is_range = (op_hi - op_lo).abs() > 1e-9;
+                    let (val_opt, vmin_opt, vmax_opt, formatted) = if is_range {
+                        let lo_n = NumVal::display_operand(reg.op, op_lo);
+                        let hi_n = NumVal::display_operand(reg.op, op_hi);
+                        let suffix = if matches!(reg.op, AttrOp::AddPct | AttrOp::SubPct) {
+                            "%"
+                        } else {
+                            ""
+                        };
+                        (
+                            None,
+                            Some(lo_n),
+                            Some(hi_n),
+                            format!(
+                                "{} {}~{}{}",
+                                reg.op.as_str(),
+                                lo_n.to_display_string(),
+                                hi_n.to_display_string(),
+                                suffix
+                            ),
+                        )
+                    } else {
+                        let shown = NumVal::display_operand(reg.op, op_lo);
+                        let fmt = format_modifier_value(reg.op, Some(shown), false, true);
+                        (Some(shown), None, None, fmt)
+                    };
                     modifiers.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
-                        value: Some(shown),
+                        value: val_opt,
+                        value_min: vmin_opt,
+                        value_max: vmax_opt,
                         is_lazy: false,
                         settled: true,
+                        predicted: None,
+                        chance: None,
                         active: true,
                         ok: None,
                         reason: None,
                         is_clamp: None,
                         condition_passed: Some(true),
-                        changed: Some((cur - before).abs() > 1e-9),
+                        changed: Some(
+                            (cur_min - before_min).abs() > 1e-9
+                                || (cur_max - before_max).abs() > 1e-9,
+                        ),
                         stage: Some(stage.to_string()),
                         source_kind: cand.block.source_kind.as_str().to_string(),
                         source_id: cand.block.source_id,
                         source_name: cand.block.source_name.clone(),
                         source_label,
                         description: reg.description.clone(),
-                        formatted: String::new(),
+                        formatted,
                     });
                 }
             }
             if stage == "calculate" {
-                raw_damage = cur.max(0.0);
-                if raw_damage <= 0.0 && !has_pending_lazy {
+                raw_max = cur_max.max(0.0);
+                if raw_max <= 0.0 && !has_pending_lazy {
                     self.current_damage_ctx = prev_dmg_ctx;
                     self.current_action = prev_action_ctx;
                     self.active_skill_for_action = prev_active_skill;
                     return DamagePreviewPipelineResult {
-                        damage: 0,
+                        damage_min: 0,
+                        damage_max: 0,
                         modifiers,
                         has_pending_lazy,
                     };
                 }
-            } else if cur <= 0.0 {
-                cur = 0.0;
+            } else {
+                if cur_min <= 0.0 {
+                    cur_min = 0.0;
+                }
+                if cur_max <= 0.0 {
+                    cur_max = 0.0;
+                }
             }
         }
 
@@ -871,8 +1050,11 @@ impl BattleEngine {
         self.current_action = prev_action_ctx;
         self.active_skill_for_action = prev_active_skill;
 
+        let d_min = cur_min.floor().max(0.0) as i32;
+        let d_max = cur_max.floor().max(0.0) as i32;
         DamagePreviewPipelineResult {
-            damage: cur.floor().max(0.0) as i32,
+            damage_min: d_min.min(d_max),
+            damage_max: d_min.max(d_max),
             modifiers,
             has_pending_lazy,
         }
@@ -909,8 +1091,20 @@ impl BattleEngine {
         let type1 = attrs.get("type1").map(|a| a.value).unwrap_or(sk_cfg.type1);
         let power_info = attrs.get("power");
         let combo_info = attrs.get("combo");
-        let power = power_info.map(|a| a.value).unwrap_or(0);
-        let combo = combo_info.map(|a| a.value).unwrap_or(1).max(1);
+        let power_min = power_info
+            .map(|a| a.min_value.unwrap_or(a.value))
+            .unwrap_or(0);
+        let power_max = power_info
+            .map(|a| a.max_value.unwrap_or(a.value))
+            .unwrap_or(0);
+        let combo_min = combo_info
+            .map(|a| a.min_value.unwrap_or(a.value))
+            .unwrap_or(1)
+            .max(1);
+        let combo_max = combo_info
+            .map(|a| a.max_value.unwrap_or(a.value))
+            .unwrap_or(1)
+            .max(1);
 
         let acc_info = attrs.get("accuracy");
         let acc_rate_info = attrs.get("accuracyRate");
@@ -984,7 +1178,7 @@ impl BattleEngine {
             category,
             pet_type: type1,
             ultimate: if category == 80 || category == 81 { 1 } else { 0 },
-            default_combo: combo,
+            default_combo: combo_min,
         };
         let active_skill = ActiveSkillAction {
             pid,
@@ -1034,24 +1228,28 @@ impl BattleEngine {
                 100.0
             };
             let level_rate = self_level * 8.0 / 10.0 + 4.0;
-            let base = (atk_val * (power as f64) / def_val.max(1.0) + 2.0) * level_rate / 100.0
-                * stab_rate
-                / 100.0
-                * type_rate
-                / 100.0;
+            let calc_base = |pw: i32| -> f64 {
+                (atk_val * (pw as f64) / def_val.max(1.0) + 2.0) * level_rate / 100.0
+                    * stab_rate
+                    / 100.0
+                    * type_rate
+                    / 100.0
+            };
+            let base_min = calc_base(power_min);
+            let base_max = calc_base(power_max);
 
-            let per_hit = |mult: f64| -> f64 {
-                let v = base * mult;
+            let per_hit = |b: f64, mult: f64| -> f64 {
+                let v = b * mult;
                 if type_rate > 0.0 {
                     v.max(1.0)
                 } else {
                     v
                 }
             };
-            let raw_min = per_hit(217.0 / 255.0) * (combo as f64);
-            let raw_max = per_hit(1.0) * (combo as f64);
-            let crit_raw_min = per_hit((217.0 / 255.0) * 2.0) * (combo as f64);
-            let crit_raw_max = per_hit(2.0) * (combo as f64);
+            let raw_min = per_hit(base_min, 217.0 / 255.0) * (combo_min as f64);
+            let raw_max = per_hit(base_max, 1.0) * (combo_max as f64);
+            let crit_raw_min = per_hit(base_min, (217.0 / 255.0) * 2.0) * (combo_min as f64);
+            let crit_raw_max = per_hit(base_max, 2.0) * (combo_max as f64);
 
             let hurt_cat = if category == 80 || category == 81 {
                 3
@@ -1082,39 +1280,29 @@ impl BattleEngine {
             let mut sample_res: Option<DamagePreviewPipelineResult> = None;
 
             if !guaranteed_crit {
-                let rmin = self.preview_damage_pipeline(
-                    &make_atk_item(raw_min, 0),
-                    raw_min,
-                    action_context.clone(),
-                    active_skill.clone(),
-                );
-                let rmax = self.preview_damage_pipeline(
+                let r = self.preview_damage_pipeline(
                     &make_atk_item(raw_max, 0),
+                    raw_min,
                     raw_max,
                     action_context.clone(),
                     active_skill.clone(),
                 );
-                normal_min = rmin.damage;
-                normal_max = rmax.damage;
-                sample_res = Some(rmax);
+                normal_min = r.damage_min;
+                normal_max = r.damage_max;
+                sample_res = Some(r);
             }
             if can_crit {
-                let rcmin = self.preview_damage_pipeline(
-                    &make_atk_item(crit_raw_min, combo),
+                let rc = self.preview_damage_pipeline(
+                    &make_atk_item(crit_raw_max, combo_max),
                     crit_raw_min,
-                    action_context.clone(),
-                    active_skill.clone(),
-                );
-                let rcmax = self.preview_damage_pipeline(
-                    &make_atk_item(crit_raw_max, combo),
                     crit_raw_max,
                     action_context.clone(),
                     active_skill.clone(),
                 );
-                crit_min = rcmin.damage;
-                crit_max = rcmax.damage;
+                crit_min = rc.damage_min;
+                crit_max = rc.damage_max;
                 if sample_res.is_none() {
-                    sample_res = Some(rcmax);
+                    sample_res = Some(rc);
                 }
             }
 
@@ -1180,14 +1368,17 @@ impl BattleEngine {
             let res = self.preview_damage_pipeline(
                 &bonus_item,
                 0.0,
+                0.0,
                 action_context.clone(),
                 active_skill.clone(),
             );
-            if res.damage > 0 || res.has_pending_lazy || !res.modifiers.is_empty() {
+            if res.damage_max > 0 || res.has_pending_lazy || !res.modifiers.is_empty() {
                 bonuses.push(BonusDamagePreviewView {
                     channel: ch.to_string(),
                     label: label.to_string(),
-                    damage: res.damage,
+                    damage: res.damage_min,
+                    min: res.damage_min,
+                    max: res.damage_max,
                     has_pending_lazy: res.has_pending_lazy,
                     modifiers: res.modifiers,
                 });

@@ -75,7 +75,7 @@ function callContext(code, cursor) {
 }
 
 function signature(def) {
-  if (def.code === CHANGE_ATTR_FUNCTION) return 'changeAttr(op, amount?, *, value?, lazy?, condition?, description?)';
+  if (def.code === CHANGE_ATTR_FUNCTION) return 'changeAttr(op, amount?, *, value?, lazy?, preview?, condition?, description?)';
   const params = (def.params || []).map((p) => p.key).join(',');
   return `${def.code}(${params})`;
 }
@@ -264,19 +264,22 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
       const optionDetails = {
         value: '只读回调：() => i32 或 (cur) => i32',
         lazy: hookCode === PET_ATTR_HOOK ? '⛔ #onPetAttr 中禁止使用 lazy 写回调' : '写回调：() => AttrResult 或 (cur) => AttrResult',
+        preview: hookCode === PET_ATTR_HOOK ? '⛔ #onPetAttr 中禁止使用 preview 回调' : '只读预览回调（配合 lazy）：() => AttrPreviewResult 或 (cur) => AttrPreviewResult',
         condition: '只读条件：() => boolean 或 (cur) => boolean',
         description: '条件文案：字符串',
       };
+      const hasLazy = used.has('lazy');
       for (const name of CHANGE_ATTR_NAMED_OPTIONS) {
         if (used.has(name)) continue;
         if (hasValueSource && (name === 'value' || name === 'lazy')) continue;
+        if (name === 'preview' && hasValueSource && !hasLazy) continue;
         push({
           label: name,
           insert: hasEquals ? name : name + ' = ',
           kind: 'param',
           group: 'changeAttr 命名参数',
           detail: optionDetails[name],
-          blocked: name === 'lazy' && hookCode === PET_ATTR_HOOK,
+          blocked: (name === 'lazy' || name === 'preview') && hookCode === PET_ATTR_HOOK,
         });
       }
       if (ctx.argIndex > 1) return { items: sortItems(items), start, end };

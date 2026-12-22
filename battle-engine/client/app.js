@@ -1095,8 +1095,15 @@ function renderModifierListItems(attrInfo) {
     let cls = 'active';
     let extraTag = '';
     if (mod.isLazy && !mod.settled) {
-      cls = mod.conditionPassed ? 'lazy-pending' : 'inactive';
-      extraTag = mod.conditionPassed ? 'Lazy 待结算' : '条件未满足 (Lazy)';
+      if (mod.predicted) {
+        cls = mod.active ? 'lazy-pending' : 'inactive';
+        extraTag = mod.active
+          ? (mod.chance != null ? `Lazy 概率预测 (${mod.chance}%)` : 'Lazy 预测')
+          : '预测未生效 (Lazy)';
+      } else {
+        cls = mod.conditionPassed ? 'lazy-pending' : 'inactive';
+        extraTag = mod.conditionPassed ? 'Lazy 待结算' : '条件未满足 (Lazy)';
+      }
     } else if (mod.isLazy && mod.settled) {
       cls = mod.ok ? 'lazy-settled' : 'inactive';
       extraTag = mod.ok ? '已结算' : `结算未生效${mod.reason ? `(${mod.reason})` : ''}`;
@@ -1611,7 +1618,10 @@ function renderSkillCard(team, pet, sk, state) {
           parts.push(`伤害 ${rng}${critRng}${q}`);
         }
         for (const b of dp.bonuses || []) {
-          const v = (b.hasPendingLazy && b.damage === 0) ? '?' : `${b.damage}${b.hasPendingLazy ? '?' : ''}`;
+          const bMin = b.min ?? b.damage ?? 0;
+          const bMax = b.max ?? b.damage ?? 0;
+          const bRng = bMin === bMax ? `${bMin}` : `${bMin}~${bMax}`;
+          const v = (b.hasPendingLazy && bMax === 0) ? '?' : `${bRng}${b.hasPendingLazy ? '?' : ''}`;
           parts.push(`附加${b.label} ${v}`);
         }
         return parts.length ? `<div class="skill-card-tips" style="color:#fb923c;font-family:var(--mono)">预估：${esc(parts.join(' · '))}</div>` : '';
@@ -1620,13 +1630,15 @@ function renderSkillCard(team, pet, sk, state) {
       <div class="skill-attrs-bar">
         ${visibleAttrKeys.map(k => {
           const a = sk.attrs[k];
-          const changed = a.value !== a.base;
+          const isRange = a.minValue != null && a.maxValue != null && a.minValue !== a.maxValue;
+          const valDisp = isRange ? `${a.minValue}~${a.maxValue}${a.suffix}` : `${a.value}${a.suffix}`;
+          const changed = a.value !== a.base || isRange;
           const isExp = manuallyExpandedAttr === k;
           const cls = `${isExp ? 'expanded' : ''} ${a.hasPendingLazy ? 'has-lazy' : changed ? 'changed' : ''}`;
           return `
             <span class="attr-chip ${cls}" data-expand-skill-attr="${team}:${sk.id}:${k}" title="点击查看 ${esc(a.label)} 完整计算明细">
               <span class="attr-chip-label">${esc(a.label)}</span>
-              <strong>${a.value}${a.suffix}</strong>
+              <strong>${valDisp}</strong>
               ${a.hasPendingLazy ? '<span class="attr-chip-lazy-mark">?</span>' : ''}
             </span>
           `;
@@ -1637,9 +1649,11 @@ function renderSkillCard(team, pet, sk, state) {
         <div class="inline-mods">
           ${autoBreakdownKeys.map(k => {
             const a = sk.attrs[k];
+            const isRange = a.minValue != null && a.maxValue != null && a.minValue !== a.maxValue;
+            const valDisp = isRange ? `${a.minValue}~${a.maxValue}${a.suffix}` : `${a.value}${a.suffix}`;
             return `
               <div class="inline-mod-group">
-                <div class="inline-mod-group-title">${esc(a.label)}（当前 ${a.value}${a.suffix}${a.hasPendingLazy ? '，含未结算 Lazy' : ''}）</div>
+                <div class="inline-mod-group-title">${esc(a.label)}（当前 ${valDisp}${a.hasPendingLazy ? '，含未结算 Lazy' : ''}）</div>
                 <ul class="breakdown-list">${renderModifierListItems(a)}</ul>
               </div>
             `;

@@ -49,8 +49,10 @@ function simulate(id,options={}){
     const marks=structuredClone(options.marks||{}),record=new Map(),levels={},rolls=[],ranges=[];
     const context={...baseContext,skill:{id,vars:{},[Symbol.toPrimitive]:()=>'skill'}};
     const attributes={power:100,combo:1,criticalPct:0,priority:0,hitPct:100,anger:20,...options.attributes};
-    const round=options.turn??(options.switched?3:1);
-    const previousRecords=Array.from({length:options.hitStreak??options.useStreak??0},(_,turn)=>({round:round-1,turn,movePid:pets.self.pid,skill:id,hit:1,damage:options.previousDamage??-1}));
+    const streakLen=options.hitStreak??options.useStreak??0;
+    const baseRound=options.turn??(options.switched?3:1);
+    const round=streakLen>0?Math.max(baseRound,streakLen+1):baseRound;
+    const previousRecords=Array.from({length:streakLen},(_,idx)=>({round:round-streakLen+idx,turn:1,movePid:pets.self.pid,skill:id,hit:1,damage:options.previousDamage??-1}));
     if(round>1&&options.previousDamage!==undefined&&!previousRecords.length)previousRecords.push({round:round-1,turn:0,movePid:pets.self.pid,damage:options.previousDamage});
     if(options.switched&&!options.firstUse&&!previousRecords.some(record=>record.round>=2&&record.skill===id))previousRecords.push({round:2,turn:0,movePid:pets.self.pid,skill:id});
     let attrName='power',dealt=options.damage??100;

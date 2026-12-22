@@ -388,6 +388,11 @@
           "options": []
         },
         {
+          "key": "preview",
+          "type": "default",
+          "options": []
+        },
+        {
           "key": "condition",
           "type": "default",
           "options": []
@@ -554,9 +559,14 @@
           "key": "pid",
           "type": "default",
           "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "default",
+          "options": []
         }
       ],
-      "implementation": "let count = 0;\nlet skillId = 0;\nfor (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.movePid != $pid) {\n        continue;\n    }\n    if (count == 0) {\n        skillId = record.skill;\n    }\n    if (record.skill != skillId || record.hit <= 0) {\n        return count;\n    }\n    count += 1;\n}\nreturn count;"
+      "implementation": "let count = 0;\nlet expectedRound = arena.round - 1;\nfor (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid != $pid) {\n        continue;\n    }\n    if (record.round != expectedRound || record.skill != $skillId || record.hit <= 0) {\n        return count;\n    }\n    count += 1;\n    expectedRound -= 1;\n}\nreturn count;"
     },
     {
       "key": "countConsecutiveUses",
@@ -565,9 +575,14 @@
           "key": "pid",
           "type": "default",
           "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "default",
+          "options": []
         }
       ],
-      "implementation": "let count = 0;\nlet skillId = 0;\nfor (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.movePid != $pid) {\n        continue;\n    }\n    if (count == 0) {\n        skillId = record.skill;\n    }\n    if (record.skill != skillId) {\n        return count;\n    }\n    count += 1;\n}\nreturn count;"
+      "implementation": "let count = 0;\nlet expectedRound = arena.round - 1;\nfor (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid != $pid) {\n        continue;\n    }\n    if (record.round != expectedRound || record.skill != $skillId || record.hit < 0) {\n        return count;\n    }\n    count += 1;\n    expectedRound -= 1;\n}\nreturn count;"
     },
     {
       "key": "currentTurnCombo",
@@ -1001,7 +1016,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, lazy = () => ({ ok: true, value: randRange($N, $M) }), condition = () => oppo.hasBuff($X));"
+          "code": "changeAttr(add, lazy = () => ({ ok: true, value: randRange($N, $M) }), preview = () => ({ ok: true, min: $N, max: $M }), condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -1657,7 +1672,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    return rand100($R) ? { ok: true, value: $N } : { ok: false };\n}, condition = () => oppo.hasBuff($X));"
+          "code": "changeAttr(set, lazy = () => {\n    return rand100($R) ? { ok: true, value: $N } : { ok: false };\n}, preview = () => ({ ok: true, value: $N, chance: $R }), condition = () => oppo.hasBuff($X));"
         }
       ]
     },
@@ -2695,7 +2710,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, lazy = () => ({ ok: true, value: randRange($N, $M) }));"
+          "code": "changeAttr(add, lazy = () => ({ ok: true, value: randRange($N, $M) }), preview = () => ({ ok: true, min: $N, max: $M }));"
         }
       ]
     },
@@ -3342,7 +3357,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => ({ ok: true, value: randRange($N, $M) }));"
+          "code": "changeAttr(set, lazy = () => ({ ok: true, value: randRange($N, $M) }), preview = () => ({ ok: true, min: $N, max: $M }));"
         }
       ]
     },
@@ -4002,7 +4017,7 @@
             "target": "this",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n}, preview = () => {\n    const n = oppo.buff($X).count;\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n});"
         }
       ]
     },
@@ -4036,7 +4051,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n}, preview = () => {\n    const n = oppo.buff($X).count;\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n});"
         }
       ]
     },
@@ -4070,7 +4085,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n}, preview = () => {\n    const n = oppo.buff($X).count;\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n});"
         }
       ]
     },
@@ -4095,7 +4110,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const anger = self.anger;\n    self.anger = 0;\n    return { ok: true, value: anger };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const anger = self.anger;\n    self.anger = 0;\n    return { ok: true, value: anger };\n}, preview = () => {\n    const anger = max(self.anger - self.skill(currentAction.id).anger, 0);\n    return anger > 0 ? { ok: true, value: anger } : { ok: false };\n});"
         }
       ]
     },
@@ -4168,7 +4183,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n}, preview = () => {\n    const n = self.buff($X).count;\n    return n > 0 ? { ok: true, value: $A*n } : { ok: false };\n});"
         }
       ]
     },
@@ -4238,7 +4253,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, lazy = () => ({ ok: true, value: self.consumeBuff($X) }));"
+          "code": "changeAttr(add, lazy = () => ({ ok: true, value: self.consumeBuff($X) }), preview = () => {\n    const n = self.buff($X).count > 0 ? self.buff($X).count : self.buff($X).point;\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n});"
         }
       ]
     },
@@ -5747,7 +5762,7 @@
             "target": "this",
             "attr": "anger"
           },
-          "code": "changeAttr(set, lazy = () => {\n    return rand100($R) ? { ok: true, value: 0 } : { ok: false };\n}, condition = () => !hasActedThisRound(oppo.pid));"
+          "code": "changeAttr(set, lazy = () => {\n    return rand100($R) ? { ok: true, value: 0 } : { ok: false };\n}, preview = () => ({ ok: true, value: 0, chance: $R }), condition = () => !hasActedThisRound(oppo.pid));"
         }
       ]
     },
@@ -5803,7 +5818,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, lazy = () => {\n    if (oppo.consumeBuff($X) > 0) {\n        return { ok: true, value: $N };\n    }\n    return { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    if (oppo.consumeBuff($X) > 0) {\n        return { ok: true, value: $N };\n    }\n    return { ok: false };\n}, preview = () => oppo.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -5980,7 +5995,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, lazy = () => {\n    if (oppo.consumeBuff($X, count = $A) > 0) {\n        return { ok: true, value: $N };\n    }\n    return { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    if (oppo.consumeBuff($X, count = $A) > 0) {\n        return { ok: true, value: $N };\n    }\n    return { ok: false };\n}, preview = () => $A > 0 && oppo.buff($X).count >= $A ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6111,7 +6126,7 @@
             "target": "this",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => self.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6137,7 +6152,7 @@
             "target": "this",
             "attr": "critical"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: 1 } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: 1 } : { ok: false };\n}, preview = () => self.hasBuff($X) ? { ok: true, value: 1 } : { ok: false });"
         }
       ]
     },
@@ -6170,7 +6185,7 @@
             "channel": "fixed",
             "stage": "calculate"
           },
-          "code": "changeAttr(add, lazy = () => {\n    if (self.consumeBuff($X) > 0) {\n        return { ok: true, value: $N };\n    }\n    return { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    if (self.consumeBuff($X) > 0) {\n        return { ok: true, value: $N };\n    }\n    return { ok: false };\n}, preview = () => self.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6201,7 +6216,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => self.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6263,7 +6278,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => self.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6294,7 +6309,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(mul, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => self.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6325,7 +6340,7 @@
             "target": "this",
             "attr": "priority"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => self.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6363,7 +6378,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, lazy = () => {\n    if (self.consumeBuff($X, point = $A) > 0) {\n        return { ok: false };\n    }\n    return { ok: true, value: $N };\n});"
+          "code": "changeAttr(subPct, lazy = () => {\n    if (self.consumeBuff($X, point = $A) > 0) {\n        return { ok: false };\n    }\n    return { ok: true, value: $N };\n}, preview = () => $A > 0 && self.buff($X).point >= $A ? { ok: false } : { ok: true, value: $N });"
         }
       ]
     },
@@ -6399,7 +6414,7 @@
             "target": "this",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => $A > 0 && self.buff($X).count >= $A ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6430,7 +6445,7 @@
             "target": "this",
             "attr": "accuracy"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: 1 } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: 1 } : { ok: false };\n}, preview = () => $A > 0 && self.buff($X).count >= $A ? { ok: true, value: 1 } : { ok: false });"
         }
       ]
     },
@@ -6466,7 +6481,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => $A > 0 && self.buff($X).count >= $A ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6615,7 +6630,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => $A > 0 && self.buff($X).count >= $A ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6651,7 +6666,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(mul, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => $A > 0 && self.buff($X).count >= $A ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -6687,7 +6702,7 @@
             "target": "this",
             "attr": "priority"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.consumeBuff($X, count = $A);\n    return n > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => $A > 0 && self.buff($X).count >= $A ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -7244,7 +7259,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let amount = $A;\nif (countConsecutiveUses(self.pid) >= 2) {\n    amount = amount / 2;\n}\nself.hp += amount;"
+          "code": "let amount = $A;\nif (countConsecutiveUses(self.pid, skill.id) >= 1) {\n    amount = amount / 2;\n}\nself.hp += amount;"
         }
       ]
     },
@@ -7275,7 +7290,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let amount = self.mhp * $A / $B;\nif (countConsecutiveUses(self.pid) >= 2) {\n    amount = amount / 2;\n}\nself.hp += amount;"
+          "code": "let amount = self.mhp * $A / $B;\nif (countConsecutiveUses(self.pid, skill.id) >= 1) {\n    amount = amount / 2;\n}\nself.hp += amount;"
         }
       ]
     },
@@ -8650,7 +8665,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    return rand100($R) ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    return rand100($R) ? { ok: true, value: $N } : { ok: false };\n}, preview = () => ({ ok: true, value: $N, chance: $R }));"
         }
       ]
     },
@@ -8893,7 +8908,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (countConsecutiveHits(self.pid) >= 2) {\n    oppo.spdStage -= $N;\n}"
+          "code": "if (countConsecutiveHits(self.pid, skill.id) >= 1) {\n    oppo.spdStage -= $N;\n}"
         }
       ]
     },
@@ -9012,7 +9027,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (countConsecutiveHits(self.pid) >= 2) {\n    oppo.defStage -= $N;\n}"
+          "code": "if (countConsecutiveHits(self.pid, skill.id) >= 1) {\n    oppo.defStage -= $N;\n}"
         }
       ]
     },
@@ -9351,7 +9366,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, lazy = () => {\n    if (rand100($R)) {\n        return { ok: true, value: $N };\n    }\n    return { ok: false };\n});"
+          "code": "changeAttr(addPct, lazy = () => {\n    if (rand100($R)) {\n        return { ok: true, value: $N };\n    }\n    return { ok: false };\n}, preview = () => ({ ok: true, value: $N, chance: $R }));"
         }
       ]
     },
@@ -9384,7 +9399,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, value = () => $A * min(countConsecutiveHits(self.pid), $B), condition = () => countConsecutiveHits(self.pid) > 0);"
+          "code": "changeAttr(addPct, value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B), condition = () => countConsecutiveHits(self.pid, skill.id) > 0);"
         }
       ]
     },
@@ -9477,7 +9492,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (countConsecutiveUses(self.pid) <= 1) {\n    self.attachBuff($N);\n}"
+          "code": "if (countConsecutiveUses(self.pid, skill.id) == 0) {\n    self.attachBuff($N);\n}"
         }
       ]
     },
@@ -9586,7 +9601,7 @@
             "target": "this",
             "attr": "accuracyRate"
           },
-          "code": "changeAttr(add, $N, condition = () => countConsecutiveUses(self.pid) >= 2);"
+          "code": "changeAttr(add, $N, condition = () => countConsecutiveUses(self.pid, skill.id) >= 1);"
         }
       ]
     },
@@ -10363,7 +10378,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(\n    add,\n    value = () => $A * min(countConsecutiveHits(self.pid), $B),\n    condition = () => countConsecutiveHits(self.pid) > 0\n);"
+          "code": "changeAttr(\n    add,\n    value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B),\n    condition = () => countConsecutiveHits(self.pid, skill.id) > 0\n);"
         }
       ]
     },
@@ -10394,7 +10409,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(add, value = () => $A * min(countConsecutiveUses(self.pid), $B));"
+          "code": "changeAttr(\n    add,\n    value = () => $A * min(countConsecutiveUses(self.pid, skill.id), $B),\n    condition = () => countConsecutiveUses(self.pid, skill.id) > 0\n);"
         }
       ]
     },
@@ -10477,7 +10492,7 @@
             "target": "this",
             "attr": "criticalRate"
           },
-          "code": "changeAttr(\n    add,\n    value = () => $A * min(countConsecutiveHits(self.pid), $B),\n    condition = () => countConsecutiveHits(self.pid) > 0\n);"
+          "code": "changeAttr(\n    add,\n    value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B),\n    condition = () => countConsecutiveHits(self.pid, skill.id) > 0\n);"
         }
       ]
     },
@@ -10574,7 +10589,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(\n    add,\n    value = () => $A * min(countConsecutiveHits(self.pid), $B),\n    condition = () => countConsecutiveHits(self.pid) > 0\n);"
+          "code": "changeAttr(\n    add,\n    value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B),\n    condition = () => countConsecutiveHits(self.pid, skill.id) > 0\n);"
         }
       ]
     },
@@ -11085,7 +11100,7 @@
             "target": "this",
             "attr": "accuracy"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: 1 };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: 1 };\n}, preview = () => oppo.hasBuff($Y) || oppo.hasBuff($X) ? { ok: true, value: 1 } : { ok: false });"
         }
       ]
     },
@@ -11126,7 +11141,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: randRange($N,$M) };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: randRange($N,$M) };\n}, preview = () => oppo.hasBuff($Y) || oppo.hasBuff($X) ? { ok: true, min: $N, max: $M } : { ok: false });"
         }
       ]
     },
@@ -11162,7 +11177,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
+          "code": "changeAttr(mul, lazy = () => {\n    const n = oppo.hasBuff($Y) ? 1 : oppo.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n}, preview = () => oppo.hasBuff($Y) || oppo.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -11198,7 +11213,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
+          "code": "changeAttr(mul, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n}, preview = () => self.hasBuff($Y) || self.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -11282,7 +11297,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(mul, lazy = () => {\n    const a1 = oppo.hasBuff($X);\n    const a2 = oppo.hasBuff($Y);\n    const b1 = self.hasBuff($Z);\n    const b2 = self.hasBuff($W);\n    if (!(a1 || a2) || !(b1 || b2)) return { ok: false };\n    if (!a2) oppo.consumeBuff($X);\n    if (!b2) self.consumeBuff($Z);\n    return { ok: true, value: $N };\n}, condition = () => (oppo.hasBuff($Y) || oppo.hasBuff($X)) && (self.hasBuff($W) || self.hasBuff($Z)));"
+          "code": "changeAttr(mul, lazy = () => {\n    const a1 = oppo.hasBuff($X);\n    const a2 = oppo.hasBuff($Y);\n    const b1 = self.hasBuff($Z);\n    const b2 = self.hasBuff($W);\n    if (!(a1 || a2) || !(b1 || b2)) return { ok: false };\n    if (!a2) oppo.consumeBuff($X);\n    if (!b2) self.consumeBuff($Z);\n    return { ok: true, value: $N };\n}, preview = () => ({ ok: true, value: $N }), condition = () => (oppo.hasBuff($Y) || oppo.hasBuff($X)) && (self.hasBuff($W) || self.hasBuff($Z)));"
         }
       ]
     },
@@ -11365,7 +11380,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: $N };\n}, preview = () => self.hasBuff($Y) || self.hasBuff($X) ? { ok: true, value: $N } : { ok: false });"
         }
       ]
     },
@@ -11468,7 +11483,7 @@
             "target": "this",
             "attr": "accuracy"
           },
-          "code": "changeAttr(add, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: 1 };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: 1 };\n}, preview = () => self.hasBuff($Y) || self.hasBuff($X) ? { ok: true, value: 1 } : { ok: false });"
         }
       ]
     },
@@ -11545,7 +11560,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: randRange($N, $M) };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($Y) ? 1 : self.consumeBuff($X);\n    if (n <= 0) return { ok: false };\n    return { ok: true, value: randRange($N, $M) };\n}, preview = () => self.hasBuff($Y) || self.hasBuff($X) ? { ok: true, min: $N, max: $M } : { ok: false });"
         }
       ]
     },
@@ -11724,7 +11739,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($X) ? randRange($C, $D) : randRange($A, $B);\n    return { ok: true, value: n };\n}, condition = () => self.hasBuff($X) || self.hasBuff($Y));"
+          "code": "changeAttr(set, lazy = () => {\n    const n = self.hasBuff($X) ? randRange($C, $D) : randRange($A, $B);\n    return { ok: true, value: n };\n}, preview = () => self.hasBuff($X) ? { ok: true, min: $C, max: $D } : { ok: true, min: $A, max: $B }, condition = () => self.hasBuff($X) || self.hasBuff($Y));"
         }
       ]
     },
@@ -12252,7 +12267,7 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(\n    sub,\n    value = () => min((countConsecutiveHits(self.pid) - 1) * $A, $B),\n    condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid) > 1\n);"
+          "code": "changeAttr(\n    sub,\n    value = () => min(countConsecutiveHits(self.pid, skill.id) * $A, $B),\n    condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid, skill.id) > 0\n);"
         }
       ]
     },
@@ -12297,7 +12312,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (!self.hasBuff($X)) {\n    let streak = countConsecutiveHits(self.pid) - 1;\n    if (streak > 0) {\n        let remaining = max($B - self.buff($N).value, 0);\n        self.attachBuff($N, value = min(streak * $A, remaining), valueOp = add);\n    }\n}"
+          "code": "if (!self.hasBuff($X)) {\n    let streak = countConsecutiveHits(self.pid, skill.id);\n    if (streak > 0) {\n        let remaining = max($B - self.buff($N).value, 0);\n        self.attachBuff($N, value = min(streak * $A, remaining), valueOp = add);\n    }\n}"
         }
       ]
     },
@@ -12337,7 +12352,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(\n    sub,\n    value = () => $A * min(countConsecutiveHits(self.pid) - 1, $B),\n    condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid) > 1\n);"
+          "code": "changeAttr(\n    sub,\n    value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B),\n    condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid, skill.id) > 0\n);"
         }
       ]
     },
@@ -12410,7 +12425,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => $A * min(countConsecutiveHits(self.pid) - 1, $B), condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid) > 1);"
+          "code": "changeAttr(subPct, value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B), condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid, skill.id) > 0);"
         }
       ]
     },
@@ -12610,7 +12625,7 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(set, lazy = () => {\n    const rate = $R + self.buff($X).value + (self.hasEmblem($Y) ? $A : 0);\n    return rand100(rate) ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(set, lazy = () => {\n    const rate = $R + self.buff($X).value + (self.hasEmblem($Y) ? $A : 0);\n    return rand100(rate) ? { ok: true, value: $N } : { ok: false };\n}, preview = () => ({\n    ok: true,\n    value: $N,\n    chance: $R + self.buff($X).value + (self.hasEmblem($Y) ? $A : 0),\n}));"
         }
       ]
     },
@@ -14927,7 +14942,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = min(cur, max(buff.point, 0));\n    if (amount <= 0) return { ok: false };\n    const n = self.consumeBuff(buff.id, point = amount);\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n});"
+          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = min(cur, max(buff.point, 0));\n    if (amount <= 0) return { ok: false };\n    const n = self.consumeBuff(buff.id, point = amount);\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n}, preview = (cur) => {\n    const amount = min(cur, max(buff.point, 0));\n    return amount > 0 ? { ok: true, value: amount } : { ok: false };\n});"
         }
       ]
     },
@@ -15414,7 +15429,7 @@
             "channel": "any",
             "stage": "absorb"
           },
-          "code": "changeAttr(final, lazy = (cur) => {\n    const divisor = oppo.hasBuff($X) ? $A : 4;\n    self.hp += cur * $N / divisor;\n    return { ok: true, value: 0 };\n});"
+          "code": "changeAttr(final, lazy = (cur) => {\n    const divisor = oppo.hasBuff($X) ? $A : 4;\n    self.hp += cur * $N / divisor;\n    return { ok: true, value: 0 };\n}, preview = () => ({ ok: true, value: 0 }));"
         }
       ]
     },
@@ -15458,7 +15473,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "if (eventDamage.category == hurtCategory:1) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = min(cur, max(buff.point, 0));\n        if (amount <= 0) return { ok: false };\n        const n = self.consumeBuff(buff.id, point = amount);\n        return n > 0 ? { ok: true, value: n } : { ok: false };\n    });\n}"
+          "code": "if (eventDamage.category == hurtCategory:1) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = min(cur, max(buff.point, 0));\n        if (amount <= 0) return { ok: false };\n        const n = self.consumeBuff(buff.id, point = amount);\n        return n > 0 ? { ok: true, value: n } : { ok: false };\n    }, preview = (cur) => {\n        const amount = min(cur, max(buff.point, 0));\n        return amount > 0 ? { ok: true, value: amount } : { ok: false };\n    });\n}"
         }
       ],
       "conditions": [
@@ -15525,7 +15540,7 @@
             "channel": "any",
             "stage": "split"
           },
-          "code": "changeAttr(sub, lazy = (cur) => {\n    const half = cur / 2;\n    if (half <= 0) return { ok: false };\n    splitHurt(self, half);\n    return { ok: true, value: half };\n});"
+          "code": "changeAttr(sub, lazy = (cur) => {\n    const half = cur / 2;\n    if (half <= 0) return { ok: false };\n    splitHurt(self, half);\n    return { ok: true, value: half };\n}, preview = (cur) => {\n    const half = cur / 2;\n    return half > 0 ? { ok: true, value: half } : { ok: false };\n});"
         }
       ],
       "group": "shield"
@@ -15554,7 +15569,7 @@
             "target": "self",
             "attr": "priority"
           },
-          "code": "changeAttr(add, lazy = () => {\n    if (!rand100($R)) return { ok: false };\n    return self.consumeBuff(buff.id, count = 1) > 0 ? { ok: true, value: $N } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    if (!rand100($R)) return { ok: false };\n    return self.consumeBuff(buff.id, count = 1) > 0 ? { ok: true, value: $N } : { ok: false };\n}, preview = () => buff.count >= 1 ? { ok: true, value: $N, chance: $R } : { ok: false });"
         }
       ],
       "conditions": [
@@ -15682,7 +15697,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(addPct, lazy = () => {\n    if (self.consumeBuff(buff.id, count = $C) <= 0) return { ok: false };\n    return { ok: true, value: self.hasBuff($X) ? $B : $A };\n});"
+          "code": "changeAttr(addPct, lazy = () => {\n    if (self.consumeBuff(buff.id, count = $C) <= 0) return { ok: false };\n    return { ok: true, value: self.hasBuff($X) ? $B : $A };\n}, preview = () => $C > 0 && buff.count >= $C ? { ok: true, value: self.hasBuff($X) ? $B : $A } : { ok: false });"
         }
       ]
     },
@@ -15789,7 +15804,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "if ($A > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const anger = min(max(self.anger, 0), cur / $A);\n        if (anger <= 0) return { ok: false };\n        self.anger -= anger;\n        return { ok: true, value: anger * $A };\n    });\n}"
+          "code": "if ($A > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const anger = min(max(self.anger, 0), cur / $A);\n        if (anger <= 0) return { ok: false };\n        self.anger -= anger;\n        return { ok: true, value: anger * $A };\n    }, preview = (cur) => {\n        const anger = min(max(self.anger, 0), cur / $A);\n        return anger > 0 ? { ok: true, value: anger * $A } : { ok: false };\n    });\n}"
         }
       ],
       "values": {
@@ -15847,7 +15862,7 @@
             "channel": "any",
             "stage": "absorb"
           },
-          "code": "changeAttr(final, lazy = (cur) => {\n    self.hp += min(cur * $N / $M, $L);\n    return { ok: true, value: 0 };\n});"
+          "code": "changeAttr(final, lazy = (cur) => {\n    self.hp += min(cur * $N / $M, $L);\n    return { ok: true, value: 0 };\n}, preview = () => ({ ok: true, value: 0 }));"
         }
       ]
     },
@@ -15934,7 +15949,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "if (eventDamage.category == hurtCategory:1 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        reflectHurt(amount);\n        return { ok: true, value: amount };\n    });\n}"
+          "code": "if (eventDamage.category == hurtCategory:1 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        reflectHurt(amount);\n        return { ok: true, value: amount };\n    }, preview = (cur) => {\n        const amount = cur * $N / 100;\n        return amount > 0 ? { ok: true, value: amount } : { ok: false };\n    });\n}"
         }
       ]
     },
@@ -15962,7 +15977,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "if (eventDamage.category == hurtCategory:2 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        reflectHurt(amount);\n        return { ok: true, value: amount };\n    });\n}"
+          "code": "if (eventDamage.category == hurtCategory:2 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        reflectHurt(amount);\n        return { ok: true, value: amount };\n    }, preview = (cur) => {\n        const amount = cur * $N / 100;\n        return amount > 0 ? { ok: true, value: amount } : { ok: false };\n    });\n}"
         }
       ]
     },
@@ -16124,7 +16139,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = min(cur, max(buff.point, 0));\n    if (amount <= 0) return { ok: false };\n    const n = self.consumeBuff(buff.id, point = amount);\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n});"
+          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = min(cur, max(buff.point, 0));\n    if (amount <= 0) return { ok: false };\n    const n = self.consumeBuff(buff.id, point = amount);\n    return n > 0 ? { ok: true, value: n } : { ok: false };\n}, preview = (cur) => {\n    const amount = min(cur, max(buff.point, 0));\n    return amount > 0 ? { ok: true, value: amount } : { ok: false };\n});"
         }
       ]
     },
@@ -17908,7 +17923,7 @@
             "op": "add",
             "phase": "before"
           },
-          "code": "changeAttr(mul, lazy = () => rand100($R) ? { ok: true, value: $N } : { ok: false });"
+          "code": "changeAttr(mul, lazy = () => rand100($R) ? { ok: true, value: $N } : { ok: false }, preview = () => ({ ok: true, value: $N, chance: $R }));"
         }
       ]
     },
@@ -32808,7 +32823,7 @@
             "target": "this",
             "attr": "priority"
           },
-          "code": "changeAttr(add, lazy = () => {\n    if (skill.vars.round != arena.round) {\n        skill.vars.round = arena.round;\n        skill.vars.trick = randRange(1, 4);\n    }\n    return skill.vars.trick == 3 ? { ok: true, value: 1 } : { ok: false };\n});"
+          "code": "changeAttr(add, lazy = () => {\n    if (skill.vars.round != arena.round) {\n        skill.vars.round = arena.round;\n        skill.vars.trick = randRange(1, 4);\n    }\n    return skill.vars.trick == 3 ? { ok: true, value: 1 } : { ok: false };\n}, preview = () => skill.vars.round == arena.round ? (skill.vars.trick == 3 ? { ok: true, value: 1 } : { ok: false }) : { ok: true, value: 1, chance: 25 });"
         },
         {
           "hook": "onSkillDefault",

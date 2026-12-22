@@ -45,6 +45,14 @@ for (const code of [
   'changeAttr(add, 10, unknown = 1);',
   'changeAttr(add, 10, description = 123);',
   'changeAttrWith(add, 1, () => true);',
+  'changeAttr(add, 10, preview = () => ({ ok: true, value: 10 }));',
+  'changeAttr(add, value = () => 10, preview = () => ({ ok: true, value: 10 }));',
+  'changeAttr(add, lazy = () => ({ ok: true, value: 10 }), preview = () => ({ ok: true, value: self.consumeBuff(buff:01001) }));',
+  'changeAttr(add, lazy = () => ({ ok: true, value: randRange(1, 3) }), preview = () => ({ ok: true, value: randRange(1, 3) }));',
+  'changeAttr(add, lazy = () => ({ ok: true, value: 10 }), preview = () => 10);',
+  'changeAttr(add, lazy = () => ({ ok: true, value: 10 }), preview = () => ({ ok: true, min: 1 }));',
+  'changeAttr(add, lazy = () => ({ ok: true, value: 10 }), preview = () => ({ ok: true, value: 10, chance: "50" }));',
+  'changeAttr(add, lazy = () => ({ ok: true, min: 1, max: 3 }));',
 ]) assert.ok(valid(code).some(diagnostic => diagnostic.severity === 'error'), code);
 for (const code of [
   'changeAttr(add, 0);',
@@ -58,6 +66,10 @@ for (const code of [
   'changeAttr(add, lazy = (cur) => { const n = self.consumeBuff(buff:01001, count = min(cur, 10)); return n > 0 ? { ok: true, value: n } : { ok: false }; });',
   'changeAttr(add, lazy = () => ({ ok: true, value: self.consumeBuff(buff:01001, count = 1) }), condition = () => self.hp < 100);',
   'changeAttr(add, 1, condition = () => "// rand100(50)" == "text");',
+  'changeAttr(add, lazy = () => ({ ok: true, value: self.consumeBuff(buff:01001) }), preview = () => self.hasBuff(buff:01001) ? { ok: true, value: self.buff(buff:01001).count } : { ok: false });',
+  'changeAttr(set, lazy = () => ({ ok: true, value: randRange(2, 5) }), preview = () => ({ ok: true, min: 2, max: 5 }));',
+  'changeAttr(addPct, lazy = () => rand100(20) ? { ok: true, value: 50 } : { ok: false }, preview = () => ({ ok: true, value: 50, chance: 20 }));',
+  'changeAttr(set, lazy = () => rand100(30) ? { ok: true, value: randRange(2, 4) } : { ok: false }, preview = () => ({ ok: true, min: 2, max: 4, chance: 30 }));',
 ]) assert.deepEqual(valid(code), [], code);
 
 // #onPetAttr forbids lazy write callbacks
@@ -86,7 +98,9 @@ assert.equal(complete('randRange').find(item => item.label === 'randRange').bloc
 assert.equal(complete('changeAttr(add, lazy = () => { return randRange').find(item => item.label === 'randRange').blocked, false);
 assert.equal(complete('changeAttr(add, 0, condition = () => randRange').find(item => item.label === 'randRange').blocked, true);
 assert.deepEqual(complete('changeAttr(add, 10, ').map(item => item.label).sort(), ['condition', 'description']);
+assert.deepEqual(complete('changeAttr(add, lazy = () => ({ ok: false }), ').map(item => item.label).sort(), ['condition', 'description', 'preview']);
 assert.ok(complete('changeAttr(add, ').some(item => item.label === 'lazy' && item.insert === 'lazy = '));
+assert.equal(complete('changeAttr(add, lazy = () => ({ ok: false }), preview = () => randRange').find(item => item.label === 'randRange').blocked, true);
 const petAttrLazy = getCompletions(ws, { hookCode: 'onPetAttr', code: 'changeAttr(add, ', cursor: 16 }).items.find(item => item.label === 'lazy');
 assert.equal(petAttrLazy.blocked, true);
 const member = 'changeAttr(set, value = ctx => ctx.current)';

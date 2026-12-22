@@ -72,9 +72,11 @@ fn compiles_all_real_demo_json_and_runs_core_scenarios() {
         .find(|s| s.id == 10774)
         .unwrap();
     let prio = trick.attrs.as_ref().unwrap().get("priority").unwrap();
-    assert_eq!(prio.value, 0);
-    assert!(prio.has_pending_lazy);
-    assert_eq!(prio.modifiers[0].formatted, "add ?");
+    assert_eq!(prio.min_value, Some(0));
+    assert_eq!(prio.max_value, Some(1));
+    assert!(!prio.has_pending_lazy);
+    assert_eq!(prio.modifiers[0].formatted, "add ~1 (25%)");
+    assert_eq!(prio.modifiers[0].chance, Some(25));
     assert!(trick.damage_preview.as_ref().unwrap().attack.is_some());
 
     // Execute 1 round and verify replay reproduces bit-for-bit
@@ -269,4 +271,98 @@ fn fight_ui_frame_encoder_deltas_and_pvp_perspectives() {
     }
     let left_json = serde_json::to_vec(&left_round).unwrap();
     assert!(left_json.len() < 30_000, "compact delta batch should stay small: {} bytes", left_json.len());
+}
+
+#[test]
+fn change_attr_preview_deterministic_range_and_shield_in_rust_fight_ui() {
+    use seer2_fight_core::fight_ui::build_skill_tips_html;
+    let (store, compiled) = load_real_workspace();
+    let setup = BattleSetup {
+        seed: 2026,
+        weather_id: 0,
+        left_team: SideSetupInput {
+            pets: vec![PetSetupInput {
+                monster_id: 3,
+                normal_skill_ids: Some(vec![10011, 10035, 10566, 10774]),
+                emblems: Some(vec![]),
+                feature_id: Some(0),
+                ..Default::default()
+            }],
+        },
+        right_team: SideSetupInput {
+            pets: vec![PetSetupInput {
+                monster_id: 6,
+                mhp: Some(2000),
+                hp: Some(2000),
+                normal_skill_ids: Some(vec![10026]),
+                emblems: Some(vec![]),
+                feature_id: Some(0),
+                ..Default::default()
+            }],
+        },
+        record_timeline: false,
+    };
+    let mut eng = BattleEngine::from_setup(
+        Arc::clone(&store),
+        Arc::clone(&compiled),
+        None,
+        setup,
+    )
+    .unwrap();
+
+    // 2 stacks of weak mark (3000) + 80pt fat shield (4000) on right pet (pid 201)
+    eng.attach_buff(
+        201,
+        3000,
+        AttachBuffOpts {
+            count: Some(2),
+            ..Default::default()
+        },
+        None,
+    );
+    eng.attach_buff(
+        201,
+        4000,
+        AttachBuffOpts {
+            point: Some(80),
+            ..Default::default()
+        },
+        None,
+    );
+
+    let v = eng.get_view_state();
+    let skills = &v.teams[0].active.as_ref().unwrap().skills;
+
+    // 1. 飞流瀑布 (10011): deterministic preview + shield preview, no '?'
+    let waterfall = skills.iter().find(|s| s.id == 10011).unwrap();
+    let wf_tips = build_skill_tips_html(waterfall);
+    assert!(wf_tips.contains("威力：200（100）"), "tips={}", wf_tips);
+    assert!(wf_tips.contains("<font color='#FFB347'>add：~100</font>"), "tips={}", wf_tips);
+    assert!(wf_tips.contains("<font color='#FFB347'>sub：~80</font>"), "tips={}", wf_tips);
+    assert!(!wf_tips.contains('？'), "tips={}", wf_tips);
+
+    // 2. 种子爆弹 (10035): range combo 2 ~ 3
+    let seed = skills.iter().find(|s| s.id == 10035).unwrap();
+    let seed_tips = build_skill_tips_html(seed);
+    assert!(seed_tips.contains("连击：2 ~ 3（1）"), "tips={}", seed_tips);
+    assert!(seed_tips.contains("<font color='#FFB347'>set：~2~3</font>"), "tips={}", seed_tips);
+    assert!(!seed_tips.contains('？'), "tips={}", seed_tips);
+
+    // 3. 小猪别动队 (10566): range fixed bonus 30 ~ 70 reduced by 80pt shield -> 0, with sub ~30~70
+    let pig = skills.iter().find(|s| s.id == 10566).unwrap();
+    let pig_tips = build_skill_tips_html(pig);
+    assert!(pig_tips.contains("<font color='#FFB347'>add：~30~70</font>"), "tips={}", pig_tips);
+    assert!(pig_tips.contains("<font color='#FFB347'>sub：~30~70</font>"), "tips={}", pig_tips);
+
+    // 4. 戏法零式 (10774): probability preview shows 0 ~ 1 and add ~1 (25%)
+    let trick = skills.iter().find(|s| s.id == 10774).unwrap();
+    let trick_tips = build_skill_tips_html(trick);
+    assert!(trick_tips.contains("先制：0 ~ 1（0）"), "tips={}", trick_tips);
+    assert!(trick_tips.contains("<font color='#FFB347'>add：~1（25%）</font>"), "tips={}", trick_tips);
+    assert!(!trick_tips.contains('？'), "tips={}", trick_tips);
+
+    // Confirm preview left both buffs untouched
+    let right_pet = eng.pet(201).unwrap();
+    assert_eq!(right_pet.buffs.iter().find(|b| b.id == 3000).unwrap().count, 2);
+    assert_eq!(right_pet.buffs.iter().find(|b| b.id == 4000).unwrap().point, 80);
 }

@@ -5,7 +5,7 @@ export const BUFF_NAMED_OPTIONS = {
   attachBuff: ['round', 'count', 'point', 'value', 'roundOp', 'countOp', 'pointOp', 'valueOp'],
   consumeBuff: ['count', 'point'],
 };
-export const CHANGE_ATTR_NAMED_OPTIONS = Object.freeze(['value', 'lazy', 'condition', 'description']);
+export const CHANGE_ATTR_NAMED_OPTIONS = Object.freeze(['value', 'lazy', 'preview', 'condition', 'description']);
 export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield']);
 const hasValue = raw => Boolean(raw?.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '').trim());
 

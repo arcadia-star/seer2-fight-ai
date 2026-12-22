@@ -120,8 +120,47 @@ fn format_attr_value(attr_key: &str, value: i32, suffix: &str) -> String {
 }
 
 fn format_op_value(m: &AttrModifierRecord, attr_key: &str) -> String {
+    let suffix = if matches!(m.op.as_str(), "addPct" | "subPct") {
+        "%"
+    } else {
+        ""
+    };
     if m.is_lazy && !m.settled {
+        if m.predicted.unwrap_or(false) {
+            let chance_suffix = m
+                .chance
+                .map(|c| format!("（{}%）", c))
+                .unwrap_or_default();
+            if let (Some(lo), Some(hi)) = (m.value_min, m.value_max) {
+                return format!(
+                    "~{}~{}{}{}",
+                    format_num_val(&lo),
+                    format_num_val(&hi),
+                    suffix,
+                    chance_suffix
+                );
+            }
+            if matches!(attr_key, "category" | "type1" | "type2" | "sex")
+                && matches!(m.op.as_str(), "set" | "final")
+            {
+                let iv = match m.value {
+                    Some(NumVal::Int(i)) => i,
+                    Some(NumVal::Float(f)) => f as i32,
+                    None => 0,
+                };
+                return format!("~{}{}", format_attr_value(attr_key, iv, ""), chance_suffix);
+            }
+            let val_str = m
+                .value
+                .as_ref()
+                .map(format_num_val)
+                .unwrap_or_else(|| "0".to_string());
+            return format!("~{}{}{}", val_str, suffix, chance_suffix);
+        }
         return "？".to_string();
+    }
+    if let (Some(lo), Some(hi)) = (m.value_min, m.value_max) {
+        return format!("{}~{}{}", format_num_val(&lo), format_num_val(&hi), suffix);
     }
     if matches!(attr_key, "category" | "type1" | "type2" | "sex")
         && matches!(m.op.as_str(), "set" | "final")
@@ -133,11 +172,6 @@ fn format_op_value(m: &AttrModifierRecord, attr_key: &str) -> String {
         };
         return format_attr_value(attr_key, iv, "");
     }
-    let suffix = if matches!(m.op.as_str(), "addPct" | "subPct") {
-        "%"
-    } else {
-        ""
-    };
     let val_str = m
         .value
         .as_ref()
@@ -148,7 +182,13 @@ fn format_op_value(m: &AttrModifierRecord, attr_key: &str) -> String {
 
 fn get_visible_modifiers(mods: &[AttrModifierRecord]) -> Vec<&AttrModifierRecord> {
     mods.iter()
-        .filter(|m| m.active || (m.is_lazy && !m.settled && m.condition_passed.unwrap_or(false)))
+        .filter(|m| {
+            m.active
+                || (m.is_lazy
+                    && !m.settled
+                    && !m.predicted.unwrap_or(false)
+                    && m.condition_passed.unwrap_or(false))
+        })
         .collect()
 }
 
@@ -252,12 +292,13 @@ fn format_damage_preview_sections(preview: &DamagePreviewView) -> Vec<String> {
 
     for b in &preview.bonuses {
         let mut lines = Vec::new();
-        let val_text = if b.has_pending_lazy && b.damage == 0 {
+        let range_text = format_range(b.min, b.max);
+        let val_text = if b.has_pending_lazy && b.max == 0 {
             "？".to_string()
         } else if b.has_pending_lazy {
-            format!("{}？", b.damage)
+            format!("{}？", range_text)
         } else {
-            b.damage.to_string()
+            range_text
         };
         lines.push(format!(
             "<font color='#FF8A65'>附加{}：{}</font>",
@@ -288,11 +329,19 @@ pub fn build_skill_tips_html(sk: &SkillViewState) -> String {
                 continue;
             };
             let mods = get_visible_modifiers(&a.modifiers);
-            let changed = a.value != a.base;
+            let is_range = matches!((a.min_value, a.max_value), (Some(lo), Some(hi)) if lo != hi);
+            let changed = a.value != a.base || is_range;
             if mods.is_empty() && !changed && !a.has_pending_lazy {
                 continue;
             }
-            let val_str = format_attr_value(key, a.value, &a.suffix);
+            let val_str = match (a.min_value, a.max_value) {
+                (Some(lo), Some(hi)) if lo != hi => format!(
+                    "{} ~ {}",
+                    format_attr_value(key, lo, &a.suffix),
+                    format_attr_value(key, hi, &a.suffix)
+                ),
+                _ => format_attr_value(key, a.value, &a.suffix),
+            };
             let base_str = format_attr_value(key, a.base, &a.suffix);
             let mut block = Vec::with_capacity(1 + mods.len());
             block.push(format!(

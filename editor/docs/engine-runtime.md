@@ -80,7 +80,7 @@ flowchart TD
   - `onPetAttr` / `onSkillAttr`：依次执行 `phase = init`（产生初值）→ 按优先级逐条执行 `phase = modify`；每次有效修改后立即执行 `phase = clamp` 约束合法区间。
   - `onStateChange`：变更请求先经 `phase = before` → `phase = clamp` → 唯一一次状态写入并固化 `eventStateChange.before` 与实际变化量；仅当新旧状态不同时触发 `phase = after`。
   - `onBuffChange`：施加前先结算 `phase = before, attr = blocked`（结果 `> 0` 即拦截施加）；通过后先结算 `maxCount` / `maxPoint`，再按调用显式 `*Op` 或 `BuffConfig` 默认合并策略（`set` 覆盖 / `add` 叠加 / `nlt` 取较大）合并并结算 `round` / `count` / `point` / `value`（`system:204` 约束 `count` 非负与 `maxCount`、约束 `point` 的 `maxPoint` 并在省略回合时补齐 `defaultRound`；`value` 不限制正负且不因 `<= 0` 消失）。写入后触发 `phase = after`（`start` / `change` / `end`，`end` 的 `reason` 区分 `round` / `count` / `point` / `remove`）。
-- **只读与 `lazy` 约束**：`onPetAttr` 严禁任何状态写入和 `lazy` 回调；其他属性/变更管线中，涉及扣减、随机或写 `vars` 等副作用的操作必须放在 `changeAttr(..., lazy = () => ...)` 回调内，仅在真正结算且满足前置条件时求值。
+- **只读、`lazy` 与 `preview` 约束**：`onPetAttr` 严禁任何状态写入和 `lazy` 回调；其他属性/变更管线中，涉及扣减、随机或写 `vars` 等副作用的操作必须放在 `changeAttr(..., lazy = () => ...)` 回调内，仅在真正结算且满足前置条件时求值。对可依据当前盘面静态预测的 `lazy` 条目，可额外声明只读的 `preview = (cur) => { ok: true, value, chance? } | { ok: true, min, max, chance? } | { ok: false }` 仅用于前端只读预览与预估伤害计算；`preview` 严禁产生副作用或调用随机函数，且正式结算永远只执行 `lazy`。
 - **属性缓存与循环依赖破环**：
   - 属性计算上下文缓存当前已求值的计算属性，且对外只暴露「初始值」或「最终值」，绝不暴露只执行了部分 `modify` 的中间值。
   - 首次读取某属性时先计算初值并写入缓存；若在执行 `modify` 期间发生重入读取同一属性，直接返回缓存中的初始值并跳过重复 Hook；全部 `modify` 与 `clamp` 完成后一次性以最终值覆盖缓存。纯初始值之间的无起点闭环视为规则错误。

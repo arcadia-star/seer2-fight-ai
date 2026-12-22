@@ -44,18 +44,33 @@ function formatAttrValue(attrKey, value, suffix = '') {
 }
 
 function formatOpValue(mod, attrKey = '') {
-  if (mod.isLazy && !mod.settled) return '？';
+  const suffix = (mod.op === 'addPct' || mod.op === 'subPct') ? '%' : '';
+  if (mod.isLazy && !mod.settled) {
+    if (mod.predicted) {
+      const chanceSuffix = mod.chance != null ? `（${mod.chance}%）` : '';
+      if (mod.valueMin != null && mod.valueMax != null) {
+        return `~${mod.valueMin}~${mod.valueMax}${suffix}${chanceSuffix}`;
+      }
+      if ((attrKey === 'category' || attrKey === 'type1' || attrKey === 'type2' || attrKey === 'sex') && (mod.op === 'set' || mod.op === 'final')) {
+        return `~${formatAttrValue(attrKey, mod.value)}${chanceSuffix}`;
+      }
+      return `~${mod.value ?? 0}${suffix}${chanceSuffix}`;
+    }
+    return '？';
+  }
+  if (mod.valueMin != null && mod.valueMax != null) {
+    return `${mod.valueMin}~${mod.valueMax}${suffix}`;
+  }
   if ((attrKey === 'category' || attrKey === 'type1' || attrKey === 'type2' || attrKey === 'sex') && (mod.op === 'set' || mod.op === 'final')) {
     return formatAttrValue(attrKey, mod.value);
   }
-  const suffix = (mod.op === 'addPct' || mod.op === 'subPct') ? '%' : '';
   return `${mod.value ?? 0}${suffix}`;
 }
 
 function getVisibleModifiers(attrInfo) {
   if (!attrInfo || !Array.isArray(attrInfo.modifiers)) return [];
   return attrInfo.modifiers.filter((m) => (
-    m.active || (m.isLazy && !m.settled && m.conditionPassed)
+    m.active || (m.isLazy && !m.settled && !m.predicted && m.conditionPassed)
   ));
 }
 
@@ -131,7 +146,10 @@ function formatDamagePreviewSections(preview) {
 
   for (const b of bonuses || []) {
     const lines = [];
-    const valText = (b.hasPendingLazy && b.damage === 0) ? '？' : `${b.damage}${b.hasPendingLazy ? '？' : ''}`;
+    const bMin = b.min ?? b.damage ?? 0;
+    const bMax = b.max ?? b.damage ?? 0;
+    const rngText = formatRange(bMin, bMax);
+    const valText = (b.hasPendingLazy && bMax === 0) ? '？' : `${rngText}${b.hasPendingLazy ? '？' : ''}`;
     lines.push(`<font color='#FF8A65'>附加${escHtml(b.label)}：${escHtml(valText)}</font>`);
     for (const mod of b.modifiers || []) {
       lines.push(formatModifierHtmlLine(mod));
@@ -161,12 +179,15 @@ export function buildSkillTipsHtml(sk) {
     const a = attrs[key];
     if (!a) continue;
     const mods = getVisibleModifiers(a);
-    const changed = a.value !== a.base;
+    const isRange = a.minValue != null && a.maxValue != null && a.minValue !== a.maxValue;
+    const changed = a.value !== a.base || isRange;
     if (mods.length === 0 && !changed && !a.hasPendingLazy) {
       continue;
     }
     const suffix = a.suffix || '';
-    const valStr = formatAttrValue(key, a.value, suffix);
+    const valStr = isRange
+      ? `${formatAttrValue(key, a.minValue, suffix)} ~ ${formatAttrValue(key, a.maxValue, suffix)}`
+      : formatAttrValue(key, a.value, suffix);
     const baseStr = formatAttrValue(key, a.base, suffix);
     const block = [];
     block.push(`<font color='#FFD700'>${escHtml(a.label)}：${escHtml(valStr)}（${escHtml(baseStr)}）</font>`);

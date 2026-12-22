@@ -5,17 +5,17 @@ use crate::config::{
 use crate::eval::{eval_closure, eval_program, EvalFrame};
 use crate::model::{
     ActionContextData, ActionEventData, ActiveSkillAction, AppearedRecord, AttachBuffOpts,
-    AttrCacheEntry, AttrCalcResult, AttrModifierRecord, AttrReg, BattleAction, BattlePhase,
+    AttrCacheEntry, AttrCalcResult, AttrModifierRecord, AttrOp, AttrReg, BattleAction, BattlePhase,
     BattleTimelineEvent, BlockEnv, BuffCtxData, BuffInst, BuffProtocolSnapshot, Candidate,
-    ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData, EventPetChangeData,
-    EventSkillData, EventStateChangeData, ExtraHpRecord, HurtRecord, ItemInst, LogEntry, NumVal,
-    PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState, SettledLazyRecord, StatBlock,
-    StateSyncSnapshot, TurnRecord, TurnSnapshot, Value, EXTRA_HP_KIND_BUFF,
-    EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL, EXTRA_HP_KIND_PERCENT,
-    EXTRA_HP_KIND_PURE, EXTRA_HP_KIND_RECOIL, EXTRA_HP_KIND_REFLECT, EXTRA_HP_KIND_SPLIT,
-    SYNC_REASON_ROUND_END, SYNC_REASON_ROUND_START, SYNC_REASON_SWITCH, SYNC_REASON_TURN_END,
-    TIMELINE_PHASE_ROUND_END, TIMELINE_PHASE_ROUND_START, TIMELINE_PHASE_TURN,
-    format_modifier_value, make_source_label,
+    ClosureData, ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData,
+    EventPetChangeData, EventSkillData, EventStateChangeData, ExtraHpRecord, HurtRecord, ItemInst,
+    LogEntry, NumVal, PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState, PreviewEvalResult,
+    SettledLazyRecord, StatBlock, StateSyncSnapshot, TurnRecord, TurnSnapshot, Value,
+    EXTRA_HP_KIND_BUFF, EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL,
+    EXTRA_HP_KIND_PERCENT, EXTRA_HP_KIND_PURE, EXTRA_HP_KIND_RECOIL, EXTRA_HP_KIND_REFLECT,
+    EXTRA_HP_KIND_SPLIT, SYNC_REASON_ROUND_END, SYNC_REASON_ROUND_START, SYNC_REASON_SWITCH,
+    SYNC_REASON_TURN_END, TIMELINE_PHASE_ROUND_END, TIMELINE_PHASE_ROUND_START,
+    TIMELINE_PHASE_TURN, format_modifier_value, format_predicted_modifier_value, make_source_label,
 };
 use crate::rng::DeterministicRng;
 use crate::view::{BattleSetup, ReplayActionRecord, UiMoveHpChange, UiTimelineEvent};
@@ -1593,8 +1593,12 @@ impl BattleEngine {
                     applied.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
                         value: Some(val),
+                        value_min: None,
+                        value_max: None,
                         is_lazy: false,
                         settled: true,
+                        predicted: None,
+                        chance: None,
                         active: true,
                         ok: None,
                         reason: None,
@@ -1625,6 +1629,8 @@ impl BattleEngine {
                 AttrCacheEntry::Final(res) => res.clone(),
                 AttrCacheEntry::Computing { initial } => AttrCalcResult {
                     value: initial.floor() as i32,
+                    min_value: None,
+                    max_value: None,
                     base: initial.floor() as i32,
                     modifiers: vec![],
                     has_pending_lazy: false,
@@ -1636,6 +1642,8 @@ impl BattleEngine {
             self.push_log("error", format!("检测到属性初始值循环依赖：{}", cache_key));
             return AttrCalcResult {
                 value: 0,
+                min_value: None,
+                max_value: None,
                 base: 0,
                 modifiers: vec![],
                 has_pending_lazy: false,
@@ -1756,8 +1764,12 @@ impl BattleEngine {
                     modifiers.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
                         value: preview_val,
+                        value_min: None,
+                        value_max: None,
                         is_lazy: false,
                         settled: false,
+                        predicted: None,
+                        chance: None,
                         active: false,
                         ok: None,
                         reason: None,
@@ -1788,8 +1800,12 @@ impl BattleEngine {
                 modifiers.push(AttrModifierRecord {
                     op: reg.op.as_str().to_string(),
                     value: Some(shown),
+                    value_min: None,
+                    value_max: None,
                     is_lazy: false,
                     settled: true,
+                    predicted: None,
+                    chance: None,
                     active: true,
                     ok: None,
                     reason: None,
@@ -1810,6 +1826,8 @@ impl BattleEngine {
 
         let res = AttrCalcResult {
             value: cur.floor() as i32,
+            min_value: None,
+            max_value: None,
             base: initial.floor() as i32,
             modifiers,
             has_pending_lazy: false,
@@ -1820,6 +1838,133 @@ impl BattleEngine {
         res
     }
 
+    pub(crate) fn eval_attr_preview(
+        &mut self,
+        source_obj: &EffectSource,
+        pf: &ClosureData,
+        cur: f64,
+    ) -> PreviewEvalResult {
+        let prev_aborted = self.read_only_aborted;
+        self.read_only_aborted = false;
+        let res = self.run_closure_with_source(source_obj, pf, vec![Value::Num(cur)]);
+        let aborted = self.read_only_aborted;
+        self.read_only_aborted = prev_aborted;
+        if aborted {
+            return PreviewEvalResult::Aborted;
+        }
+        match res {
+            Value::Obj(map) => {
+                let ok = map.get("ok").map(|v| v.is_truthy()).unwrap_or(false);
+                if !ok {
+                    return PreviewEvalResult::Inactive;
+                }
+                let chance = if let Some(ch_v) = map.get("chance") {
+                    let c = ch_v.as_f64();
+                    if !c.is_finite() {
+                        return PreviewEvalResult::Aborted;
+                    }
+                    let ci = c.floor() as i32;
+                    if ci <= 0 {
+                        return PreviewEvalResult::Inactive;
+                    } else if ci >= 100 {
+                        None
+                    } else {
+                        Some(ci)
+                    }
+                } else {
+                    None
+                };
+                if let (Some(min_v), Some(max_v)) = (map.get("min"), map.get("max")) {
+                    let a = min_v.as_f64();
+                    let b = max_v.as_f64();
+                    if !a.is_finite() || !b.is_finite() {
+                        return PreviewEvalResult::Aborted;
+                    }
+                    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+                    if (hi - lo).abs() <= 1e-9 {
+                        PreviewEvalResult::Value { val: lo, chance }
+                    } else {
+                        PreviewEvalResult::Range { lo, hi, chance }
+                    }
+                } else if let Some(val_v) = map.get("value") {
+                    let n = val_v.as_f64();
+                    if !n.is_finite() {
+                        PreviewEvalResult::Aborted
+                    } else {
+                        PreviewEvalResult::Value { val: n, chance }
+                    }
+                } else {
+                    PreviewEvalResult::Aborted
+                }
+            }
+            _ => PreviewEvalResult::Aborted,
+        }
+    }
+
+    pub(crate) fn eval_attr_preview_endpoints(
+        &mut self,
+        source_obj: &EffectSource,
+        pf: &ClosureData,
+        op: AttrOp,
+        cur_min: f64,
+        cur_max: f64,
+    ) -> Option<Option<(f64, f64, f64, f64, Option<i32>)>> {
+        // Returns:
+        // - None => Aborted (fallback to ?)
+        // - Some(None) => Inactive ({ ok: false } or chance <= 0)
+        // - Some(Some((next_min, next_max, op_min, op_max, chance))) => Active
+        let r_lo = self.eval_attr_preview(source_obj, pf, cur_min);
+        let r_hi = if (cur_max - cur_min).abs() > 1e-9 {
+            self.eval_attr_preview(source_obj, pf, cur_max)
+        } else {
+            r_lo
+        };
+        if matches!(r_lo, PreviewEvalResult::Aborted) || matches!(r_hi, PreviewEvalResult::Aborted)
+        {
+            return None;
+        }
+        if matches!(r_lo, PreviewEvalResult::Inactive)
+            && matches!(r_hi, PreviewEvalResult::Inactive)
+        {
+            return Some(None);
+        }
+        let apply_one = |c: f64, r: PreviewEvalResult| -> ((f64, f64), Option<(f64, f64)>, Option<i32>) {
+            match r {
+                PreviewEvalResult::Inactive | PreviewEvalResult::Aborted => ((c, c), None, None),
+                PreviewEvalResult::Value { val, chance } => {
+                    let out = op.apply(c, val);
+                    let bounds = if chance.is_some() {
+                        (c.min(out), c.max(out))
+                    } else {
+                        (out, out)
+                    };
+                    (bounds, Some((val, val)), chance)
+                }
+                PreviewEvalResult::Range { lo, hi, chance } => {
+                    let (a, b) = op.apply_range(c, c, lo, hi);
+                    let bounds = if chance.is_some() {
+                        (c.min(a).min(b), c.max(a).max(b))
+                    } else {
+                        (a, b)
+                    };
+                    (bounds, Some((lo, hi)), chance)
+                }
+            }
+        };
+        let (out_lo, op_lo, ch_lo) = apply_one(cur_min, r_lo);
+        let (out_hi, op_hi, ch_hi) = apply_one(cur_max, r_hi);
+        let next_min = out_lo.0.min(out_lo.1).min(out_hi.0).min(out_hi.1);
+        let next_max = out_lo.0.max(out_lo.1).max(out_hi.0).max(out_hi.1);
+        let (disp_min, disp_max) = match (op_lo, op_hi) {
+            (Some((a1, b1)), Some((a2, b2))) => (a1.min(a2), b1.max(b2)),
+            (Some((a1, b1)), None) => (a1, b1),
+            (None, Some((a2, b2))) => (a2, b2),
+            (None, None) => return Some(None),
+        };
+        let chance_opt = ch_lo.or(ch_hi);
+        Some(Some((next_min, next_max, disp_min, disp_max, chance_opt)))
+    }
+
     pub fn read_skill_attr(
         &mut self,
         pid: i32,
@@ -1827,14 +1972,40 @@ impl BattleEngine {
         attr: &str,
         skip_cache: bool,
     ) -> AttrCalcResult {
+        self.read_skill_attr_with_mode(pid, skill_id, attr, skip_cache, false)
+    }
+
+    pub fn read_skill_attr_preview(
+        &mut self,
+        pid: i32,
+        skill_id: i32,
+        attr: &str,
+    ) -> AttrCalcResult {
+        self.read_skill_attr_with_mode(pid, skill_id, attr, false, true)
+    }
+
+    fn read_skill_attr_with_mode(
+        &mut self,
+        pid: i32,
+        skill_id: i32,
+        attr: &str,
+        skip_cache: bool,
+        eval_preview: bool,
+    ) -> AttrCalcResult {
         let scope_key = self.scope_key_for(pid, skill_id, attr);
-        let cache_key = format!("skill:{}:{}:{}", pid, skill_id, attr);
+        let cache_key = if eval_preview {
+            format!("skill_preview:{}:{}:{}", pid, skill_id, attr)
+        } else {
+            format!("skill:{}:{}:{}", pid, skill_id, attr)
+        };
         if !skip_cache {
             if let Some(cached) = self.attr_cache.get(&cache_key) {
                 return match cached {
                     AttrCacheEntry::Final(res) => res.clone(),
                     AttrCacheEntry::Computing { initial } => AttrCalcResult {
                         value: initial.floor() as i32,
+                        min_value: None,
+                        max_value: None,
                         base: initial.floor() as i32,
                         modifiers: vec![],
                         has_pending_lazy: false,
@@ -1850,6 +2021,8 @@ impl BattleEngine {
             );
             return AttrCalcResult {
                 value: 0,
+                min_value: None,
+                max_value: None,
                 base: 0,
                 modifiers: vec![],
                 has_pending_lazy: false,
@@ -1858,7 +2031,14 @@ impl BattleEngine {
         }
 
         self.read_only_depth += 1;
-        let res = self.read_skill_attr_inner(pid, skill_id, attr, &scope_key, &cache_key);
+        let res = self.read_skill_attr_inner(
+            pid,
+            skill_id,
+            attr,
+            &scope_key,
+            &cache_key,
+            eval_preview,
+        );
         self.read_only_depth -= 1;
         res
     }
@@ -1870,6 +2050,7 @@ impl BattleEngine {
         attr: &str,
         scope_key: &str,
         cache_key: &str,
+        eval_preview: bool,
     ) -> AttrCalcResult {
         let event_skill = self.make_event_skill_context(skill_id);
         self.attr_init_stack.insert(cache_key.to_string());
@@ -1932,9 +2113,12 @@ impl BattleEngine {
 
         let clamp_cands = self.collect_skill_attr_candidates(pid, skill_id, attr, "clamp");
         let modify_cands = self.collect_skill_attr_candidates(pid, skill_id, attr, "modify");
-        let (mut cur, _) = self.apply_clamps(&clamp_cands, initial, Some(event_skill.clone()));
+        let (init_clamped, _) = self.apply_clamps(&clamp_cands, initial, Some(event_skill.clone()));
+        let mut cur_min = init_clamped;
+        let mut cur_max = init_clamped;
         let mut modifiers = Vec::new();
         let mut pending_lazy = Vec::new();
+        let mut has_unpreviewed_lazy = false;
         let mut matched_settled_keys = HashSet::new();
 
         for cand in &modify_cands {
@@ -1958,17 +2142,28 @@ impl BattleEngine {
                     if let Some(settled) = self.settled_lazy.get(&entry_key).cloned() {
                         matched_settled_keys.insert(entry_key);
                         if settled.ok {
-                            cur = reg.op.apply(cur, settled.value);
-                            let (clamped_val, clamped_mods) =
-                                self.apply_clamps(&clamp_cands, cur, Some(event_skill.clone()));
-                            cur = clamped_val;
+                            let (n_min, n_max) =
+                                reg.op.apply_range(cur_min, cur_max, settled.value, settled.value);
+                            let (c_min, mods_min) =
+                                self.apply_clamps(&clamp_cands, n_min, Some(event_skill.clone()));
+                            let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                                self.apply_clamps(&clamp_cands, n_max, Some(event_skill.clone()))
+                            } else {
+                                (c_min, vec![])
+                            };
+                            cur_min = c_min.min(c_max);
+                            cur_max = c_min.max(c_max);
                             let shown = NumVal::display_operand(reg.op, settled.value);
                             let formatted = format_modifier_value(reg.op, Some(shown), true, true);
                             modifiers.push(AttrModifierRecord {
                                 op: reg.op.as_str().to_string(),
                                 value: Some(shown),
+                                value_min: None,
+                                value_max: None,
                                 is_lazy: true,
                                 settled: true,
+                                predicted: None,
+                                chance: None,
                                 active: true,
                                 ok: Some(true),
                                 reason: None,
@@ -1983,14 +2178,18 @@ impl BattleEngine {
                                 description: reg.description.clone(),
                                 formatted,
                             });
-                            modifiers.extend(clamped_mods);
+                            modifiers.extend(if !mods_max.is_empty() { mods_max } else { mods_min });
                         } else {
                             let formatted = format_modifier_value(reg.op, None, true, false);
                             modifiers.push(AttrModifierRecord {
                                 op: reg.op.as_str().to_string(),
                                 value: None,
+                                value_min: None,
+                                value_max: None,
                                 is_lazy: true,
                                 settled: true,
+                                predicted: None,
+                                chance: None,
                                 active: false,
                                 ok: Some(false),
                                 reason: Some(settled.reason.clone()),
@@ -2011,17 +2210,142 @@ impl BattleEngine {
 
                     // Unsettled lazy: strictly DO NOT execute lazy_fn inside read-only!
                     let cond_ok = match &reg.condition_fn {
-                        Some(cf) => self
-                            .run_closure_with_source(&cand.source_obj, cf, vec![Value::Num(cur)])
-                            .is_truthy(),
+                        Some(cf) => {
+                            let ok_lo = self
+                                .run_closure_with_source(
+                                    &cand.source_obj,
+                                    cf,
+                                    vec![Value::Num(cur_min)],
+                                )
+                                .is_truthy();
+                            if ok_lo || (cur_max - cur_min).abs() <= 1e-9 {
+                                ok_lo
+                            } else {
+                                self.run_closure_with_source(
+                                    &cand.source_obj,
+                                    cf,
+                                    vec![Value::Num(cur_max)],
+                                )
+                                .is_truthy()
+                            }
+                        }
                         None => true,
                     };
+
+                    if cond_ok && eval_preview {
+                        if let Some(pf) = reg.preview_fn.clone() {
+                            match self.eval_attr_preview_endpoints(
+                                &cand.source_obj,
+                                &pf,
+                                reg.op,
+                                cur_min,
+                                cur_max,
+                            ) {
+                                Some(Some((n_min, n_max, op_min, op_max, chance_opt))) => {
+                                    let (c_min, mods_min) = self.apply_clamps(
+                                        &clamp_cands,
+                                        n_min,
+                                        Some(event_skill.clone()),
+                                    );
+                                    let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                                        self.apply_clamps(
+                                            &clamp_cands,
+                                            n_max,
+                                            Some(event_skill.clone()),
+                                        )
+                                    } else {
+                                        (c_min, vec![])
+                                    };
+                                    cur_min = c_min.min(c_max);
+                                    cur_max = c_min.max(c_max);
+                                    let is_range = (op_max - op_min).abs() > 1e-9;
+                                    let (val_opt, vmin_opt, vmax_opt) = if is_range {
+                                        (
+                                            None,
+                                            Some(NumVal::display_operand(reg.op, op_min)),
+                                            Some(NumVal::display_operand(reg.op, op_max)),
+                                        )
+                                    } else {
+                                        (Some(NumVal::display_operand(reg.op, op_min)), None, None)
+                                    };
+                                    let formatted = format_predicted_modifier_value(
+                                        reg.op, val_opt, vmin_opt, vmax_opt, chance_opt,
+                                    );
+                                    modifiers.push(AttrModifierRecord {
+                                        op: reg.op.as_str().to_string(),
+                                        value: val_opt,
+                                        value_min: vmin_opt,
+                                        value_max: vmax_opt,
+                                        is_lazy: true,
+                                        settled: false,
+                                        predicted: Some(true),
+                                        chance: chance_opt,
+                                        active: true,
+                                        ok: Some(true),
+                                        reason: None,
+                                        is_clamp: None,
+                                        condition_passed: Some(true),
+                                        changed: None,
+                                        stage: None,
+                                        source_kind: cand.block.source_kind.as_str().to_string(),
+                                        source_id: cand.block.source_id,
+                                        source_name: cand.block.source_name.clone(),
+                                        source_label,
+                                        description: reg.description.clone(),
+                                        formatted,
+                                    });
+                                    modifiers.extend(if !mods_max.is_empty() {
+                                        mods_max
+                                    } else {
+                                        mods_min
+                                    });
+                                    continue;
+                                }
+                                Some(None) => {
+                                    let formatted =
+                                        format_modifier_value(reg.op, None, true, false);
+                                    modifiers.push(AttrModifierRecord {
+                                        op: reg.op.as_str().to_string(),
+                                        value: None,
+                                        value_min: None,
+                                        value_max: None,
+                                        is_lazy: true,
+                                        settled: false,
+                                        predicted: Some(true),
+                                        chance: None,
+                                        active: false,
+                                        ok: Some(false),
+                                        reason: None,
+                                        is_clamp: None,
+                                        condition_passed: Some(true),
+                                        changed: None,
+                                        stage: None,
+                                        source_kind: cand.block.source_kind.as_str().to_string(),
+                                        source_id: cand.block.source_id,
+                                        source_name: cand.block.source_name.clone(),
+                                        source_label,
+                                        description: reg.description.clone(),
+                                        formatted,
+                                    });
+                                    continue;
+                                }
+                                None => {
+                                    // Preview aborted (e.g. accidental write/RNG): fallback to ?
+                                }
+                            }
+                        }
+                    }
+
                     let formatted = format_modifier_value(reg.op, None, true, false);
                     modifiers.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
                         value: None,
+                        value_min: None,
+                        value_max: None,
                         is_lazy: true,
                         settled: false,
+                        predicted: None,
+                        chance: None,
                         active: cond_ok,
                         ok: None,
                         reason: None,
@@ -2037,12 +2361,13 @@ impl BattleEngine {
                         formatted,
                     });
                     if cond_ok {
+                        has_unpreviewed_lazy = true;
                         pending_lazy.push(PendingLazyEntry {
                             entry_key,
                             scope_key: scope_key.to_string(),
                             cand: cand.clone(),
                             reg,
-                            cur_before: cur,
+                            cur_before: cur_min,
                             source_label,
                             event_skill: event_skill.clone(),
                         });
@@ -2052,9 +2377,25 @@ impl BattleEngine {
 
                 // Non-lazy modifier
                 let cond_ok = match &reg.condition_fn {
-                    Some(cf) => self
-                        .run_closure_with_source(&cand.source_obj, cf, vec![Value::Num(cur)])
-                        .is_truthy(),
+                    Some(cf) => {
+                        let ok_lo = self
+                            .run_closure_with_source(
+                                &cand.source_obj,
+                                cf,
+                                vec![Value::Num(cur_min)],
+                            )
+                            .is_truthy();
+                        if ok_lo || (cur_max - cur_min).abs() <= 1e-9 {
+                            ok_lo
+                        } else {
+                            self.run_closure_with_source(
+                                &cand.source_obj,
+                                cf,
+                                vec![Value::Num(cur_max)],
+                            )
+                            .is_truthy()
+                        }
+                    }
                     None => true,
                 };
                 if !cond_ok {
@@ -2067,8 +2408,12 @@ impl BattleEngine {
                     modifiers.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
                         value: preview_val,
+                        value_min: None,
+                        value_max: None,
                         is_lazy: false,
                         settled: false,
+                        predicted: None,
+                        chance: None,
                         active: false,
                         ok: None,
                         reason: None,
@@ -2085,23 +2430,81 @@ impl BattleEngine {
                     });
                     continue;
                 }
-                let operand = if let Some(val_fn) = &reg.value_fn {
-                    self.run_closure_with_source(&cand.source_obj, val_fn, vec![Value::Num(cur)])
+                let (n_min, n_max, op_lo, op_hi) = if let Some(val_fn) = &reg.value_fn {
+                    let v_lo = self
+                        .run_closure_with_source(
+                            &cand.source_obj,
+                            val_fn,
+                            vec![Value::Num(cur_min)],
+                        )
+                        .as_f64();
+                    let v_hi = if (cur_max - cur_min).abs() > 1e-9 {
+                        self.run_closure_with_source(
+                            &cand.source_obj,
+                            val_fn,
+                            vec![Value::Num(cur_max)],
+                        )
                         .as_f64()
+                    } else {
+                        v_lo
+                    };
+                    let out_lo = reg.op.apply(cur_min, v_lo);
+                    let out_hi = reg.op.apply(cur_max, v_hi);
+                    (
+                        out_lo.min(out_hi),
+                        out_lo.max(out_hi),
+                        v_lo.min(v_hi),
+                        v_lo.max(v_hi),
+                    )
                 } else {
-                    reg.amount.unwrap_or(0.0)
+                    let operand = reg.amount.unwrap_or(0.0);
+                    let (a, b) = reg.op.apply_range(cur_min, cur_max, operand, operand);
+                    (a, b, operand, operand)
                 };
-                cur = reg.op.apply(cur, operand);
-                let (clamped_val, clamped_mods) =
-                    self.apply_clamps(&clamp_cands, cur, Some(event_skill.clone()));
-                cur = clamped_val;
-                let shown = NumVal::display_operand(reg.op, operand);
-                let formatted = format_modifier_value(reg.op, Some(shown), false, true);
+                let (c_min, mods_min) =
+                    self.apply_clamps(&clamp_cands, n_min, Some(event_skill.clone()));
+                let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                    self.apply_clamps(&clamp_cands, n_max, Some(event_skill.clone()))
+                } else {
+                    (c_min, vec![])
+                };
+                cur_min = c_min.min(c_max);
+                cur_max = c_min.max(c_max);
+                let is_range = (op_hi - op_lo).abs() > 1e-9;
+                let (val_opt, vmin_opt, vmax_opt, formatted) = if is_range {
+                    let lo_n = NumVal::display_operand(reg.op, op_lo);
+                    let hi_n = NumVal::display_operand(reg.op, op_hi);
+                    let suffix = if matches!(reg.op, AttrOp::AddPct | AttrOp::SubPct) {
+                        "%"
+                    } else {
+                        ""
+                    };
+                    (
+                        None,
+                        Some(lo_n),
+                        Some(hi_n),
+                        format!(
+                            "{} {}~{}{}",
+                            reg.op.as_str(),
+                            lo_n.to_display_string(),
+                            hi_n.to_display_string(),
+                            suffix
+                        ),
+                    )
+                } else {
+                    let shown = NumVal::display_operand(reg.op, op_lo);
+                    let fmt = format_modifier_value(reg.op, Some(shown), false, true);
+                    (Some(shown), None, None, fmt)
+                };
                 modifiers.push(AttrModifierRecord {
                     op: reg.op.as_str().to_string(),
-                    value: Some(shown),
+                    value: val_opt,
+                    value_min: vmin_opt,
+                    value_max: vmax_opt,
                     is_lazy: false,
                     settled: true,
+                    predicted: None,
+                    chance: None,
                     active: true,
                     ok: None,
                     reason: None,
@@ -2116,7 +2519,7 @@ impl BattleEngine {
                     description: reg.description.clone(),
                     formatted,
                 });
-                modifiers.extend(clamped_mods);
+                modifiers.extend(if !mods_max.is_empty() { mods_max } else { mods_min });
             }
         }
 
@@ -2132,17 +2535,30 @@ impl BattleEngine {
             }
             if let Some(settled) = self.settled_lazy.get(&ek).cloned() {
                 if settled.ok {
-                    cur = settled.op.apply(cur, settled.value);
-                    let (clamped_val, clamped_mods) =
-                        self.apply_clamps(&clamp_cands, cur, Some(event_skill.clone()));
-                    cur = clamped_val;
+                    let (n_min, n_max) =
+                        settled
+                            .op
+                            .apply_range(cur_min, cur_max, settled.value, settled.value);
+                    let (c_min, mods_min) =
+                        self.apply_clamps(&clamp_cands, n_min, Some(event_skill.clone()));
+                    let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                        self.apply_clamps(&clamp_cands, n_max, Some(event_skill.clone()))
+                    } else {
+                        (c_min, vec![])
+                    };
+                    cur_min = c_min.min(c_max);
+                    cur_max = c_min.max(c_max);
                     let shown = NumVal::display_operand(settled.op, settled.value);
                     let formatted = format_modifier_value(settled.op, Some(shown), true, true);
                     modifiers.push(AttrModifierRecord {
                         op: settled.op.as_str().to_string(),
                         value: Some(shown),
+                        value_min: None,
+                        value_max: None,
                         is_lazy: true,
                         settled: true,
+                        predicted: None,
+                        chance: None,
                         active: true,
                         ok: Some(true),
                         reason: None,
@@ -2157,16 +2573,25 @@ impl BattleEngine {
                         description: settled.description.clone(),
                         formatted,
                     });
-                    modifiers.extend(clamped_mods);
+                    modifiers.extend(if !mods_max.is_empty() { mods_max } else { mods_min });
                 }
             }
         }
 
+        let min_i = cur_min.floor() as i32;
+        let max_i = cur_max.floor() as i32;
+        let (min_value, max_value) = if min_i != max_i {
+            (Some(min_i), Some(max_i))
+        } else {
+            (None, None)
+        };
         let res = AttrCalcResult {
-            value: cur.floor() as i32,
+            value: min_i,
+            min_value,
+            max_value,
             base: initial.floor() as i32,
             modifiers,
-            has_pending_lazy: !pending_lazy.is_empty(),
+            has_pending_lazy: has_unpreviewed_lazy,
             pending_lazy,
         };
         self.attr_cache

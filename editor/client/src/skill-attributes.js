@@ -107,7 +107,7 @@ export function skillAttrScopes(code, calls = [...codeCalls(code)], { addOnly = 
           continue;
         }
         if (idx > 0 || seenNamed) {
-          report(arg.start, arg.raw.length || 1, 'changeAttr 的可选参数须写成 value / lazy / condition / description = 表达式');
+          report(arg.start, arg.raw.length || 1, 'changeAttr 的可选参数须写成 value / lazy / preview / condition / description = 表达式');
           continue;
         }
         const arrow = parseArrow(arg.visible);
@@ -136,14 +136,16 @@ export function skillAttrScopes(code, calls = [...codeCalls(code)], { addOnly = 
       }
       named.set(option.name, { arg, option });
 
-      if (option.name === 'value' || option.name === 'lazy' || option.name === 'condition') {
+      if (option.name === 'value' || option.name === 'lazy' || option.name === 'preview' || option.name === 'condition') {
         const arrow = parseArrow(option.valueVisible);
         if (!arrow) {
           const message = option.name === 'lazy'
             ? 'lazy 命名参数需要返回 { ok, value } 的箭头函数'
-            : option.name === 'condition'
-              ? 'condition 命名参数需要使用只读箭头函数'
-              : 'value 命名参数需要使用只读箭头函数';
+            : option.name === 'preview'
+              ? 'preview 命名参数需要返回 { ok, value } 或 { ok, min, max } 的只读箭头函数'
+              : option.name === 'condition'
+                ? 'condition 命名参数需要使用只读箭头函数'
+                : 'value 命名参数需要使用只读箭头函数';
           report(option.index, option.name.length, message);
           continue;
         }
@@ -151,10 +153,16 @@ export function skillAttrScopes(code, calls = [...codeCalls(code)], { addOnly = 
           report(option.valueStart, arg.end - option.valueStart, '属性计算回调最多接收 1 个只读参数，例如 () => … 或 (cur) => …');
         }
         if (option.name === 'lazy' && !allowLazy) report(option.index, option.name.length, '当前事件禁止使用 lazy 写回调');
+        if (option.name === 'preview' && !allowLazy) report(option.index, option.name.length, '当前事件禁止使用 preview 预览回调');
         const body = option.valueRaw.slice(arrow.match[0].length);
-        const expected = { lazy: 'result', value: 'number', condition: 'boolean' }[option.name];
+        const expected = { lazy: 'result', preview: 'previewResult', value: 'number', condition: 'boolean' }[option.name];
         if (!validAttrResult(body, expected, arrow.params[0])) {
-          const type = { result: '{ ok: true, value } 或 { ok: false }', number: 'i32', boolean: 'boolean' }[expected];
+          const type = {
+            result: '{ ok: true, value } 或 { ok: false }',
+            previewResult: '{ ok: true, value }、{ ok: true, min, max } 或 { ok: false }',
+            number: 'i32',
+            boolean: 'boolean',
+          }[expected];
           report(option.index, option.name.length, `${option.name} 回调必须返回 ${type}`);
         }
         callbacks.push({
@@ -175,6 +183,10 @@ export function skillAttrScopes(code, calls = [...codeCalls(code)], { addOnly = 
       reportCall(call, 'changeAttr 缺少数值或回调（位置数值、value 或 lazy 三选一）');
     } else if (valueSources > 1) {
       reportCall(call, 'changeAttr 的位置数值、value 和 lazy 只能三选一');
+    }
+    if (named.has('preview') && !named.has('lazy')) {
+      const { option } = named.get('preview');
+      report(option.index, option.name.length, 'preview 命名参数仅可与 lazy 搭配使用');
     }
   }
   return { callbacks, diagnostics, lazyAt: index => callbacks.some(scope => scope.lazy && index >= scope.start && index < scope.end) };

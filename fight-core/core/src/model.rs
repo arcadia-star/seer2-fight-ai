@@ -421,6 +421,16 @@ impl AttrOp {
             AttrOp::SubPct => cur * (100.0 - val).max(0.0) / 100.0,
         }
     }
+
+    pub fn apply_range(self, cur_min: f64, cur_max: f64, op_min: f64, op_max: f64) -> (f64, f64) {
+        let v1 = self.apply(cur_min, op_min);
+        let v2 = self.apply(cur_min, op_max);
+        let v3 = self.apply(cur_max, op_min);
+        let v4 = self.apply(cur_max, op_max);
+        let lo = v1.min(v2).min(v3).min(v4);
+        let hi = v1.max(v2).max(v3).max(v4);
+        (lo, hi)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -477,6 +487,45 @@ pub fn format_modifier_value(op: AttrOp, value: Option<NumVal>, is_lazy: bool, s
     }
 }
 
+pub fn format_predicted_modifier_value(
+    op: AttrOp,
+    value: Option<NumVal>,
+    value_min: Option<NumVal>,
+    value_max: Option<NumVal>,
+    chance: Option<i32>,
+) -> String {
+    let val_str = match (value_min, value_max) {
+        (Some(lo), Some(hi)) => format!("~{}~{}", lo.to_display_string(), hi.to_display_string()),
+        _ => match value {
+            Some(v) => format!("~{}", v.to_display_string()),
+            None => "?".to_string(),
+        },
+    };
+    let base = match op {
+        AttrOp::Add => format!("add {}", val_str),
+        AttrOp::Sub => format!("sub {}", val_str),
+        AttrOp::Set => format!("set {}", val_str),
+        AttrOp::Mul => format!("mul {}", val_str),
+        AttrOp::Nlt => format!("nlt {}", val_str),
+        AttrOp::Ngt => format!("ngt {}", val_str),
+        AttrOp::Final => format!("final {}", val_str),
+        AttrOp::AddPct => format!("addPct {}%", val_str),
+        AttrOp::SubPct => format!("subPct {}%", val_str),
+    };
+    match chance {
+        Some(c) => format!("{} ({}%)", base, c),
+        None => base,
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum PreviewEvalResult {
+    Aborted,
+    Inactive,
+    Value { val: f64, chance: Option<i32> },
+    Range { lo: f64, hi: f64, chance: Option<i32> },
+}
+
 pub fn make_source_label(kind: SourceKind, name: &str) -> String {
     format!("{}：{}", kind.cn_label(), name)
 }
@@ -486,8 +535,16 @@ pub fn make_source_label(kind: SourceKind, name: &str) -> String {
 pub struct AttrModifierRecord {
     pub op: String,
     pub value: Option<NumVal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value_min: Option<NumVal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value_max: Option<NumVal>,
     pub is_lazy: bool,
     pub settled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub predicted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chance: Option<i32>,
     pub active: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ok: Option<bool>,
@@ -552,6 +609,7 @@ pub struct AttrReg {
     pub amount: Option<f64>,
     pub value_fn: Option<ClosureData>,
     pub lazy_fn: Option<ClosureData>,
+    pub preview_fn: Option<ClosureData>,
     pub condition_fn: Option<ClosureData>,
     pub description: String,
     pub is_lazy: bool,
@@ -584,6 +642,8 @@ pub struct SettledLazyRecord {
 #[derive(Debug, Clone)]
 pub struct AttrCalcResult {
     pub value: i32,
+    pub min_value: Option<i32>,
+    pub max_value: Option<i32>,
     pub base: i32,
     pub modifiers: Vec<AttrModifierRecord>,
     pub has_pending_lazy: bool,

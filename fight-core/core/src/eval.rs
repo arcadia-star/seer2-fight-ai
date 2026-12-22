@@ -1718,6 +1718,10 @@ fn parse_attr_reg(args: &EvalCallArgs) -> Option<AttrReg> {
         Some(Value::Closure(cl)) => Some(cl.clone()),
         _ => None,
     };
+    let preview_fn = match get_opt("preview") {
+        Some(Value::Closure(cl)) => Some(cl.clone()),
+        _ => None,
+    };
     let condition_fn = match get_opt("condition") {
         Some(Value::Closure(cl)) => Some(cl.clone()),
         _ => None,
@@ -1732,6 +1736,7 @@ fn parse_attr_reg(args: &EvalCallArgs) -> Option<AttrReg> {
         amount,
         value_fn,
         lazy_fn,
+        preview_fn,
         condition_fn,
         description,
         is_lazy,

@@ -619,7 +619,7 @@ function mergeLegacyDamageAttrFunctions(functions) {
   }
   if (unified) {
     const existingKeys = new Set(unified.params.map(param => param.key));
-    for (const key of ['value', 'lazy', 'condition', 'description']) {
+    for (const key of ['value', 'lazy', 'preview', 'condition', 'description']) {
       if (!existingKeys.has(key)) unified.params.push(createParam({ key, type: 'default', options: [] }));
     }
   }
