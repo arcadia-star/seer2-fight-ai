@@ -76,6 +76,34 @@ pub struct BuffCfg {
     pub count_merge: String,
     pub point_merge: String,
     pub value_merge: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub polarity: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dispellable: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copyable: Option<i32>,
+}
+
+impl BuffCfg {
+    pub fn default_polarity(&self) -> i32 {
+        self.polarity
+            .unwrap_or(if (1..=1999).contains(&self.id) { -1 } else { 0 })
+    }
+
+    pub fn default_dispellable(&self) -> i32 {
+        self.dispellable
+            .unwrap_or(if self.elapse > 0 && self.id < 20000 { 1 } else { 0 })
+    }
+
+    pub fn default_copyable(&self) -> i32 {
+        self.copyable.unwrap_or(
+            if self.elapse > 0 && self.id >= 2000 && self.id < 20000 {
+                1
+            } else {
+                0
+            },
+        )
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -211,6 +239,12 @@ pub struct RawStaticBuff {
     pub point_merge: Option<String>,
     #[serde(default)]
     pub value_merge: Option<String>,
+    #[serde(default)]
+    pub polarity: Option<i32>,
+    #[serde(default)]
+    pub dispellable: Option<i32>,
+    #[serde(default)]
+    pub copyable: Option<i32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -563,6 +597,9 @@ impl DslConfigStore {
                     count_merge: norm_merge(b.count_merge.as_deref(), "add"),
                     point_merge: norm_merge(b.point_merge.as_deref(), "add"),
                     value_merge: norm_merge(b.value_merge.as_deref(), "set"),
+                    polarity: b.polarity,
+                    dispellable: b.dispellable,
+                    copyable: b.copyable,
                 },
             );
         }
@@ -584,6 +621,9 @@ impl DslConfigStore {
                 count_merge: "add".to_string(),
                 point_merge: "add".to_string(),
                 value_merge: "set".to_string(),
+                polarity: None,
+                dispellable: None,
+                copyable: None,
             });
         }
 
@@ -888,6 +928,9 @@ impl DslConfigStore {
             count_merge: "add".to_string(),
             point_merge: "add".to_string(),
             value_merge: "set".to_string(),
+            polarity: None,
+            dispellable: None,
+            copyable: None,
         }
     }
 

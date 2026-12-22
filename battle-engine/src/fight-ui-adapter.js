@@ -20,6 +20,7 @@ const SKILL_DISPLAY_ATTRS = [
   'ignoreShield',
   'oppoDefStage',
   'oppoSpfStage',
+  'typeRate',
 ];
 
 const PET_COMBAT_ATTRS = ['atk', 'def', 'spk', 'spf', 'spd', 'evasionRate'];

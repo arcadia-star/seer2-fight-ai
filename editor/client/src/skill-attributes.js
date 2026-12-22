@@ -107,7 +107,7 @@ export function skillAttrScopes(code, calls = [...codeCalls(code)], { addOnly = 
           continue;
         }
         if (idx > 0 || seenNamed) {
-          report(arg.start, arg.raw.length || 1, 'changeAttr 的可选参数须写成 value / lazy / preview / condition / description = 表达式');
+          report(arg.start, arg.raw.length || 1, 'changeAttr 的可选参数须写成 value / lazy / preview / condition / description / sideEffect = 表达式');
           continue;
         }
         const arrow = parseArrow(arg.visible);

@@ -26,6 +26,7 @@ const SKILL_DISPLAY_ATTRS: &[&str] = &[
     "ignoreShield",
     "oppoDefStage",
     "oppoSpfStage",
+    "typeRate",
 ];
 
 const PET_COMBAT_ATTRS: &[&str] = &["atk", "def", "spk", "spf", "spd", "evasionRate"];

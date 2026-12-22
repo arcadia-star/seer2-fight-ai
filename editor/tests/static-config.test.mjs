@@ -62,17 +62,49 @@ assert.equal(isolated.exportJson(), exported);
 assert.ok(STATIC_CONFIG_SCHEMA_TS.includes('interface StaticConfigFile'));
 assert.equal(normalizeStaticConfig({}).monsters.length, 0);
 
-// Permanent buffs (elapse = 0) are always normalized to defaultRound = 1
+// Permanent buffs (elapse = 0) are always normalized to defaultRound = 1, and nullable meta fields omit null defaults
 const normalizedBuffs = normalizeStaticConfig({
   buffs: [
-    { id: 9901, name: '永久测试', elapse: 0, defaultRound: 5 },
-    { id: 9902, name: '时限测试', elapse: 1, defaultRound: 5 },
+    { id: 9901, name: '永久测试', elapse: 0, defaultRound: 5, polarity: null, dispellable: null, copyable: null },
+    { id: 9902, name: '时限测试', elapse: 1, defaultRound: 5, polarity: 1, dispellable: 0, copyable: 1 },
   ],
 }).buffs;
 assert.equal(normalizedBuffs[0].elapse, 0);
 assert.equal(normalizedBuffs[0].defaultRound, 1);
+assert.equal('polarity' in normalizedBuffs[0], false);
+assert.equal('dispellable' in normalizedBuffs[0], false);
+assert.equal('copyable' in normalizedBuffs[0], false);
 assert.equal(normalizedBuffs[1].elapse, 1);
 assert.equal(normalizedBuffs[1].defaultRound, 5);
+assert.equal(normalizedBuffs[1].polarity, 1);
+assert.equal(normalizedBuffs[1].dispellable, 0);
+assert.equal(normalizedBuffs[1].copyable, 1);
+
+const metaImportCfg = {
+  ...raw,
+  buffs: [
+    { ...raw.buffs[0], polarity: null, dispellable: null, copyable: null },
+    { ...raw.buffs[1], polarity: 1, dispellable: 0, copyable: 1 },
+  ],
+};
+const metaStore = createStaticStore();
+metaStore.importJson(JSON.stringify(metaImportCfg), { save: false });
+assert.equal('polarity' in metaStore.config.buffs[0], false);
+assert.equal(metaStore.config.buffs[1].polarity, 1);
+assert.equal(metaStore.config.buffs[1].dispellable, 0);
+assert.equal(metaStore.config.buffs[1].copyable, 1);
+assert.throws(() => metaStore.importJson(JSON.stringify({
+  ...raw,
+  buffs: [{ ...raw.buffs[0], polarity: 9 }],
+}), { save: false }));
+assert.throws(() => metaStore.importJson(JSON.stringify({
+  ...raw,
+  buffs: [{ ...raw.buffs[0], dispellable: 2 }],
+}), { save: false }));
+assert.throws(() => metaStore.importJson(JSON.stringify({
+  ...raw,
+  buffs: [{ ...raw.buffs[0], copyable: -1 }],
+}), { save: false }));
 
 // Monster evolveFrom enforces strictly smaller ID (< id) and defaults to 0
 const normalizedMonsters = normalizeStaticConfig({

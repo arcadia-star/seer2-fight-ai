@@ -14,7 +14,7 @@ const ws = createWorkspace(data);
 const definitions = ws.buffEffects;
 const buffs = ws.objects.filter(object => object.kind === 'buff');
 assert.equal(buffs.length,228);
-assert.equal(definitions.length,170);
+assert.equal(definitions.length,171);
 assert.ok(!definitions.some(effect=>/^【☀/.test(effect.name)));
 const deferredEffect=definitions.find(effect=>effect.key==='buff_not_implemented');
 assert.equal(deferredEffect.name,'暂未实现');
@@ -185,9 +185,9 @@ function world(id,options={}){
     final: (amount, value) => value,
   };
   const reasonSystem = { hurt: 301, hurtAnger: 302, switch: 401 };
-  const stat=(target,field,value,reason='effect',operation)=>{
+  const stat=(target,field,value,reason='effect',operation,sideEffect=0)=>{
     const name=key(target),previous=state.stat;
-    const event={target,key:field,before:values[name][field],value,sideEffect:0};
+    const event={target,key:field,before:values[name][field],value,sideEffect};
     const delta = value - event.before;
     const op = operation ?? (delta > 0 ? 'add' : delta < 0 ? 'sub' : 'set');
     let amount = op === 'set' ? value : Math.abs(delta);
@@ -204,7 +204,11 @@ function world(id,options={}){
       run('onStateChange', attr, null, name, { op, phase: 'before' });
       event.value = op === 'set' ? amount : event.before + (op === 'add' ? amount : -amount);
       applyStateAttr = previousApply;
-      values[name][field]=field==='hp'&&event.value>event.before?Math.min(event.value,values[name].mhp):event.value;
+      values[name][field]=field==='hp'&&event.value>event.before
+        ? Math.min(event.value,values[name].mhp)
+        : field==='anger'
+          ? Math.max(0,Math.min(100,event.value))
+          : event.value;
     } finally {
       if (pushedSource) arena.sourceStack.pop();
       applyStateAttr = previousApply;
@@ -228,8 +232,17 @@ function world(id,options={}){
   onDisappear:(old,reason)=>disappear(pets[target],markId,old,reason),
 });
     installPetBuffMethods(pets[target]);
+    const stateFields={hp:'hp',mhp:'mhp',anger:'anger',alive:'alive',atk:'atkStage',def:'defStage',spk:'spkStage',spf:'spfStage',spd:'spdStage',hit:'accuracyStage',eva:'evasionStage'};
+    pets[target].changeState=(attr,op,amount,opts={})=>{
+      const field=stateFields[attr];
+      if(!field||(attr==='alive'&&op!=='set'))return 0;
+      const before=values[target][field]??0;
+      const desired=op==='set'?amount:before+(op==='add'?amount:-amount);
+      const after=stat(pets[target],field,desired,'effect',op,opts?.sideEffect??0);
+      return after-before;
+    };
   }
-  const constants=Object.fromEntries(data.functions.flatMap(fn=>fn.params.flatMap(param=>param.type==='enum'?param.options:[])).map(value=>[value,value]));
+  const constants=Object.fromEntries([...data.hooks,...data.functions].flatMap(fn=>fn.params.flatMap(param=>param.type==='enum'?param.options:[])).map(value=>[value,value]));
   let applyBuffAttr;
   function resolveBuffChangeBefore(attr, base, { id: markId = id, target = pets.self, abnormal = 0, negative = 0, reason = 'any', when = 'attach', maxCount = 0, maxPoint = 0 } = {}) {
     const previous = applyBuffAttr;
@@ -659,6 +672,7 @@ const waterNext={type1:3,type2:0,attached:[],attachBuff(bid){this.attached.push(
 w=world(3906);w.switch(fireNext,'switch');assert.deepEqual(fireNext.attached,[1001],'不灭之火主动换场使非免疫属性烧伤');assert.equal(w.own.removed,true);
 w=world(3906);w.switch(waterNext,'switch');assert.deepEqual(waterNext.attached,[],'不灭之火不对水/地/沙/特质系造成烧伤');
 w=world(3185);w.attr('evasionRate');assert.deepEqual(w.calls,[['attr','add',10]],'分身幻影增加10%闪避率');
+w=world(3036);w.attr('immuneSideEffect');assert.deepEqual(w.calls,[['attr','add',1]],'星之力提供 immuneSideEffect');
 w=world(10,{oppo:{emblems:[300043]}});w.settleSkill(150);assert.ok(!w.own.removed,'对手佩戴恐惧纹章时恐惧不提前清醒');
 w=world(10,{oppo:{emblems:[]}});w.settleSkill(150);assert.equal(w.own.removed,true,'无恐惧纹章时受到>100伤害清醒');
 assert.ok(complete('eventPetChange.', 'onPetChange').some(item => item.label === 'next'));
@@ -880,7 +894,7 @@ const damageEffect = store.ws.buffEffects.find(effect => effect.key === 'buff_po
 openCustomEffectEditor(store, damageEffect.key, damageEffect.blocks[0].id, { effectMode: true });
 const damageModal = document.querySelector('.modal');
 const [targetSelect, dirSelect, channelSelect, stageSelect] = damageModal.querySelectorAll('.field-grid select');
-assert.deepEqual([...targetSelect.options].map(option => option.value), ['self', 'oppo']);
+assert.deepEqual([...targetSelect.options].map(option => option.value), ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any']);
 assert.equal(targetSelect.value, 'self');
 assert.equal(dirSelect.value, 'taken');
 assert.equal(channelSelect.value, 'buff');
@@ -914,8 +928,8 @@ search.value='buff_marker_only';search.dispatchEvent(new window.Event('input',{b
 const row=view().querySelector('[data-effect-key="buff_marker_only"]');assert.ok(row);
 assert.equal(row.closest('.effect-outcome-card').querySelector('.effect-outcome-name').textContent,'空白标记');
 assert.equal(view().querySelector('[data-effect-group-header="buff-empty-effect"]').firstElementChild.textContent,'空效果');
-assert.equal(row.querySelector('.effect-reference-count').textContent,'22');
-assert.equal(buffs.filter(buff=>buff.effects.some(ref=>ref.effect==='buff_marker_only')).length,22);
+assert.equal(row.querySelector('.effect-reference-count').textContent,'21');
+assert.equal(buffs.filter(buff=>buff.effects.some(ref=>ref.effect==='buff_marker_only')).length,21);
 search.value='buff_random_priority';search.dispatchEvent(new window.Event('input',{bubbles:true}));
 const priorityRow=view().querySelector('[data-effect-key="buff_random_priority"]');
 assert.equal(priorityRow.closest('.effect-outcome-card').querySelector('.effect-outcome-name').textContent,'随机先制加N');

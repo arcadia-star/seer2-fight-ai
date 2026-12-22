@@ -55,6 +55,7 @@ export const SKILL_ATTR_META = Object.freeze([
   { key: 'criticalRate', label: '暴击率', suffix: '%' },
   { key: 'critical', label: '必暴' },
   { key: 'ignoreShield', label: '无视护盾' },
+  { key: 'typeRate', label: '克制系数', suffix: '%' },
   { key: 'oppoDefStage', label: '对手物防级' },
   { key: 'oppoSpfStage', label: '对手特防级' },
 ]);
@@ -78,6 +79,7 @@ export const DAMAGE_STAGES = Object.freeze([
   'shield',
   'survive',
   'apply',
+  'after',
 ]);
 
 export const SOURCE_KIND_LABELS = Object.freeze({

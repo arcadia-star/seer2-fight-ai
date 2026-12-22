@@ -1,9 +1,9 @@
 import { maskNonCode, codeCalls } from './code-syntax.js';
-import { buffMethodArguments } from './buff-arguments.js';
+import { buffMethodArguments, changeStateMethodArguments } from './buff-arguments.js';
 import { BUILTIN_FUNCTIONS_TS } from './builtin-functions.js';
 import { variableContext } from './code-variables.js';
-import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
-import { EVENT_GLOBALS, EXTRA_EVENT_TYPES, eventGlobalAvailable } from './event-types.js';
+import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
+import { EVENT_GLOBALS, EXTRA_EVENT_TYPES, STATE_CHANGE_OPTIONS, eventGlobalAvailable } from './event-types.js';
 export { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_STATE_FIELDS, ARENA_FIELDS, SKILL_FIELDS, SKILL_METHOD, BUFF_FIELDS, BUFF_METHOD, ITEM_FIELDS, ITEM_METHOD, HURT_EVENT_FIELDS } from './battle-types.js';
 export function variableFunction(name, context, index) {
   const dot = name.lastIndexOf('.');
@@ -65,6 +65,9 @@ export interface PetInit {
 ${fieldDefinitions(PET_INIT_FIELDS)}
 }
 
+export type StateAttr = ${STATE_CHANGE_OPTIONS.attr.map(v => `'${v}'`).join(' | ')};
+export type StateOp = ${STATE_CHANGE_OPTIONS.op.map(v => `'${v}'`).join(' | ')};
+
 export interface Pet {
 ${fieldDefinitions(PET_FIELDS.slice(0, afterSkillList))}
     readonly skill(skillId: i32): Skill; // 查询技能
@@ -79,6 +82,7 @@ ${fieldDefinitions(PET_FIELDS.slice(afterItemList, afterEmblemList))}
 ${fieldDefinitions(PET_FIELDS.slice(afterEmblemList))}
 
 ${PET_BUFF_MUTATIONS.map(method => `    ${method.signature}; // ${method.description}`).join('\n')}
+    ${CHANGE_STATE_METHOD.signature}; // ${CHANGE_STATE_METHOD.description}
 }
 
 export interface Arena {
@@ -162,6 +166,7 @@ declare function changeAttr(
     preview?: AttrPreviewFn,
     condition?: AttrCondition,
     description?: string,
+    sideEffect: i32 = 0,
 ): void;${includeBuiltins ? `\n\n${BUILTIN_FUNCTIONS_TS}` : ''}`;
 }
 
@@ -229,9 +234,11 @@ export function validateVariableAccess(code, { hookCode = '', hookless = false, 
     if (!method || call.end === undefined) continue;
     if (!hookless && method.blocked?.includes(hookCode)) out.push({
       severity: 'error', scope: 'code', index: call.index, length: call.name.length,
-      message: `${call.name} 在事件 #${hookCode} 中禁止修改印记`,
+      message: `${call.name} 在事件 #${hookCode} 中禁止修改${method.key === 'changeState' ? '状态' : '印记'}`,
     });
-    if (method.namedParams) {
+    if (method.key === 'changeState') {
+      out.push(...changeStateMethodArguments(call).issues.map(issue => ({ severity: 'error', scope: 'code', ...issue })));
+    } else if (method.namedParams) {
       out.push(...buffMethodArguments(call, method.key).issues.map(issue => ({ severity: 'error', scope: 'code', ...issue })));
     } else if (call.args.length !== method.params.length || call.args.some(arg => !arg.raw.trim())) {
       out.push({ severity: 'warning', scope: 'code', index: call.index, length: call.name.length,

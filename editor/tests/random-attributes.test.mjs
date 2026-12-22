@@ -97,8 +97,8 @@ const complete = (code, cursor = code.length) => getCompletions(ws, { hookCode: 
 assert.equal(complete('randRange').find(item => item.label === 'randRange').blocked, true);
 assert.equal(complete('changeAttr(add, lazy = () => { return randRange').find(item => item.label === 'randRange').blocked, false);
 assert.equal(complete('changeAttr(add, 0, condition = () => randRange').find(item => item.label === 'randRange').blocked, true);
-assert.deepEqual(complete('changeAttr(add, 10, ').map(item => item.label).sort(), ['condition', 'description']);
-assert.deepEqual(complete('changeAttr(add, lazy = () => ({ ok: false }), ').map(item => item.label).sort(), ['condition', 'description', 'preview']);
+assert.deepEqual(complete('changeAttr(add, 10, ').map(item => item.label).sort(), ['condition', 'description', 'sideEffect']);
+assert.deepEqual(complete('changeAttr(add, lazy = () => ({ ok: false }), ').map(item => item.label).sort(), ['condition', 'description', 'preview', 'sideEffect']);
 assert.ok(complete('changeAttr(add, ').some(item => item.label === 'lazy' && item.insert === 'lazy = '));
 assert.equal(complete('changeAttr(add, lazy = () => ({ ok: false }), preview = () => randRange').find(item => item.label === 'randRange').blocked, true);
 const petAttrLazy = getCompletions(ws, { hookCode: 'onPetAttr', code: 'changeAttr(add, ', cursor: 16 }).items.find(item => item.label === 'lazy');

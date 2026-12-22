@@ -32,7 +32,10 @@
           "options": [
             "this",
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         }
       ]
@@ -45,7 +48,10 @@
           "type": "enum",
           "options": [
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         }
       ]
@@ -59,7 +65,10 @@
           "options": [
             "this",
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         },
         {
@@ -82,7 +91,10 @@
           "type": "enum",
           "options": [
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         },
         {
@@ -97,7 +109,9 @@
             "spk",
             "spf",
             "spd",
-            "evasionRate"
+            "evasionRate",
+            "immuneSideEffect",
+            "canSwitch"
           ]
         },
         {
@@ -122,7 +136,10 @@
           "options": [
             "this",
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         },
         {
@@ -140,7 +157,8 @@
             "anger",
             "ignoreShield",
             "oppoDefStage",
-            "oppoSpfStage"
+            "oppoSpfStage",
+            "typeRate"
           ]
         },
         {
@@ -165,7 +183,10 @@
           "options": [
             "this",
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         },
         {
@@ -205,7 +226,8 @@
             "absorb",
             "shield",
             "survive",
-            "apply"
+            "apply",
+            "after"
           ],
           "required": false,
           "defaultValue": "calculate"
@@ -220,7 +242,10 @@
           "type": "enum",
           "options": [
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         },
         {
@@ -271,7 +296,10 @@
           "options": [
             "this",
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         },
         {
@@ -305,7 +333,10 @@
             "maxCount",
             "point",
             "maxPoint",
-            "value"
+            "value",
+            "polarity",
+            "dispellable",
+            "copyable"
           ],
           "required": false,
           "defaultValue": "none"
@@ -333,7 +364,10 @@
           "type": "enum",
           "options": [
             "self",
-            "oppo"
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         },
         {
@@ -461,11 +495,22 @@
           "key": "ignoreShield",
           "type": "default",
           "options": []
+        },
+        {
+          "key": "sideEffect",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "nonLethal",
+          "type": "default",
+          "options": []
         }
       ],
       "allowed": [
         "onRoundEnd",
-        "onSkillDefault"
+        "onSkillDefault",
+        "onDamageAttr"
       ]
     },
     {
@@ -531,9 +576,28 @@
         }
       ],
       "allowed": [
-        "onBuffChange"
+        "onBuffChange",
+        "onSkillDefault"
       ],
-      "implementation": "let count = 0;\nfor (const b of config.buffs) {\n    if (isAbnormalBuff(b.id)) {\n        count += 1;\n    }\n}\nif (count > 0) {\n    const pick = randRange(0, count - 1);\n    let idx = 0;\n    for (const b of config.buffs) {\n        if (isAbnormalBuff(b.id)) {\n            if (idx == pick) {\n                $target.attachBuff(b.id);\n                return;\n            }\n            idx += 1;\n        }\n    }\n}"
+      "implementation": "let count = 0;\nfor (const b of config.buffs) {\n    if (isAbnormalBuff(b.id) && !$target.hasBuff(b.id)) {\n        count += 1;\n    }\n}\nif (count > 0) {\n    const pick = randRange(0, count - 1);\n    let idx = 0;\n    for (const b of config.buffs) {\n        if (isAbnormalBuff(b.id) && !$target.hasBuff(b.id)) {\n            if (idx == pick) {\n                $target.attachBuff(b.id);\n                return;\n            }\n            idx += 1;\n        }\n    }\n}"
+    },
+    {
+      "key": "attachRandomNegativeBuff",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        }
+      ],
+      "allowed": [
+        "onBuffChange",
+        "onSkillDefault"
+      ],
+      "implementation": "let count = 0;\nfor (const b of config.buffs) {\n    if (isNegativeBuff(b.id) && !$target.hasBuff(b.id)) {\n        count += 1;\n    }\n}\nif (count > 0) {\n    const pick = randRange(0, count - 1);\n    let idx = 0;\n    for (const b of config.buffs) {\n        if (isNegativeBuff(b.id) && !$target.hasBuff(b.id)) {\n            if (idx == pick) {\n                $target.attachBuff(b.id);\n                return;\n            }\n            idx += 1;\n        }\n    }\n}"
     },
     {
       "key": "clearAbnormalBuffs",
@@ -6934,7 +6998,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.atkStage < 0) {\n    oppo.atkStage += self.atkStage;\n    self.atkStage = 0;\n}\nif (self.defStage < 0) {\n    oppo.defStage += self.defStage;\n    self.defStage = 0;\n}\nif (self.spkStage < 0) {\n    oppo.spkStage += self.spkStage;\n    self.spkStage = 0;\n}\nif (self.spfStage < 0) {\n    oppo.spfStage += self.spfStage;\n    self.spfStage = 0;\n}\nif (self.spdStage < 0) {\n    oppo.spdStage += self.spdStage;\n    self.spdStage = 0;\n}"
+          "code": "if (self.atkStage < 0) {\n    oppo.changeState(atk, sub, -self.atkStage);\n    self.atkStage = 0;\n}\nif (self.defStage < 0) {\n    oppo.changeState(def, sub, -self.defStage);\n    self.defStage = 0;\n}\nif (self.spkStage < 0) {\n    oppo.changeState(spk, sub, -self.spkStage);\n    self.spkStage = 0;\n}\nif (self.spfStage < 0) {\n    oppo.changeState(spf, sub, -self.spfStage);\n    self.spfStage = 0;\n}\nif (self.spdStage < 0) {\n    oppo.changeState(spd, sub, -self.spdStage);\n    self.spdStage = 0;\n}"
         }
       ]
     },
@@ -10754,7 +10818,7 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "let t1 = oppo.consumeBuff($X)\nlet t2 = min(t1,oppo.anger)\noppo.anger -= t2\nself.anger += t2"
+          "code": "const t1 = oppo.consumeBuff($X);\nif (t1 > 0) {\n    const drained = -oppo.changeState(anger, sub, t1);\n    if (drained > 0) {\n        self.anger += drained;\n    }\n}"
         }
       ]
     },
@@ -12232,10 +12296,10 @@
       ]
     },
     {
-      "key": "consecutive_hit_unprotected_power_down",
+      "key": "consecutive_hit_side_effect_power_down",
       "name": "威力减N点",
       "conditions": [
-        "自身不具有X印记",
+        "负作用",
         "连续命中"
       ],
       "values": {
@@ -12244,11 +12308,6 @@
       "group": "skill-attribute-this",
       "stability": "stable",
       "params": [
-        {
-          "key": "X",
-          "type": "buff",
-          "options": []
-        },
         {
           "key": "A",
           "type": "default",
@@ -12267,15 +12326,15 @@
             "target": "this",
             "attr": "power"
           },
-          "code": "changeAttr(\n    sub,\n    value = () => min(countConsecutiveHits(self.pid, skill.id) * $A, $B),\n    condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid, skill.id) > 0\n);"
+          "code": "changeAttr(\n    sub,\n    value = () => min(countConsecutiveHits(self.pid, skill.id) * $A, $B),\n    condition = () => countConsecutiveHits(self.pid, skill.id) > 0,\n    sideEffect = 1\n);"
         }
       ]
     },
     {
-      "key": "consecutive_hit_unprotected_self_buff_value",
+      "key": "consecutive_hit_side_effect_self_buff_value",
       "name": "使自身获得N印记M点",
       "conditions": [
-        "自身不具有X印记",
+        "负作用",
         "连续命中"
       ],
       "values": {
@@ -12286,11 +12345,6 @@
       "params": [
         {
           "key": "N",
-          "type": "buff",
-          "options": []
-        },
-        {
-          "key": "X",
           "type": "buff",
           "options": []
         },
@@ -12312,15 +12366,15 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (!self.hasBuff($X)) {\n    let streak = countConsecutiveHits(self.pid, skill.id);\n    if (streak > 0) {\n        let remaining = max($B - self.buff($N).value, 0);\n        self.attachBuff($N, value = min(streak * $A, remaining), valueOp = add);\n    }\n}"
+          "code": "let streak = countConsecutiveHits(self.pid, skill.id);\nif (streak > 0) {\n    let remaining = max($B - self.buff($N).value, 0);\n    self.attachBuff($N, value = min(streak * $A, remaining), valueOp = add, sideEffect = 1);\n}"
         }
       ]
     },
     {
-      "key": "consecutive_hit_unprotected_combo_down",
+      "key": "consecutive_hit_side_effect_combo_down",
       "name": "连击减N次",
       "conditions": [
-        "自身不具有X印记",
+        "负作用",
         "连续命中"
       ],
       "values": {
@@ -12329,11 +12383,6 @@
       "group": "skill-attribute-this",
       "stability": "stable",
       "params": [
-        {
-          "key": "X",
-          "type": "buff",
-          "options": []
-        },
         {
           "key": "A",
           "type": "default",
@@ -12352,15 +12401,15 @@
             "target": "this",
             "attr": "combo"
           },
-          "code": "changeAttr(\n    sub,\n    value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B),\n    condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid, skill.id) > 0\n);"
+          "code": "changeAttr(\n    sub,\n    value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B),\n    condition = () => countConsecutiveHits(self.pid, skill.id) > 0,\n    sideEffect = 1\n);"
         }
       ]
     },
     {
-      "key": "unprotected_self_damage_ratio_on_deal",
+      "key": "side_effect_self_damage_ratio_on_deal",
       "name": "承受N%自损伤害",
       "conditions": [
-        "自身不具有X印记"
+        "负作用"
       ],
       "group": "skill-default-this",
       "stability": "stable",
@@ -12368,11 +12417,6 @@
         {
           "key": "N",
           "type": "default",
-          "options": []
-        },
-        {
-          "key": "X",
-          "type": "buff",
           "options": []
         }
       ],
@@ -12383,15 +12427,15 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "const damage = currentTurnDamage();\nif (damage > 0 && !self.hasBuff($X)) {\n    dealRecoil(self, damage * $N / 100);\n}"
+          "code": "const damage = currentTurnDamage();\nif (damage > 0) {\n    dealHurt(self, self, damage * $N / 100, recoil, sideEffect = 1);\n}"
         }
       ]
     },
     {
-      "key": "consecutive_hit_unprotected_damage_down",
+      "key": "consecutive_hit_side_effect_damage_down",
       "name": "造成伤害减少N%",
       "conditions": [
-        "自身不具有X印记",
+        "负作用",
         "连续命中"
       ],
       "values": {
@@ -12400,11 +12444,6 @@
       "group": "damage-attribute-this",
       "stability": "stable",
       "params": [
-        {
-          "key": "X",
-          "type": "buff",
-          "options": []
-        },
         {
           "key": "A",
           "type": "default",
@@ -12425,7 +12464,7 @@
             "channel": "attack",
             "stage": "calculate"
           },
-          "code": "changeAttr(subPct, value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B), condition = () => !self.hasBuff($X) && countConsecutiveHits(self.pid, skill.id) > 0);"
+          "code": "changeAttr(subPct, value = () => $A * min(countConsecutiveHits(self.pid, skill.id), $B), condition = () => countConsecutiveHits(self.pid, skill.id) > 0, sideEffect = 1);"
         }
       ]
     },
@@ -16921,7 +16960,7 @@
         {
           "hook": "onRoundEnd",
           "args": {},
-          "code": "let amount = min(max(oppo.anger,0),$N);\noppo.anger -= amount;\nself.anger += amount;"
+          "code": "const drained = -oppo.changeState(anger, sub, $N);\nif (drained > 0) {\n    self.anger += drained;\n}"
         }
       ]
     },
@@ -17314,6 +17353,23 @@
             "when": "any"
           },
           "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > $N && !oppo.hasEmblem($X)) {\n    self.removeBuff(buff.id);\n}"
+        }
+      ]
+    },
+    {
+      "key": "buff_immune_side_effect",
+      "name": "免疫自身技能负作用",
+      "group": "pet-attribute",
+      "stability": "stable",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "immuneSideEffect"
+          },
+          "code": "changeAttr(add, 1);"
         }
       ]
     }
@@ -23268,9 +23324,8 @@
       "tips": "【💀连续命中时减少10点威力 最多20点】",
       "effects": [
         {
-          "effect": "consecutive_hit_unprotected_power_down",
+          "effect": "consecutive_hit_side_effect_power_down",
           "args": {
-            "X": "buff:03036",
             "A": "10",
             "B": "20"
           }
@@ -23296,10 +23351,9 @@
       "tips": "【💀连续命中时使自身获得10点受伤增加 最多20点】",
       "effects": [
         {
-          "effect": "consecutive_hit_unprotected_self_buff_value",
+          "effect": "consecutive_hit_side_effect_self_buff_value",
           "args": {
             "N": "buff:03001",
-            "X": "buff:03036",
             "A": "10",
             "B": "20"
           }
@@ -23365,9 +23419,8 @@
           }
         },
         {
-          "effect": "consecutive_hit_unprotected_combo_down",
+          "effect": "consecutive_hit_side_effect_combo_down",
           "args": {
-            "X": "buff:03036",
             "A": "1",
             "B": "2"
           }
@@ -23381,10 +23434,9 @@
       "tips": "【💀自身承受25%的自损伤害】",
       "effects": [
         {
-          "effect": "unprotected_self_damage_ratio_on_deal",
+          "effect": "side_effect_self_damage_ratio_on_deal",
           "args": {
-            "N": "25",
-            "X": "buff:03036"
+            "N": "25"
           }
         }
       ],
@@ -23414,9 +23466,8 @@
       "tips": "【💀连续命中时造成伤害减少10% 最多2次】",
       "effects": [
         {
-          "effect": "consecutive_hit_unprotected_damage_down",
+          "effect": "consecutive_hit_side_effect_damage_down",
           "args": {
-            "X": "buff:03036",
             "A": "10",
             "B": "2"
           }
@@ -38574,7 +38625,7 @@
       "tips": "免疫自身技能【💀负作用】",
       "effects": [
         {
-          "effect": "buff_marker_only",
+          "effect": "buff_immune_side_effect",
           "args": {}
         }
       ]
@@ -46932,6 +46983,36 @@
             "attr": "round"
           },
           "code": "changeAttr(set, value = () => config.buff(eventBuff.id).defaultRound, condition = (cur) => cur <= 0);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "polarity"
+          },
+          "code": "changeAttr(set, value = () => {\n    const cfg = config.buff(eventBuff.id);\n    if (cfg.polarity != null) {\n        return cfg.polarity;\n    }\n    return eventBuff.id >= 1 && eventBuff.id <= 1999 ? -1 : 0;\n});"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "dispellable"
+          },
+          "code": "changeAttr(set, value = () => {\n    const cfg = config.buff(eventBuff.id);\n    if (cfg.dispellable != null) {\n        return cfg.dispellable;\n    }\n    return cfg.elapse > 0 && eventBuff.id < 20000 ? 1 : 0;\n});"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "copyable"
+          },
+          "code": "changeAttr(set, value = () => {\n    const cfg = config.buff(eventBuff.id);\n    if (cfg.copyable != null) {\n        return cfg.copyable;\n    }\n    return cfg.elapse > 0 && eventBuff.id >= 2000 && eventBuff.id < 20000 ? 1 : 0;\n});"
         }
       ]
     },
@@ -47086,6 +47167,24 @@
             "phase": "init"
           },
           "code": "changeAttr(set, 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "immuneSideEffect",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "canSwitch",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 1);"
         }
       ]
     },
@@ -47174,6 +47273,24 @@
             "phase": "clamp"
           },
           "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 100);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "immuneSideEffect",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "canSwitch",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
         }
       ]
     },
@@ -47289,6 +47406,15 @@
             "phase": "init"
           },
           "code": "changeAttr(set, value = () => oppo.spfStage);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "typeRate",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    if (oppo == null) {\n        return 100;\n    }\n    const sType = eventSkill.petType;\n    let rate = config.typeRate(sType, oppo.type1);\n    if (oppo.type2 > 0) {\n        rate = rate * config.typeRate(sType, oppo.type2) / 100;\n    }\n    return rate;\n});"
         }
       ]
     },
@@ -47377,6 +47503,15 @@
             "phase": "clamp"
           },
           "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "typeRate",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
         }
       ]
     },
@@ -47448,7 +47583,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = self.atk;\n    let defVal = effDef;\n    if (currentAction.category == skillCategory:2) {\n        atkVal = self.spk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (self.spk - effSpf > self.atk - effDef) {\n            atkVal = self.spk;\n            defVal = effSpf;\n        }\n    }\n    let typeRate = config.typeRate(s.type1, oppo.type1);\n    if (oppo.type2 > 0) {\n        typeRate = typeRate * config.typeRate(s.type1, oppo.type2) / 100;\n    }\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const base = (atkVal * s.power / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n    const record = arena.currentTurnRecord;\n    const combo = record != null && record.combo > 0 ? record.combo : currentAction.combo;\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        let hit = base * randRange(217, 255) / 255;\n        if (crit > 0 || (crit == 0 && rand100(critRate))) {\n            hit = hit * 2;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (record != null) {\n        record.typeRate = typeRate;\n        record.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield);\n    }\n}"
+          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = self.atk;\n    let defVal = effDef;\n    if (currentAction.category == skillCategory:2) {\n        atkVal = self.spk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (self.spk - effSpf > self.atk - effDef) {\n            atkVal = self.spk;\n            defVal = effSpf;\n        }\n    }\n    const typeRate = s.typeRate;\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const base = (atkVal * s.power / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n    const record = arena.currentTurnRecord;\n    const combo = record != null && record.combo > 0 ? record.combo : currentAction.combo;\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        let hit = base * randRange(217, 255) / 255;\n        if (crit > 0 || (crit == 0 && rand100(critRate))) {\n            hit = hit * 2;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (record != null) {\n        record.typeRate = typeRate;\n        record.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield);\n    }\n}"
         }
       ]
     },

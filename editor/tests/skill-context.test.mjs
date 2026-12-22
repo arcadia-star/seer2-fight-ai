@@ -191,7 +191,7 @@ for (const object of [skill, ws.objects.find(object => object.kind === 'buff')])
     hookSelect.value = 'onSkillDefault';
     hookSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
     const [target, when] = modal.querySelectorAll('.field-grid select');
-    assert.deepEqual(Array.from(target.options, option => option.value), object.kind === 'skill' ? ['this'] : ['self', 'oppo']);
+    assert.deepEqual(Array.from(target.options, option => option.value), object.kind === 'skill' ? ['this'] : ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any']);
     assert.deepEqual(Array.from(when.options, option => option.value), ['any', 'hit', 'miss', 'critical']);
     assert.equal(when.value, 'hit');
     const input = modal.querySelector('.ce-input');

@@ -262,6 +262,9 @@ pub struct BuffViewState {
     pub count_merge: String,
     pub point_merge: String,
     pub value_merge: String,
+    pub polarity: i32,
+    pub dispellable: i32,
+    pub copyable: i32,
     pub elapse: i32,
     pub vars: BTreeMap<String, i32>,
 }
@@ -366,6 +369,7 @@ pub struct PetViewState {
     pub level: i32,
     pub character: CharacterCfg,
     pub alive: i32,
+    pub can_switch: bool,
     pub hp: i32,
     pub mhp: i32,
     pub anger: i32,
@@ -523,6 +527,7 @@ const SKILL_ATTR_META: &[(&str, &str, &str)] = &[
     ("ignoreShield", "无视护盾", ""),
     ("oppoDefStage", "对手物防级", ""),
     ("oppoSpfStage", "对手特防级", ""),
+    ("typeRate", "克制系数", "%"),
 ];
 
 fn num_one_decimal(v: f64) -> NumVal {
@@ -757,9 +762,12 @@ impl BattleEngine {
                 ignore_shield: item.ignore_shield,
                 reflected: item.reflected,
                 split: item.split,
+                side_effect: item.side_effect,
+                non_lethal: item.non_lethal,
                 base_damage: item.base_damage.floor() as i32,
                 raw_damage: raw_max.floor() as i32,
                 damage: cur_max.floor() as i32,
+                actual_damage: 0,
             };
             let cands = self.collect_damage_candidates_pub(item, stage);
             for cand in cands {
@@ -1218,38 +1226,50 @@ impl BattleEngine {
                 (self_atk, eff_def)
             };
 
-            let mut type_rate = self.type_rate(type1, oppo_type1) as f64;
-            if oppo_type2 > 0 {
-                type_rate = type_rate * (self.type_rate(type1, oppo_type2) as f64) / 100.0;
-            }
+            let type_rate_info = attrs.get("typeRate");
+            let fallback_type_rate = {
+                let mut tr = self.type_rate(type1, oppo_type1) as f64;
+                if oppo_type2 > 0 {
+                    tr = tr * (self.type_rate(type1, oppo_type2) as f64) / 100.0;
+                }
+                tr
+            };
+            let type_rate_min = type_rate_info
+                .map(|a| a.min_value.unwrap_or(a.value) as f64)
+                .unwrap_or(fallback_type_rate);
+            let type_rate_max = type_rate_info
+                .map(|a| a.max_value.unwrap_or(a.value) as f64)
+                .unwrap_or(fallback_type_rate);
+            let type_rate = type_rate_max;
             let stab_rate = if pet_type1 == type1 || pet_type2 == type1 {
                 150.0
             } else {
                 100.0
             };
             let level_rate = self_level * 8.0 / 10.0 + 4.0;
-            let calc_base = |pw: i32| -> f64 {
+            let calc_base = |pw: i32, tr: f64| -> f64 {
                 (atk_val * (pw as f64) / def_val.max(1.0) + 2.0) * level_rate / 100.0
                     * stab_rate
                     / 100.0
-                    * type_rate
+                    * tr
                     / 100.0
             };
-            let base_min = calc_base(power_min);
-            let base_max = calc_base(power_max);
+            let base_min = calc_base(power_min, type_rate_min);
+            let base_max = calc_base(power_max, type_rate_max);
 
-            let per_hit = |b: f64, mult: f64| -> f64 {
+            let per_hit = |b: f64, mult: f64, tr: f64| -> f64 {
                 let v = b * mult;
-                if type_rate > 0.0 {
+                if tr > 0.0 {
                     v.max(1.0)
                 } else {
                     v
                 }
             };
-            let raw_min = per_hit(base_min, 217.0 / 255.0) * (combo_min as f64);
-            let raw_max = per_hit(base_max, 1.0) * (combo_max as f64);
-            let crit_raw_min = per_hit(base_min, (217.0 / 255.0) * 2.0) * (combo_min as f64);
-            let crit_raw_max = per_hit(base_max, 2.0) * (combo_max as f64);
+            let raw_min = per_hit(base_min, 217.0 / 255.0, type_rate_min) * (combo_min as f64);
+            let raw_max = per_hit(base_max, 1.0, type_rate_max) * (combo_max as f64);
+            let crit_raw_min =
+                per_hit(base_min, (217.0 / 255.0) * 2.0, type_rate_min) * (combo_min as f64);
+            let crit_raw_max = per_hit(base_max, 2.0, type_rate_max) * (combo_max as f64);
 
             let hurt_cat = if category == 80 || category == 81 {
                 3
@@ -1268,6 +1288,8 @@ impl BattleEngine {
                 ignore_shield,
                 reflected: 0,
                 split: 0,
+                side_effect: 0,
+                non_lethal: 0,
                 base_damage,
             };
 
@@ -1319,7 +1341,8 @@ impl BattleEngine {
                 can_crit,
                 type_rate: num_clean_f64(type_rate),
                 has_attr_lazy: power_info.map(|a| a.has_pending_lazy).unwrap_or(false)
-                    || combo_info.map(|a| a.has_pending_lazy).unwrap_or(false),
+                    || combo_info.map(|a| a.has_pending_lazy).unwrap_or(false)
+                    || type_rate_info.map(|a| a.has_pending_lazy).unwrap_or(false),
                 has_damage_lazy,
                 modifiers,
             })
@@ -1363,6 +1386,8 @@ impl BattleEngine {
                 ignore_shield: 0,
                 reflected: 0,
                 split: 0,
+                side_effect: 0,
+                non_lethal: 0,
                 base_damage: 0.0,
             };
             let res = self.preview_damage_pipeline(
@@ -1450,12 +1475,20 @@ impl BattleEngine {
                     count_merge: b.count_merge.clone(),
                     point_merge: b.point_merge.clone(),
                     value_merge: b.value_merge.clone(),
+                    polarity: b.polarity,
+                    dispellable: b.dispellable,
+                    copyable: b.copyable,
                     elapse: b.elapse,
                     vars,
                 }
             })
             .collect();
 
+        let can_switch = if is_active && p.alive > 0 {
+            self.read_pet_attr(pid, "canSwitch").value > 0
+        } else {
+            true
+        };
         let stats = if is_active {
             Some(self.inspect_pet_attrs(pid))
         } else {
@@ -1505,6 +1538,7 @@ impl BattleEngine {
             level: p.init.level,
             character: self.character_cfg(p.init.character),
             alive: p.alive,
+            can_switch,
             hp: p.hp,
             mhp: p.mhp,
             anger: p.anger,

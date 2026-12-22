@@ -768,14 +768,29 @@ impl BattleEngine {
                 self.phase.as_str()
             ));
         }
+        let actions = [(1, left_action), (2, right_action)];
+
+        // Pre-validate voluntary switches against `canSwitch` before recording history
+        for (team, act) in &actions {
+            if let BattleAction::Switch { .. } = act {
+                if let Some(opid) = self.active_pid(*team) {
+                    let (alive, name) = self
+                        .pet(opid)
+                        .map(|p| (p.alive > 0, p.name.clone()))
+                        .unwrap_or((false, String::new()));
+                    if alive && self.read_pet_attr(opid, "canSwitch").value <= 0 {
+                        return Err(format!("{} 当前无法主动换场", name));
+                    }
+                }
+            }
+        }
+
         self.action_history.push(ReplayActionRecord::Round {
-            left: left_action.clone(),
-            right: right_action.clone(),
+            left: actions[0].1.clone(),
+            right: actions[1].1.clone(),
         });
         self.round_turn_snapshots.clear();
         self.timeline.clear();
-
-        let actions = [(1, left_action), (2, right_action)];
 
         // 1. Voluntary switches first (left then right)
         self.timeline_phase = TIMELINE_PHASE_ROUND_START;
@@ -951,6 +966,15 @@ impl BattleEngine {
         let Some(in_name) = in_info else {
             return Err(format!("无效的换场目标 pid={}", to_pid));
         };
+        if reason == "switch" {
+            if let Some(opid) = out_pid {
+                let alive = self.pet(opid).map(|p| p.alive > 0).unwrap_or(false);
+                if alive && self.read_pet_attr(opid, "canSwitch").value <= 0 {
+                    self.push_log("switch", format!("{} 当前无法主动换场，换场取消", out_name));
+                    return Ok(());
+                }
+            }
+        }
 
         let side_label = if team == 1 { "左方" } else { "右方" };
         let out_prefix = if out_name.is_empty() {
@@ -1360,6 +1384,8 @@ impl BattleEngine {
                     0,
                     0,
                     0,
+                    0,
+                    0,
                 );
             }
             if self.is_game_ended() {
@@ -1461,6 +1487,7 @@ impl BattleEngine {
                 owner_pid: Some(actor_pid),
                 self_pid: Some(actor_pid),
                 oppo_pid: Some(target_pid),
+                event_target_pid: Some(actor_pid),
                 skill_id: Some(skill_id),
                 buff_ctx: None,
                 instance_key: format!("replay:{}:{}", actor_pid, block.id),
@@ -1620,6 +1647,13 @@ impl BattleEngine {
             }
         }
         (cur, applied)
+    }
+
+    pub fn is_immune_side_effect(&mut self, pid: Option<i32>) -> bool {
+        let Some(p) = pid.filter(|&id| id > 0) else {
+            return false;
+        };
+        self.read_pet_attr(p, "immuneSideEffect").value > 0
     }
 
     pub fn read_pet_attr(&mut self, pid: i32, attr: &str) -> AttrCalcResult {
@@ -2706,6 +2740,20 @@ impl BattleEngine {
         raw_amount: f64,
         side_effect: i32,
     ) -> i32 {
+        self.change_pet_state_ext(pid, attr, op, raw_amount, side_effect, 0, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn change_pet_state_ext(
+        &mut self,
+        pid: i32,
+        attr: &str,
+        op: &str,
+        raw_amount: f64,
+        side_effect: i32,
+        transferred: i32,
+        source_pid: Option<i32>,
+    ) -> i32 {
         if self.is_read_only() {
             self.mark_read_only_abort();
             return 0;
@@ -2714,7 +2762,15 @@ impl BattleEngine {
         if let Some(src) = &pushed {
             self.arena.source_stack.push(src.clone());
         }
-        let diff = self.change_pet_state_inner(pid, attr, op, raw_amount, side_effect);
+        let diff = self.change_pet_state_inner(
+            pid,
+            attr,
+            op,
+            raw_amount,
+            side_effect,
+            transferred,
+            source_pid,
+        );
         if pushed.is_some() {
             self.arena.source_stack.pop();
         }
@@ -2758,6 +2814,7 @@ impl BattleEngine {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn change_pet_state_inner(
         &mut self,
         pid: i32,
@@ -2765,14 +2822,20 @@ impl BattleEngine {
         op: &str,
         raw_amount: f64,
         side_effect: i32,
+        transferred: i32,
+        source_pid: Option<i32>,
     ) -> i32 {
         let Some(before) = self.get_pet_state_field(pid, attr) else {
             return 0;
         };
         let mut effective = raw_amount;
-        let state_ctx = EventStateChangeData {
+        let src_pid_val = source_pid.or_else(|| self.current_source_pid()).unwrap_or(0);
+        let mut state_ctx = EventStateChangeData {
             before,
+            source_pid: src_pid_val,
+            amount: raw_amount.floor() as i32,
             side_effect,
+            transferred,
         };
 
         // 1. `phase = before`
@@ -3040,6 +3103,11 @@ impl BattleEngine {
         }
 
         if after != before && !self.is_game_ended() {
+            state_ctx.amount = match op {
+                "add" => after - before,
+                "sub" => before - after,
+                _ => after - before,
+            };
             let after_cands = self.collect_state_change_candidates(pid, attr, op, "after");
             for cand in after_cands {
                 if self.is_game_ended() {
@@ -3090,9 +3158,23 @@ impl BattleEngine {
         max_point: i32,
         reason: &str,
     ) -> EventBuffData {
+        let (source_pid, polarity, dispellable, copyable) = self
+            .pet(pid)
+            .and_then(|p| p.buffs.iter().find(|b| b.id == buff_id && !b.removed))
+            .map(|b| (b.source_pid, b.polarity, b.dispellable, b.copyable))
+            .unwrap_or_else(|| {
+                let cfg = self.buff_cfg(buff_id);
+                (
+                    0,
+                    cfg.default_polarity(),
+                    cfg.default_dispellable(),
+                    cfg.default_copyable(),
+                )
+            });
         EventBuffData {
             id: buff_id,
             target_pid: pid,
+            source_pid,
             before_round,
             before_count,
             before_point,
@@ -3106,6 +3188,10 @@ impl BattleEngine {
             reason: reason.to_string(),
             abnormal: if (1..=999).contains(&buff_id) { 1 } else { 0 },
             negative: if (1000..=1999).contains(&buff_id) { 1 } else { 0 },
+            side_effect: 0,
+            polarity,
+            dispellable,
+            copyable,
         }
     }
 
@@ -3223,12 +3309,44 @@ impl BattleEngine {
         let existing = self
             .pet(target_pid)
             .and_then(|p| p.buffs.iter().find(|b| b.id == buff_id && !b.removed))
-            .map(|b| (b.instance_id, b.round, b.count, b.point, b.value));
+            .map(|b| {
+                (
+                    b.instance_id,
+                    b.round,
+                    b.count,
+                    b.point,
+                    b.value,
+                    b.polarity,
+                    b.dispellable,
+                    b.copyable,
+                )
+            });
         let is_new = existing.is_none();
-        let (live_inst_id, before_round, before_count, before_point, before_value) = match existing {
-            Some((iid, r, c, pt, v)) => (Some(iid), r, c, pt, v),
-            None => (None, 0, 0, 0, 0),
+        let (
+            live_inst_id,
+            before_round,
+            before_count,
+            before_point,
+            before_value,
+            existing_polarity,
+            existing_dispellable,
+            existing_copyable,
+        ) = match existing {
+            Some((iid, r, c, pt, v, pol, disp, cop)) => {
+                (Some(iid), r, c, pt, v, pol, disp, cop)
+            }
+            None => (
+                None,
+                0,
+                0,
+                0,
+                0,
+                cfg.default_polarity(),
+                cfg.default_dispellable(),
+                cfg.default_copyable(),
+            ),
         };
+        let src_pid_val = source_pid.unwrap_or(target_pid);
         let reason = if is_new { "attach" } else { "refresh" };
 
         let has_count = opts.count.is_some();
@@ -3299,7 +3417,7 @@ impl BattleEngine {
         };
 
         // 1. Immunity / block check (`attr = 'blocked'`)
-        let base_ev = self.make_event_buff(
+        let mut base_ev = self.make_event_buff(
             target_pid,
             buff_id,
             before_round,
@@ -3314,6 +3432,8 @@ impl BattleEngine {
             cfg.max_point,
             reason,
         );
+        base_ev.source_pid = src_pid_val;
+        base_ev.side_effect = opts.side_effect;
         let blocked = self.run_buff_before_attr(
             target_pid,
             buff_id,
@@ -3328,12 +3448,13 @@ impl BattleEngine {
             return 0;
         }
 
-        // 2. Resolve dynamic `maxCount` and `maxPoint`
+        // 2. Resolve dynamic `maxCount`, `maxPoint`, and meta (`polarity` / `dispellable` / `copyable`)
+        let cap_when = if is_new { "attach" } else { "change" };
         let max_count = self
             .run_buff_before_attr(
                 target_pid,
                 buff_id,
-                "attach",
+                cap_when,
                 "maxCount",
                 cfg.max_count,
                 &base_ev,
@@ -3344,18 +3465,53 @@ impl BattleEngine {
             .run_buff_before_attr(
                 target_pid,
                 buff_id,
-                "attach",
+                cap_when,
                 "maxPoint",
                 cfg.max_point,
                 &base_ev,
                 live_inst_id,
             )
             .max(0);
+        let (polarity, dispellable, copyable) = if is_new {
+            let pol = self.run_buff_before_attr(
+                target_pid,
+                buff_id,
+                "attach",
+                "polarity",
+                cfg.default_polarity(),
+                &base_ev,
+                live_inst_id,
+            );
+            base_ev.polarity = pol;
+            let disp = self.run_buff_before_attr(
+                target_pid,
+                buff_id,
+                "attach",
+                "dispellable",
+                cfg.default_dispellable(),
+                &base_ev,
+                live_inst_id,
+            );
+            base_ev.dispellable = disp;
+            let cop = self.run_buff_before_attr(
+                target_pid,
+                buff_id,
+                "attach",
+                "copyable",
+                cfg.default_copyable(),
+                &base_ev,
+                live_inst_id,
+            );
+            base_ev.copyable = cop;
+            (pol, disp, cop)
+        } else {
+            (existing_polarity, existing_dispellable, existing_copyable)
+        };
 
         // 3. Resolve `count`, `point`, `value`
         let mut next_count = before_count;
         if count_touched {
-            let count_ev = self.make_event_buff(
+            let mut count_ev = self.make_event_buff(
                 target_pid,
                 buff_id,
                 before_round,
@@ -3370,6 +3526,11 @@ impl BattleEngine {
                 max_point,
                 reason,
             );
+            count_ev.source_pid = src_pid_val;
+            count_ev.side_effect = opts.side_effect;
+            count_ev.polarity = polarity;
+            count_ev.dispellable = dispellable;
+            count_ev.copyable = copyable;
             next_count = self
                 .run_buff_before_attr(
                     target_pid,
@@ -3385,11 +3546,13 @@ impl BattleEngine {
                 self.push_log("buff", format!("{} 未获得印记「{}」", pet_name, cfg.name));
                 return 0;
             }
+        } else if !is_new && max_count > 0 && next_count > max_count {
+            next_count = max_count;
         }
 
         let mut next_point = before_point;
         if has_point {
-            let point_ev = self.make_event_buff(
+            let mut point_ev = self.make_event_buff(
                 target_pid,
                 buff_id,
                 before_round,
@@ -3404,6 +3567,11 @@ impl BattleEngine {
                 max_point,
                 reason,
             );
+            point_ev.source_pid = src_pid_val;
+            point_ev.side_effect = opts.side_effect;
+            point_ev.polarity = polarity;
+            point_ev.dispellable = dispellable;
+            point_ev.copyable = copyable;
             next_point = self.run_buff_before_attr(
                 target_pid,
                 buff_id,
@@ -3417,11 +3585,13 @@ impl BattleEngine {
                 self.push_log("buff", format!("{} 未获得印记「{}」", pet_name, cfg.name));
                 return 0;
             }
+        } else if !is_new && max_point > 0 && next_point > max_point {
+            next_point = max_point;
         }
 
         let mut next_value = before_value;
         if has_value {
-            let value_ev = self.make_event_buff(
+            let mut value_ev = self.make_event_buff(
                 target_pid,
                 buff_id,
                 before_round,
@@ -3436,6 +3606,11 @@ impl BattleEngine {
                 max_point,
                 reason,
             );
+            value_ev.source_pid = src_pid_val;
+            value_ev.side_effect = opts.side_effect;
+            value_ev.polarity = polarity;
+            value_ev.dispellable = dispellable;
+            value_ev.copyable = copyable;
             next_value = self.run_buff_before_attr(
                 target_pid,
                 buff_id,
@@ -3448,7 +3623,7 @@ impl BattleEngine {
         }
 
         // 4. Resolve `round` (on new attach, system:204 fills defaultRound when <= 0; on refresh, runs `when = 'change'`)
-        let round_ev = self.make_event_buff(
+        let mut round_ev = self.make_event_buff(
             target_pid,
             buff_id,
             before_round,
@@ -3463,6 +3638,11 @@ impl BattleEngine {
             max_point,
             reason,
         );
+        round_ev.source_pid = src_pid_val;
+        round_ev.side_effect = opts.side_effect;
+        round_ev.polarity = polarity;
+        round_ev.dispellable = dispellable;
+        round_ev.copyable = copyable;
         let next_round = self
             .run_buff_before_attr(
                 target_pid,
@@ -3490,7 +3670,10 @@ impl BattleEngine {
                 count_merge: cfg.count_merge.clone(),
                 point_merge: cfg.point_merge.clone(),
                 value_merge: cfg.value_merge.clone(),
-                source_pid: source_pid.unwrap_or(target_pid),
+                polarity,
+                dispellable,
+                copyable,
+                source_pid: src_pid_val,
                 round: next_round,
                 count: next_count,
                 point: next_point,
@@ -3537,7 +3720,7 @@ impl BattleEngine {
         self.invalidate_attr_cache();
 
         // 5. Fire `onBuffChange(after)`: `start` (if new) and `change`
-        let after_ev = self.make_event_buff(
+        let mut after_ev = self.make_event_buff(
             target_pid,
             buff_id,
             before_round,
@@ -3552,6 +3735,11 @@ impl BattleEngine {
             max_point,
             reason,
         );
+        after_ev.source_pid = src_pid_val;
+        after_ev.side_effect = opts.side_effect;
+        after_ev.polarity = polarity;
+        after_ev.dispellable = dispellable;
+        after_ev.copyable = copyable;
         if is_new && !self.is_game_ended() {
             self.fire_buff_after_hook(target_pid, buff_id, Some(inst_id), "start", &after_ev, None);
         }
@@ -4105,6 +4293,9 @@ impl BattleEngine {
                 count_merge: inst.count_merge.clone(),
                 point_merge: inst.point_merge.clone(),
                 value_merge: inst.value_merge.clone(),
+                polarity: inst.polarity,
+                dispellable: inst.dispellable,
+                copyable: inst.copyable,
                 source_pid: inst.source_pid,
                 snapshot_max_count: Some(inst.max_count),
                 snapshot_max_point: Some(inst.max_point),
@@ -4188,6 +4379,8 @@ impl BattleEngine {
         ignore_shield: i32,
         reflected_opt: i32,
         split: i32,
+        side_effect: i32,
+        non_lethal: i32,
     ) -> i32 {
         if self.is_read_only() {
             self.mark_read_only_abort();
@@ -4279,6 +4472,8 @@ impl BattleEngine {
             ignore_shield,
             reflected,
             split,
+            side_effect,
+            non_lethal,
             base_damage: raw_amount.max(0.0),
         };
 
@@ -4350,6 +4545,8 @@ impl BattleEngine {
                 ignore_shield: 0,
                 reflected: 1,
                 split: 0,
+                side_effect: 0,
+                non_lethal: 0,
                 base_damage: base,
             });
             base.floor() as i32
@@ -4364,6 +4561,8 @@ impl BattleEngine {
                 0,
                 0,
                 1,
+                0,
+                0,
                 0,
             )
         }
@@ -4400,6 +4599,8 @@ impl BattleEngine {
             ignore_shield: cur.ignore_shield,
             reflected: cur.reflected,
             split: 1,
+            side_effect: cur.side_effect,
+            non_lethal: cur.non_lethal,
             base_damage: base,
         });
         base.floor() as i32
@@ -4431,9 +4632,12 @@ impl BattleEngine {
             ignore_shield: item.ignore_shield,
             reflected: item.reflected,
             split: item.split,
+            side_effect: item.side_effect,
+            non_lethal: item.non_lethal,
             base_damage: item.base_damage.floor() as i32,
             raw_damage: raw_dmg.floor() as i32,
             damage: fin_dmg.floor() as i32,
+            actual_damage: 0,
         };
 
         let prev_dmg_ctx = self.current_damage_ctx.replace(item.clone());
@@ -4714,6 +4918,30 @@ impl BattleEngine {
                 }
 
                 result_lost = actual_lost;
+
+                if actual_lost > 0 && !self.is_game_ended() {
+                    let mut after_ev = make_ev(raw_damage, final_damage);
+                    after_ev.actual_damage = actual_lost;
+                    let after_cands = self.collect_damage_candidates(&item, "after");
+                    for cand in after_cands {
+                        if self.is_game_ended() {
+                            break;
+                        }
+                        if !self.is_candidate_still_valid(&cand) {
+                            continue;
+                        }
+                        self.run_candidate(
+                            &cand,
+                            None,
+                            None,
+                            Some(after_ev.clone()),
+                            None,
+                            None,
+                            false,
+                            None,
+                        );
+                    }
+                }
                 break;
             }
 
@@ -4792,6 +5020,11 @@ impl BattleEngine {
                 if cur < 0.0 {
                     cur = 0.0;
                 }
+            } else if stage == "survive" && item.non_lethal > 0 {
+                let cur_hp = self.pet(item.target_pid).map(|p| p.hp).unwrap_or(0);
+                if cur_hp > 0 {
+                    cur = cur.min((cur_hp - 1).max(0) as f64);
+                }
             }
         }
 
@@ -4833,6 +5066,7 @@ impl BattleEngine {
             owner_pid: None,
             self_pid,
             oppo_pid,
+            event_target_pid: self_pid,
             skill_id: None,
             buff_ctx: None,
             instance_key: format!("system:{}:{}", bid, self_pid.unwrap_or(0)),
@@ -4841,6 +5075,56 @@ impl BattleEngine {
                 id: sid,
                 pid: 0,
             },
+        }
+    }
+
+    fn push_team_target_candidates<F: Fn(&CompiledBlock) -> bool>(
+        &self,
+        out: &mut Vec<Candidate>,
+        subject_pid: i32,
+        subject_oppo_pid: Option<i32>,
+        filter: F,
+    ) {
+        let Some(subject_team) = self.pet(subject_pid).map(|p| p.team) else {
+            return;
+        };
+        for pet in &self.pets {
+            let same_team = pet.team == subject_team;
+            let owner_pid = pet.pid;
+            let resolved_oppo = if same_team {
+                subject_oppo_pid
+            } else {
+                Some(subject_pid)
+            };
+            for entry in self.collect_pet_owned_sources(owner_pid) {
+                for b in &entry.src.blocks {
+                    let target_match = match b.args.target.as_str() {
+                        "selfTeam" => same_team,
+                        "oppoTeam" => !same_team,
+                        "any" => true,
+                        _ => false,
+                    };
+                    if target_match && filter(b) {
+                        out.push(Candidate {
+                            block: Arc::clone(b),
+                            owner_pid: Some(owner_pid),
+                            self_pid: Some(owner_pid),
+                            oppo_pid: resolved_oppo,
+                            event_target_pid: Some(subject_pid),
+                            skill_id: None,
+                            buff_ctx: entry.buff_ctx.clone(),
+                            instance_key: format!(
+                                "{}:{}:{}:{}",
+                                entry.kind.as_str(),
+                                owner_pid,
+                                entry.instance_id,
+                                b.id
+                            ),
+                            source_obj: entry.source_obj.clone(),
+                        });
+                    }
+                }
+            }
         }
     }
 
@@ -4914,6 +5198,9 @@ impl BattleEngine {
                             count_merge: b.count_merge.clone(),
                             point_merge: b.point_merge.clone(),
                             value_merge: b.value_merge.clone(),
+                            polarity: b.polarity,
+                            dispellable: b.dispellable,
+                            copyable: b.copyable,
                             source_pid: b.source_pid,
                             snapshot_max_count: None,
                             snapshot_max_point: None,
@@ -4985,13 +5272,14 @@ impl BattleEngine {
                     if b.hook == "onPetAttr"
                         && b.args.attr == attr
                         && b.args.phase == phase
-                        && b.args.target == "self"
+                        && (b.args.target == "self" || b.args.target == "any")
                     {
                         out.push(Candidate {
                             block: Arc::clone(b),
                             owner_pid: None,
                             self_pid: Some(subject_pid),
                             oppo_pid,
+                            event_target_pid: Some(subject_pid),
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}:{}", b.id, subject_pid),
@@ -5018,6 +5306,7 @@ impl BattleEngine {
                         owner_pid: Some(subject_pid),
                         self_pid: Some(subject_pid),
                         oppo_pid,
+                        event_target_pid: Some(subject_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5046,6 +5335,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(subject_pid),
+                            event_target_pid: Some(subject_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5061,6 +5351,9 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, subject_pid, oppo_pid, |b| {
+            b.hook == "onPetAttr" && b.args.attr == attr && b.args.phase == phase
+        });
         out
     }
 
@@ -5092,6 +5385,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid,
+                        event_target_pid: Some(actor_pid),
                         skill_id: Some(skill_id),
                         buff_ctx: None,
                         instance_key: format!("skill:{}:{}:{}", actor_pid, skill_id, b.id),
@@ -5112,13 +5406,14 @@ impl BattleEngine {
                     if b.hook == "onSkillAttr"
                         && b.args.attr == attr
                         && b.args.phase == phase
-                        && b.args.target == "self"
+                        && (b.args.target == "self" || b.args.target == "any")
                     {
                         out.push(Candidate {
                             block: Arc::clone(b),
                             owner_pid: None,
                             self_pid: Some(actor_pid),
                             oppo_pid,
+                            event_target_pid: Some(actor_pid),
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}:{}", b.id, actor_pid),
@@ -5145,6 +5440,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid,
+                        event_target_pid: Some(actor_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5173,6 +5469,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(actor_pid),
+                            event_target_pid: Some(actor_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5188,6 +5485,9 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, actor_pid, oppo_pid, |b| {
+            b.hook == "onSkillAttr" && b.args.attr == attr && b.args.phase == phase
+        });
         out
     }
 
@@ -5220,6 +5520,7 @@ impl BattleEngine {
                         owner_pid: Some(subject_pid),
                         self_pid: Some(subject_pid),
                         oppo_pid,
+                        event_target_pid: Some(subject_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5249,6 +5550,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(subject_pid),
+                            event_target_pid: Some(subject_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5264,6 +5566,12 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, subject_pid, oppo_pid, |b| {
+            b.hook == "onStateChange"
+                && b.args.attr == attr
+                && b.args.op == op
+                && b.args.phase == phase
+        });
         out
     }
 
@@ -5309,6 +5617,9 @@ impl BattleEngine {
                     count_merge: iid.count_merge.clone(),
                     point_merge: iid.point_merge.clone(),
                     value_merge: iid.value_merge.clone(),
+                    polarity: iid.polarity,
+                    dispellable: iid.dispellable,
+                    copyable: iid.copyable,
                     source_pid: iid.source_pid,
                     snapshot_max_count: None,
                     snapshot_max_point: None,
@@ -5320,6 +5631,9 @@ impl BattleEngine {
                 }
             } else {
                 let cfg = self.buff_cfg(buff_id);
+                let polarity = cfg.default_polarity();
+                let dispellable = cfg.default_dispellable();
+                let copyable = cfg.default_copyable();
                 BuffCtxData {
                     owner_pid: holder_pid,
                     instance_id: 0,
@@ -5331,6 +5645,9 @@ impl BattleEngine {
                     count_merge: cfg.count_merge,
                     point_merge: cfg.point_merge,
                     value_merge: cfg.value_merge,
+                    polarity,
+                    dispellable,
+                    copyable,
                     source_pid: holder_pid,
                     snapshot_max_count: Some(cfg.max_count),
                     snapshot_max_point: Some(cfg.max_point),
@@ -5359,6 +5676,7 @@ impl BattleEngine {
                         owner_pid: Some(holder_pid),
                         self_pid: Some(holder_pid),
                         oppo_pid,
+                        event_target_pid: Some(holder_pid),
                         skill_id: None,
                         buff_ctx: Some(bctx.clone()),
                         instance_key: format!("buff:{}:{}:{}", holder_pid, inst_tag, b.id),
@@ -5386,6 +5704,7 @@ impl BattleEngine {
                         owner_pid: Some(holder_pid),
                         self_pid: Some(holder_pid),
                         oppo_pid,
+                        event_target_pid: Some(holder_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5416,6 +5735,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(holder_pid),
+                            event_target_pid: Some(holder_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5431,6 +5751,13 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, holder_pid, oppo_pid, |b| {
+            b.hook == "onBuffChange"
+                && b.args.when == when
+                && b.args.phase == phase
+                && b.args.attr == attr
+                && match_reason(b)
+        });
         out
     }
 
@@ -5475,6 +5802,7 @@ impl BattleEngine {
                                 owner_pid: Some(spid),
                                 self_pid: Some(spid),
                                 oppo_pid: Some(tgt_pid),
+                                event_target_pid: Some(spid),
                                 skill_id: Some(sid),
                                 buff_ctx: None,
                                 instance_key: format!("skill:{}:{}:{}", spid, sid, b.id),
@@ -5505,6 +5833,7 @@ impl BattleEngine {
                             owner_pid: None,
                             self_pid: Some(spid),
                             oppo_pid: Some(tgt_pid),
+                            event_target_pid: Some(spid),
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}:dealt:{}", b.id, spid),
@@ -5520,6 +5849,7 @@ impl BattleEngine {
                             owner_pid: None,
                             self_pid: Some(tgt_pid),
                             oppo_pid: src_pid.or_else(|| self.opponent_pid(tgt_pid)),
+                            event_target_pid: Some(tgt_pid),
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}:taken:{}", b.id, tgt_pid),
@@ -5550,6 +5880,7 @@ impl BattleEngine {
                                 owner_pid: Some(spid),
                                 self_pid: Some(spid),
                                 oppo_pid: Some(tgt_pid),
+                                event_target_pid: Some(spid),
                                 skill_id: None,
                                 buff_ctx: entry.buff_ctx.clone(),
                                 instance_key: format!(
@@ -5577,6 +5908,7 @@ impl BattleEngine {
                                 owner_pid: Some(tgt_pid),
                                 self_pid: Some(tgt_pid),
                                 oppo_pid: Some(spid),
+                                event_target_pid: Some(spid),
                                 skill_id: None,
                                 buff_ctx: entry.buff_ctx.clone(),
                                 instance_key: format!(
@@ -5591,6 +5923,12 @@ impl BattleEngine {
                         }
                     }
                 }
+                self.push_team_target_candidates(&mut out, spid, Some(tgt_pid), |b| {
+                    b.hook == "onDamageAttr"
+                        && b.args.direction == "dealt"
+                        && b.args.stage == stage
+                        && match_ch(b)
+                });
             }
         }
 
@@ -5612,6 +5950,7 @@ impl BattleEngine {
                         owner_pid: Some(tgt_pid),
                         self_pid: Some(tgt_pid),
                         oppo_pid: opp_for_tgt,
+                        event_target_pid: Some(tgt_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5640,6 +5979,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(tgt_pid),
+                            event_target_pid: Some(tgt_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5655,6 +5995,12 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, tgt_pid, opp_for_tgt, |b| {
+            b.hook == "onDamageAttr"
+                && b.args.direction == "taken"
+                && b.args.stage == stage
+                && match_ch(b)
+        });
 
         out
     }
@@ -5680,6 +6026,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid: Some(target_pid),
+                        event_target_pid: Some(actor_pid),
                         skill_id: Some(skill_id),
                         buff_ctx: None,
                         instance_key: format!("skill:{}:{}:{}", actor_pid, skill_id, b.id),
@@ -5704,6 +6051,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid: Some(target_pid),
+                        event_target_pid: Some(actor_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5730,6 +6078,7 @@ impl BattleEngine {
                         owner_pid: Some(target_pid),
                         self_pid: Some(target_pid),
                         oppo_pid: Some(actor_pid),
+                        event_target_pid: Some(actor_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5744,6 +6093,9 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, actor_pid, Some(target_pid), |b| {
+            b.hook == "onSkillDefault" && match_w(&b.args.when)
+        });
         out
     }
 
@@ -5764,6 +6116,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid: target_pid,
+                        event_target_pid: Some(actor_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5787,6 +6140,7 @@ impl BattleEngine {
                             owner_pid: Some(tpid),
                             self_pid: Some(tpid),
                             oppo_pid: Some(actor_pid),
+                            event_target_pid: Some(actor_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5802,6 +6156,7 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, actor_pid, target_pid, |b| b.hook == hook);
         for b in self.collect_system_blocks(hook, |_| true) {
             out.push(self.make_system_candidate(b, Some(actor_pid), target_pid));
         }
@@ -5852,6 +6207,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid: target_pid,
+                        event_target_pid: Some(actor_pid),
                         skill_id: Some(active_sid),
                         buff_ctx: None,
                         instance_key: format!("skill:{}:{}:{}", actor_pid, active_sid, b.id),
@@ -5918,6 +6274,7 @@ impl BattleEngine {
                         owner_pid: Some(subject_pid),
                         self_pid: Some(subject_pid),
                         oppo_pid,
+                        event_target_pid: Some(subject_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5945,6 +6302,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(subject_pid),
+                            event_target_pid: Some(subject_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5960,6 +6318,9 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, subject_pid, oppo_pid, |b| {
+            b.hook == "onPetChange" && b.args.when == when && match_reason(b)
+        });
         out.extend(deferred_system);
         for cand in out {
             if self.is_game_ended() {
@@ -6000,6 +6361,7 @@ impl BattleEngine {
                             owner_pid: None,
                             self_pid: left_pid,
                             oppo_pid: right_pid,
+                            event_target_pid: left_pid,
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}", b.id),
@@ -6030,6 +6392,7 @@ impl BattleEngine {
                             owner_pid: Some(pid),
                             self_pid: Some(pid),
                             oppo_pid: opp,
+                            event_target_pid: Some(pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -6091,6 +6454,7 @@ impl BattleEngine {
             self_pid: cand.self_pid,
             oppo_pid: cand.oppo_pid,
             owner_pid: cand.owner_pid,
+            event_target_pid: cand.event_target_pid,
             skill_id: cand.skill_id,
             buff_ctx: cand.buff_ctx.clone(),
             event_skill,

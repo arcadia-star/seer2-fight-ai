@@ -61,6 +61,23 @@ export function installPetVariables(context, pets, readBuff, states = {}, {
         set: value => { levels[key] = value; onWrite(target, field, value); },
       });
     }
+    const stateAttrToField = {
+      hp: 'hp', mhp: 'mhp', anger: 'anger', alive: 'alive',
+      atk: 'atkStage', def: 'defStage', spk: 'spkStage', spf: 'spfStage', spd: 'spdStage',
+      hit: 'accuracyStage', eva: 'evasionStage',
+    };
+    const stageAttrs = new Set(['atk', 'def', 'spk', 'spf', 'spd', 'hit', 'eva']);
+    pet.changeState = (attr, op, amount, _opts = {}) => {
+      const field = stateAttrToField[attr];
+      if (!field || (attr === 'alive' && op !== 'set')) return 0;
+      const before = pet[field] ?? 0;
+      let next = op === 'add' ? before + amount : op === 'sub' ? before - amount : amount;
+      if (attr === 'anger') next = Math.max(0, Math.min(100, next));
+      else if (stageAttrs.has(attr)) next = Math.max(-6, Math.min(6, next));
+      next = Math.floor(next);
+      if (next !== before) pet[field] = next;
+      return next - before;
+    };
     context[target] = pet;
   }
 }
@@ -170,10 +187,10 @@ export function buffView(read, onWrite = () => {}, {
 }
 
 /** Test adapter for registration, preview and explicit settlement. */
-function attributeRegistrations(apply, defer, current = () => 0) {
+function attributeRegistrations(apply, defer, current = () => 0, onSettle = null) {
   const items = [];
-  const register = (op, value, condition, description, lazy) => {
-    const item = { op, value, condition, description, lazy };
+  const register = (op, value, condition, description, lazy, sideEffect = 0) => {
+    const item = { op, value, condition, description, lazy, sideEffect };
     if (defer) items.push(item);
     else settle(item, current());
   };
@@ -181,22 +198,24 @@ function attributeRegistrations(apply, defer, current = () => 0) {
     if (item.condition && !item.condition(cur)) return;
     const result = typeof item.value === 'function' ? item.value(cur) : item.value;
     if (item.lazy && !result.ok) return;
-    apply(item.op, item.lazy ? result.value : result);
+    const val = item.lazy ? result.value : result;
+    if (onSettle) onSettle(item.op, val, item);
+    else apply(item.op, val);
   };
   return { items, settle, register };
 }
 
-export function installSkillAttr(context, { apply = context.changeAttr, defer = false, current = () => 0 } = {}) {
-  const { items, settle, register } = attributeRegistrations(apply, defer, current);
+export function installSkillAttr(context, { apply = context.changeAttr, defer = false, current = () => 0, onSettle = null } = {}) {
+  const { items, settle, register } = attributeRegistrations(apply, defer, current, onSettle);
   context.changeAttr = (op, second, third) => {
     if (second && typeof second === 'object' && !Array.isArray(second)
-      && ('value' in second || 'lazy' in second || 'condition' in second || 'description' in second)) {
+      && ('value' in second || 'lazy' in second || 'condition' in second || 'description' in second || 'sideEffect' in second)) {
       const lazy = 'lazy' in second;
-      register(op, lazy ? second.lazy : second.value, second.condition, second.description, lazy);
+      register(op, lazy ? second.lazy : second.value, second.condition, second.description, lazy, second.sideEffect ?? 0);
       return;
     }
     const opts = third && typeof third === 'object' ? third : {};
-    register(op, second, opts.condition, opts.description, false);
+    register(op, second, opts.condition, opts.description, false, opts.sideEffect ?? 0);
   };
   context.changeAttrWith = (op, value, condition, description) => register(op, value, condition, description, false);
   context.changeAttrLazy = (op, value) => register(op, value, undefined, undefined, true);

@@ -25,6 +25,11 @@ export const STATIC_COLLECTIONS = [
 
 const MERGE_OPS = new Set(['set', 'add', 'nlt']);
 const mergeOp = (v, fallback) => (MERGE_OPS.has(v) ? v : fallback);
+const nullableEnum = (v, allowed) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isInteger(n) && allowed.includes(n) ? n : null;
+};
 
 export const STATIC_CONFIG_SCHEMA_TS = `// static-config.json —— 与 DSL 配置（demo.json）完全独立的静态数值配置文件
 
@@ -71,6 +76,9 @@ export interface StaticBuff {
   countMerge: BuffMergeOp;
   pointMerge: BuffMergeOp;
   valueMerge: BuffMergeOp;
+  polarity?: number | null; // null/省略表示系统默认；1 增益，-1 减益，0 中性
+  dispellable?: number | null; // null/省略表示系统默认；1 是，0 否
+  copyable?: number | null; // null/省略表示系统默认；1 是，0 否
 }
 
 export interface StaticCharacter {
@@ -161,7 +169,10 @@ export function normalizeStaticConfig(raw = {}) {
 
   const buffs = (Array.isArray(src.buffs) ? src.buffs : []).map((b) => {
     const elapse = int(b?.elapse, 1) ? 1 : 0;
-    return {
+    const polarity = nullableEnum(b?.polarity, [-1, 0, 1]);
+    const dispellable = nullableEnum(b?.dispellable, [0, 1]);
+    const copyable = nullableEnum(b?.copyable, [0, 1]);
+    const row = {
       id: int(b?.id, 0),
       name: str(b?.name, ''),
       elapse,
@@ -173,6 +184,10 @@ export function normalizeStaticConfig(raw = {}) {
       pointMerge: mergeOp(b?.pointMerge, 'add'),
       valueMerge: mergeOp(b?.valueMerge, 'set'),
     };
+    if (polarity !== null) row.polarity = polarity;
+    if (dispellable !== null) row.dispellable = dispellable;
+    if (copyable !== null) row.copyable = copyable;
+    return row;
   }).filter((b) => b.id > 0).sort(byId);
 
   const characters = (Array.isArray(src.characters) ? src.characters : []).map((c) => ({
@@ -221,6 +236,13 @@ const optionalNumericFields = {
 const optionalMergeFields = {
   buffs: ['roundMerge', 'countMerge', 'pointMerge', 'valueMerge'],
 };
+const optionalNullableEnumFields = {
+  buffs: {
+    polarity: [-1, 0, 1],
+    dispellable: [0, 1],
+    copyable: [0, 1],
+  },
+};
 
 // A full import replaces every collection. Check the original data before
 // normalization can drop malformed rows or fill missing collections with [].
@@ -243,6 +265,8 @@ function parseStaticFile(text) {
         || numericFields[key].some(field => !Number.isInteger(row[field]))
         || (optionalNumericFields[key] || []).some(field => row[field] !== undefined && !Number.isInteger(row[field]))
         || (optionalMergeFields[key] || []).some(field => row[field] !== undefined && !MERGE_OPS.has(row[field]))
+        || Object.entries(optionalNullableEnumFields[key] || {}).some(([field, allowed]) =>
+          row[field] !== undefined && row[field] !== null && (!Number.isInteger(row[field]) || !allowed.includes(row[field])))
         || (key === 'monsters' && (!Array.isArray(row.moveIds)
           || !row.moveIds.every(id => Number.isInteger(id) && id > 0)))) {
         throw new Error(`${label}第 ${index + 1} 行缺少必要字段、标识无效或重复`);

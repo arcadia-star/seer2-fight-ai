@@ -1,5 +1,5 @@
 import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
-import { BUFF_NAMED_OPTIONS } from './buff-arguments.js';
+import { BUFF_NAMED_OPTIONS, CHANGE_STATE_NAMED_OPTIONS } from './buff-arguments.js';
 import { HURT_CATEGORIES } from './hurt-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
 import { BUFF_CONFIG_FIELDS, CONFIG_TYPES, ITEM_CONFIG_FIELDS, SKILL_CONFIG_FIELDS } from './config-types.js';
@@ -17,6 +17,8 @@ export const PET_FIELDS = [
   ['position', '站位（0 备战，1 主战，2 副战）'],
   ['atk', '物攻'], ['def', '物防'], ['spk', '特攻'], ['spf', '特防'], ['spd', '速度'],
   ['evasionRate', '闪避率；读取时触发 onPetAttr(evasionRate)'],
+  ['immuneSideEffect', '免疫自身技能负作用（>= 1 生效）；读取时触发 onPetAttr(immuneSideEffect)'],
+  ['canSwitch', '是否允许主动换场（1 允许，0 禁止；阵亡补位不受限）；读取时触发 onPetAttr(canSwitch)'],
   ['height', '身高'], ['weight', '体重'],
   ['sex', '精灵性别；petSex:1 表示雌性（数值 1），petSex:2 表示雄性（数值 2）'],
   ['level', '等级'],
@@ -142,8 +144,14 @@ export const BUFF_VARS_TYPE = 'BuffVars';
 export const SKILL_VARS_TYPE = 'SkillVars';
 export const isBuffVarsType = type => type === BUFF_VARS_TYPE || type === SKILL_VARS_TYPE;
 
+const BUFF_RUNTIME_META_DESC = {
+  polarity: '印记性质（1 增益，-1 减益，0 中性；已按系统默认与 onBuffChange 结算）',
+  dispellable: '是否可驱散（1 是，0 否；已按系统默认与 onBuffChange 结算）',
+  copyable: '是否可复制（1 是，0 否；已按系统默认与 onBuffChange 结算）',
+};
 export const BUFF_FIELDS = [
-  ...BUFF_CONFIG_FIELDS,
+  ...BUFF_CONFIG_FIELDS.map(({ nullable, ...field }) =>
+    BUFF_RUNTIME_META_DESC[field.key] ? { ...field, description: BUFF_RUNTIME_META_DESC[field.key] } : field),
   { key: 'vars', description: '运行时自定义变量，随印记生命周期创建与销毁，未写入字段默认 0', type: BUFF_VARS_TYPE },
   ...[
     ['round', '印记剩余回合（非负；<= 0 到期消失，永久印记 elapse = 0 且默认 round = 1）'],
@@ -166,6 +174,7 @@ const SKILL_ATTR_RUNTIME_FIELDS = [
   { key: 'accuracy', description: '必中判定；读取时触发 onSkillAttr(accuracy)', type: 'i32' },
   { key: 'accuracyRate', description: '命中率；读取时触发 onSkillAttr(accuracyRate)', type: 'i32' },
   { key: 'ignoreShield', description: '是否无视护盾；读取时触发 onSkillAttr(ignoreShield)', type: 'i32' },
+  { key: 'typeRate', description: '属性克制百分比（默认按属性克制表计算）；读取时触发 onSkillAttr(typeRate)', type: 'i32' },
   { key: 'oppoDefStage', description: '结算所见对手物防等级；读取时触发 onSkillAttr(oppoDefStage)', type: 'i32' },
   { key: 'oppoSpfStage', description: '结算所见对手特防等级；读取时触发 onSkillAttr(oppoSpfStage)', type: 'i32' },
 ];
@@ -189,7 +198,8 @@ export const PET_BUFF_MUTATIONS = [
 ].map(([key, type, description]) => {
   const namedParams = BUFF_NAMED_OPTIONS[key];
   const optionType = name => name.endsWith('Op') ? 'BuffMergeOp' : 'i32';
-  const options = namedParams ? ', *, ' + namedParams.map(name => `${name}?: ${optionType(name)}`).join(', ') : '';
+  const optionDecl = name => name === 'sideEffect' ? 'sideEffect: i32 = 0' : `${name}?: ${optionType(name)}`;
+  const options = namedParams ? ', *, ' + namedParams.map(optionDecl).join(', ') : '';
   return {
     key, description, type, mutates: true, blocked: ['onPetAttr'],
     ...(namedParams ? { namedParams } : {}),
@@ -197,6 +207,35 @@ export const PET_BUFF_MUTATIONS = [
     params: [{ key: 'buffId', type: 'buff', options: [] }],
   };
 });
+
+export const CHANGE_STATE_METHOD = {
+  key: 'changeState', code: 'changeState', type: 'i32', mutates: true, blocked: ['onPetAttr'],
+  namedParams: CHANGE_STATE_NAMED_OPTIONS,
+  positionalCount: 3,
+  description: '修改精灵状态（走完整 onStateChange 管线，支持传 sideEffect / transferred），返回实际变化量 after - before',
+  signature: 'changeState(attr: StateAttr, op: StateOp, amount: i32, *, sideEffect: i32 = 0, transferred: i32 = 0): i32',
+  params: [
+    { key: 'attr', label: '状态属性', type: 'enum', options: [
+      { key: 'hp', label: '体力' },
+      { key: 'anger', label: '怒气' },
+      { key: 'mhp', label: '最大体力' },
+      { key: 'alive', label: '存活' },
+      { key: 'atk', label: '物攻等级' },
+      { key: 'def', label: '物防等级' },
+      { key: 'spk', label: '特攻等级' },
+      { key: 'spf', label: '特防等级' },
+      { key: 'spd', label: '速度等级' },
+      { key: 'hit', label: '命中等级' },
+      { key: 'eva', label: '闪避等级' },
+    ] },
+    { key: 'op', label: '操作', type: 'enum', options: [
+      { key: 'add', label: '增加' },
+      { key: 'sub', label: '减少' },
+      { key: 'set', label: '设为' },
+    ] },
+    { key: 'amount', label: '数值', type: 'default', options: [] },
+  ],
+};
 
 export const ITEM_FIELDS = [
   ...ITEM_CONFIG_FIELDS,
@@ -256,7 +295,7 @@ const skillContextFields = [
 ];
 
 export const VARIABLE_TYPES = {
-  Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, HAS_BUFF_METHOD, ITEM_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS,
+  Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, HAS_BUFF_METHOD, ITEM_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS,
   Skill: SKILL_FIELDS, Buff: BUFF_FIELDS, Item: ITEM_FIELDS, Arena: ARENA_FIELDS,
   AppearedRecord: APPEARED_RECORD_FIELDS, TurnRecord: TURN_RECORD_FIELDS, CurrentTurnRecord: CURRENT_TURN_RECORD_FIELDS, EffectSource: EFFECT_SOURCE_FIELDS,
   ...EFFECT_SOURCE_TYPES,

@@ -1288,7 +1288,7 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
     const lazy = attrScopes?.lazyAt(at);
     if (!hookless && name === CHANGE_ATTR_FUNCTION && policy.registrationBlocked) {
       out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
-        message: `${block.hookCode}(${damageStage === 'apply' ? 'stage = apply' : 'phase = after'}) 中禁止使用 changeAttr` });
+        message: `${block.hookCode}(${damageStage === 'apply' || damageStage === 'after' ? `stage = ${damageStage}` : 'phase = after'}) 中禁止使用 changeAttr` });
     }
     if (attrScopes && !Object.hasOwn(ATTRIBUTE_REGISTRATIONS, name)
       && (member ? member.mutates && !lazy : !act || !skillAttrFunctionAllowed(act, lazy, functions))) {
@@ -1297,9 +1297,12 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
     } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'splitHurt' && damageStage !== 'split') {
       out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
         message: 'splitHurt 仅允许在 onDamageAttr 的 stage = split 阶段调用' });
-    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'reflectHurt' && damageStage !== 'shield') {
+    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'reflectHurt' && !['absorb', 'shield'].includes(damageStage)) {
       out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
-        message: 'reflectHurt 在 onDamageAttr 中仅允许在 stage = shield 阶段调用' });
+        message: 'reflectHurt 在 onDamageAttr 中仅允许在 stage = absorb / shield 阶段调用' });
+    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'dealHurt' && damageStage !== 'after') {
+      out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
+        message: 'dealHurt 在 onDamageAttr 中仅允许在 stage = after 阶段调用' });
     }
     if (act) {
       for (const [index, arg] of (call.args || []).entries()) {

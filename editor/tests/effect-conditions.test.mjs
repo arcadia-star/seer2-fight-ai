@@ -376,7 +376,7 @@ const damageRows = effectOutcomeRows(skillEffects);
 for (const [name, keys] of [
   ['造成伤害增加N%', ['damage_pct_up', 'oppo_hp_lt_ratio_damage_pct_up', 'acting_last_damage_pct_up', 'acting_first_damage_pct_up',
     'self_has_buff_damage_pct_up', 'chance_damage_pct_up', 'consecutive_hit_damage', 'last_damage_gt_150_damage_pct_up']],
-  ['造成伤害减少N%', ['self_has_buff_damage_pct_down', 'consume_self_buff_value_fail_damage_down', 'consecutive_hit_unprotected_damage_down']],
+  ['造成伤害减少N%', ['self_has_buff_damage_pct_down', 'consume_self_buff_value_fail_damage_down', 'consecutive_hit_side_effect_damage_down']],
   ['造成伤害不低于N点', ['damage_minimum', 'self_has_buff_damage_minimum']],
 ]) {
   const row = damageRows.find(row => row.name === name);

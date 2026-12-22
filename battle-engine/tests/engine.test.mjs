@@ -34,7 +34,7 @@ console.log('BattleEngine 测试：');
 
 test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.ok(compiled.totalBlocks > 1900);
-  assert.equal(compiled.extFnNames.length, 21);
+  assert.equal(compiled.extFnNames.length, 22);
   assert.equal(compiled.sources.skill.size, 1063);
   assert.equal(compiled.sources.buff.size, 228);
   assert.equal(compiled.sources.system.size, 22);
@@ -1413,6 +1413,294 @@ test('蓝虎鲸连续命中（疯狂连冲/全力冲撞/踏浪冲击/硬甲冲�
   l2.anger = 100;
   eng2.submitRoundActions({ type: 'skill', skillId: 10083 }, { type: 'pass' });
   assert.equal(eng2.getViewState().teams[0].active.skills.find(s => s.id === 10083).attrs.accuracyRate.value, 95, '连续使用强化冲击第 2 次应预览 +25% 命中率');
+});
+
+test('pet.changeState 可选方法：返回值、sideEffect 透传、只读保护与心灵转换/吸怒修正', () => {
+  const customDemo = structuredClone(demo);
+  // 1. skill:10001 带 sideEffect = 1 的自降物攻，skill:10002 不带 sideEffect 的自降物攻，按实际返回值调整 hp
+  const s1 = customDemo.skills.find(s => s.key === 'skill:10001');
+  s1.effects = [{
+    hook: 'onSkillDefault',
+    args: { target: 'this', when: 'hit' },
+    code: 'const diff = self.changeState(atk, sub, 2, sideEffect = 1); if (diff != 0) { self.hp += diff * 10; }',
+  }];
+  const s2 = customDemo.skills.find(s => s.key === 'skill:10002');
+  s2.effects = [{
+    hook: 'onSkillDefault',
+    args: { target: 'this', when: 'hit' },
+    code: 'const diff = self.changeState(atk, sub, 2); if (diff != 0) { self.hp += diff * 10; }',
+  }];
+  // skill:10003 在 preview 中错误调用 changeState，应被只读保护拦截且不改状态
+  const s3 = customDemo.skills.find(s => s.key === 'skill:10003');
+  s3.effects = [{
+    hook: 'onSkillAttr',
+    args: { target: 'this', attr: 'power' },
+    code: 'changeAttr(add, lazy = () => ({ ok: true, value: 10 }), preview = () => { self.changeState(anger, sub, 15); return { ok: true, value: 10 }; });',
+  }];
+  // 自定义印记 buff:09901：仅免疫 sideEffect > 0 的物攻下降；buff:09902：受到的怒气扣除减半
+  customDemo.buffs.push(
+    {
+      key: 'buff:09901', name: '免疫自降负作用', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
+      roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set',
+      effects: [{
+        hook: 'onStateChange',
+        args: { target: 'self', attr: 'atk', op: 'sub', phase: 'before' },
+        code: 'changeAttr(final, 0, condition = () => eventStateChange.sideEffect > 0);',
+      }],
+    },
+    {
+      key: 'buff:09902', name: '扣怒减半', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
+      roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set',
+      effects: [{
+        hook: 'onStateChange',
+        args: { target: 'self', attr: 'anger', op: 'sub', phase: 'before' },
+        code: 'changeAttr(subPct, 50);',
+      }],
+    },
+  );
+
+  const customWs = loadWasmWorkspace(customDemo, staticConfig);
+  const eng = new BattleEngine({
+    configStore: customWs.configStore, compiled: customWs.compiled, seed: 2026,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10001, 10002, 10003, 10741], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const left = eng.getActivePet(1);
+  const right = eng.getActivePet(2);
+
+  // 只读预览保护：getViewState() 不得执行 preview 里的 changeState(anger, sub, 15)
+  left.anger = 50;
+  const view = eng.getViewState();
+  assert.equal(left.anger, 50, 'preview 中调用 changeState 必须被只读保护中止且不修改状态');
+  assert.equal(view.teams[0].active.skills.find(s => s.id === 10003).attrs.power.hasPendingLazy, true);
+
+  // sideEffect 透传验证：挂载 buff:09901 后，10001 (sideEffect=1) 被拦截且 diff=0；10002 (sideEffect=0) 照常扣 2 级且 diff=-2
+  eng.attachBuff(left, 9901, { round: 5 });
+  const hp0 = left.hp;
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10001 }, { type: 'pass' });
+  assert.equal(left.atkStage, 0, 'sideEffect = 1 应透传给 eventStateChange.sideEffect 并被免疫拦截');
+  assert.equal(left.hp, hp0, '被拦截时 changeState 应返回 0');
+
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10002 }, { type: 'pass' });
+  assert.equal(left.atkStage, -2, '未传 sideEffect 时默认 0，不被 sideEffect 免疫拦截');
+  assert.equal(left.hp, hp0 - 20, 'changeState 应返回实际差值 -2，使 hp 同步减少 20');
+
+  // 扣怒减半 + 同感音调 (10741)：40 点音波经减半实际只扣对手 20 点怒气，攻方只吸收 20 点
+  eng.attachBuff(right, 3050, { point: 40, round: 3 });
+  eng.attachBuff(right, 9902, { round: 3 });
+  left.anger = 50;
+  right.anger = 60;
+  eng.submitRoundActions({ type: 'skill', skillId: 10741 }, { type: 'pass' });
+  const r3Logs = eng.logs.filter(l => l.round === 3).map(l => l.text);
+  assert.ok(r3Logs.some(t => t.includes('sub 20，同感音调')), `对手受扣怒减半应只扣 20 怒气; logs=${JSON.stringify(r3Logs)}`);
+  assert.ok(r3Logs.some(t => t.includes('add 20，同感音调')), `攻方应只吸收实际扣除的 20 怒气而非 40; logs=${JSON.stringify(r3Logs)}`);
+
+  // 心灵转换 (10373) 与免疫弱化 (3031) / 无法强化 (3121) 联动验证
+  const engT = new BattleEngine({
+    configStore: store, compiled, seed: 7,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10373], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const lt = engT.getActivePet(1);
+  const rt = engT.getActivePet(2);
+  engT.attachBuff(rt, 3031, { round: 5 }); // 免疫弱化
+  lt.anger = 100;
+  lt.atkStage = -2;
+  rt.atkStage = 1;
+  engT.submitRoundActions({ type: 'skill', skillId: 10373 }, { type: 'pass' });
+  assert.equal(lt.atkStage, 0);
+  assert.equal(rt.atkStage, 1, '免疫弱化应拦截心灵转换转移的弱化');
+  engT.removeBuff(rt, 3031);
+  engT.attachBuff(rt, 3121, { round: 5 }); // 无法强化
+  lt.anger = 100;
+  lt.atkStage = -2;
+  engT.submitRoundActions({ type: 'skill', skillId: 10373 }, { type: 'pass' });
+  assert.equal(rt.atkStage, -1, '无法强化不得误拦截心灵转换转移的弱化');
+});
+
+test('统一 sideEffect = 1 与 onPetAttr(immuneSideEffect)：星之力解耦拦截全部 4 类原语与蓝虎鲸 5 技能', () => {
+  // 1. 真实配置：星之力 (buff:03036) 拦截搏命一击(dealHurt)、硬甲冲顶(attachBuff)、踏浪冲击(onDamageAttr)、全力冲撞/疯狂连冲(onSkillAttr)，但不拦截普通自损拼命头槌(10128)
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20260101,
+    leftTeam: {
+      pets: [{
+        monsterId: 29, level: 100,
+        normalSkillIds: [10166, 10168, 10173, 10175],
+        ultimateSkillId: 10128,
+        emblems: [], featureId: 0,
+      }],
+    },
+    rightTeam: {
+      pets: [{
+        monsterId: 6, level: 100, mhp: 5000, hp: 5000,
+        normalSkillIds: [10026], emblems: [], featureId: 0,
+      }],
+    },
+  });
+  const left = eng.getActivePet(1);
+  const leftView = eng.makePetView(left);
+  eng.attachBuff(left, 3042, { round: 20 }); // 必中
+
+  // 踏浪冲击 (10175)：先打 1 次，R2 预览有 -10% 伤害修正；挂星之力 (3036) 后，预估伤害恢复且不再带 subPct 10% 修正
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10175 }, { type: 'pass' });
+  const dmgBeforeStar = eng.getViewState().teams[0].active.skills.find(s => s.id === 10175).damagePreview.attack;
+  assert.ok(dmgBeforeStar.modifiers.some(m => m.op === 'subPct' && m.value === 10), '无星之力时踏浪冲击连续命中预览应含 subPct 10%');
+
+  eng.attachBuff(left, 3036, { round: 20 }); // 星之力 -> immuneSideEffect = 1
+  const dmgWithStar = eng.getViewState().teams[0].active.skills.find(s => s.id === 10175).damagePreview.attack;
+  assert.ok(!dmgWithStar.modifiers.some(m => m.op === 'subPct' && m.value === 10), '挂星之力后踏浪冲击预览应跳过 sideEffect=1 的减伤修正');
+  assert.ok(dmgWithStar.max > dmgBeforeStar.max, '挂星之力后踏浪冲击预估伤害应回升');
+
+  // 搏命一击 (10173, sideEffect=1) 在星之力下无自损；拼命头槌 (10128, 普通自损 sideEffect=0) 在星之力下依然承受自损！
+  const hpBefore10173 = left.hp;
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10173 }, { type: 'pass' });
+  assert.equal(left.hp, hpBefore10173, '星之力应免疫搏命一击（sideEffect=1）的自损伤害');
+
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10128 }, { type: 'pass' });
+  assert.ok(left.hp < hpBefore10173, '星之力不得免疫未标负作用的普通自损技能（拼命头槌）');
+
+  // 硬甲冲顶 (10168, attachBuff sideEffect=1) 连续命中在星之力下不挂 buff:03001
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10168 }, { type: 'pass' });
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10168 }, { type: 'pass' });
+  assert.equal(leftView.hasBuff(3001), false, '星之力下硬甲冲顶连续命中不应附加受伤增加');
+
+  // 2. 自定义验证：施法方持有星之力也能免疫 oppo.changeState(..., sideEffect = 1)，且 eventBuff.sideEffect / eventDamage.sideEffect 正常透传
+  const customDemo = structuredClone(demo);
+  const s1 = customDemo.skills.find(s => s.key === 'skill:10001');
+  s1.effects = [{
+    hook: 'onSkillDefault',
+    args: { target: 'this', when: 'hit' },
+    code: 'oppo.changeState(atk, add, 2, sideEffect = 1); self.attachBuff(buff:03001, value = 10, sideEffect = 1); dealHurt(self, self, 40, recoil, sideEffect = 1);',
+  }];
+  customDemo.buffs.push(
+    {
+      key: 'buff:09911', name: '负作用印记拦截测试', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
+      roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set',
+      effects: [{
+        hook: 'onBuffChange',
+        args: { target: 'self', when: 'attach', attr: 'blocked', phase: 'before' },
+        code: 'changeAttr(final, 1, condition = () => eventBuff.sideEffect > 0);',
+      }],
+    },
+    {
+      key: 'buff:09912', name: '负作用自损减半测试', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
+      roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set',
+      effects: [{
+        hook: 'onDamageAttr',
+        args: { target: 'self', direction: 'taken', channel: 'recoil', stage: 'calculate' },
+        code: 'changeAttr(subPct, 50, condition = () => eventDamage.sideEffect > 0);',
+      }],
+    },
+  );
+  const customWs = loadWasmWorkspace(customDemo, staticConfig);
+  const cEng = new BattleEngine({
+    configStore: customWs.configStore, compiled: customWs.compiled, seed: 11,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const cl = cEng.getActivePet(1);
+  const cr = cEng.getActivePet(2);
+  const clView = cEng.makePetView(cl);
+
+  // 无星之力时：挂载细粒度监听 buff:09911 & buff:09912 -> 校验 eventBuff.sideEffect 与 eventDamage.sideEffect 透传
+  cEng.attachBuff(cl, 9911, { round: 5 });
+  cEng.attachBuff(cl, 9912, { round: 5 });
+  const cHp0 = cl.hp;
+  cl.anger = 100;
+  cEng.submitRoundActions({ type: 'skill', skillId: 10001 }, { type: 'pass' });
+  assert.equal(cr.atkStage, 2, '无星之力时 oppo.changeState(sideEffect=1) 正常生效');
+  assert.equal(clView.hasBuff(3001), false, 'eventBuff.sideEffect = 1 应透传给 onBuffChange 拦截');
+  assert.equal(cl.hp, cHp0 - 20, 'eventDamage.sideEffect = 1 应透传给 onDamageAttr 使 40 点自损减半为 20');
+
+  // 挂上星之力 (3036)：施法方 immuneSideEffect = 1，连给对手的 oppo.changeState(atk, add, 2, sideEffect=1) 与自损全部免疫
+  cEng.removeBuff(cl, 9911);
+  cEng.removeBuff(cl, 9912);
+  cEng.attachBuff(cl, 3036, { round: 5 });
+  const cHp1 = cl.hp;
+  cr.atkStage = 0;
+  cl.anger = 100;
+  cEng.submitRoundActions({ type: 'skill', skillId: 10001 }, { type: 'pass' });
+  assert.equal(cr.atkStage, 0, '施法方持有星之力时，oppo.changeState(sideEffect=1) 也应被免疫');
+  assert.equal(clView.hasBuff(3001), false, '星之力免疫 attachBuff(sideEffect=1)');
+  assert.equal(cl.hp, cHp1, '星之力免疫 dealHurt(sideEffect=1)');
+});
+
+test('约瑟王/碧珞新机制 WASM 端到端：typeRate 预览同步、canSwitch、印记元属性、stage=after、selfTeam 与 nonLethal', () => {
+  const customDemo = structuredClone(demo);
+  const customStatic = structuredClone(staticConfig);
+  customStatic.skills.push(
+    { id: 99101, name: '克制保底测试', category: 1, type1: 4, power: 100, anger: 0, combo: 1, accuracy: 100, critical: 0, priority: 0 },
+    { id: 99102, name: '后置吸血测试', category: 1, type1: 1, power: 250, anger: 0, combo: 1, accuracy: 100, critical: 0, priority: 0 },
+    { id: 99103, name: '不致死自损测试', category: 4, type1: 1, power: 0, anger: 0, combo: 1, accuracy: 100, critical: 0, priority: 0 },
+  );
+  customStatic.buffs.push(
+    { id: 19921, name: '锁场测试', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0, roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set' },
+    { id: 19922, name: '王权全队光环测试', elapse: 0, defaultRound: 1, maxCount: 6, maxPoint: 0, roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set', polarity: 1, dispellable: 0, copyable: 0 },
+  );
+  customDemo.skills.push(
+    { key: 'skill:99101', name: '克制保底测试', tips: '克制保底 175%', effects: [{ hook: 'onSkillAttr', args: { target: 'this', attr: 'typeRate', phase: 'modify' }, code: 'changeAttr(nlt, 175);' }] },
+    { key: 'skill:99102', name: '后置吸血测试', tips: '', effects: [{ hook: 'onDamageAttr', args: { target: 'this', direction: 'dealt', channel: 'attack', stage: 'after' }, code: 'if (eventDamage.actualDamage > 0) { self.hp += eventDamage.actualDamage / 2; }' }] },
+    { key: 'skill:99103', name: '不致死自损测试', tips: '', effects: [{ hook: 'onSkillDefault', args: { target: 'this', when: 'hit' }, code: 'dealHurt(self, self, 9999, recoil, nonLethal = 1);' }] },
+  );
+  customDemo.buffs.push(
+    { key: 'buff:19921', name: '锁场测试', tips: '', effects: [{ hook: 'onPetAttr', args: { target: 'oppo', attr: 'canSwitch', phase: 'modify' }, code: 'changeAttr(set, 0);' }] },
+    { key: 'buff:19922', name: '王权全队光环测试', tips: '', effects: [{ hook: 'onPetAttr', args: { target: 'selfTeam', attr: 'atk', phase: 'modify' }, code: 'changeAttr(add, buff.count * 40);' }] },
+  );
+  const ws = loadWasmWorkspace(customDemo, customStatic);
+  const eng = new BattleEngine({
+    configStore: ws.configStore,
+    compiled: ws.compiled,
+    seed: 2026,
+    leftTeam: {
+      pets: [
+        { monsterId: 6, level: 100, mhp: 1000, hp: 500, normalSkillIds: [99101, 99102, 99103], emblems: [], featureId: 0 },
+        { monsterId: 3, level: 100, normalSkillIds: [10001], emblems: [], featureId: 0 },
+      ],
+    },
+    rightTeam: {
+      pets: [
+        { monsterId: 3, level: 100, mhp: 500, hp: 120, normalSkillIds: [10001], emblems: [], featureId: 0 },
+        { monsterId: 6, level: 100, normalSkillIds: [10023], emblems: [], featureId: 0 },
+      ],
+    },
+  });
+
+  // typeRate preview + FightUI tips
+  const vs0 = eng.getViewState();
+  const sk = vs0.teams[0].active.skills.find(s => s.id === 99101);
+  assert.equal(sk.attrs.typeRate.base, 50);
+  assert.equal(sk.attrs.typeRate.value, 175);
+  assert.match(buildSkillTipsHtml(sk), /克制系数：175%（50%）/);
+
+  // canSwitch lock on voluntary switch
+  assert.equal(vs0.teams[0].active.canSwitch, true);
+  eng.attachBuff(201, 19921, { round: 3 });
+  assert.equal(eng.getViewState().teams[0].active.canSwitch, false);
+  assert.throws(() => eng.submitRoundActions({ type: 'switch', toPid: 102 }, { type: 'pass' }), /无法主动换场/);
+
+  // Benched pet team aura + buff metadata
+  const atkBefore = eng.inspectPetAttrs(101).atk.value;
+  eng.attachBuff(102, 19922, { count: 2 });
+  assert.equal(eng.inspectPetAttrs(101).atk.value, atkBefore + 80);
+  const bMeta = eng.getViewState().teams[0].pets.find(p => p.pid === 102).buffs.find(b => b.id === 19922);
+  assert.deepEqual([bMeta.polarity, bMeta.dispellable, bMeta.copyable], [1, 0, 0]);
+
+  // stage=after actualDamage (clamped to 120 HP -> heals 60 -> 560)
+  eng.submitRoundActions({ type: 'skill', skillId: 99102 }, { type: 'pass' });
+  assert.equal(eng.getActivePet(1).hp, 560);
+  eng.submitFaintSwitch(2, 202);
+
+  // nonLethal=1 recoil leaves 1 HP
+  eng.submitRoundActions({ type: 'skill', skillId: 99103 }, { type: 'pass' });
+  assert.equal(eng.getActivePet(1).hp, 1);
+  assert.equal(eng.getActivePet(1).alive, 1);
 });
 
 console.log(`\n✓ 全部 ${passed} 项 BattleEngine 核心测试通过 ✅`);

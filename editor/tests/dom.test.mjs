@@ -268,7 +268,7 @@ await check('参数行内显示 key + 每个枚举值各自被引用的次数（
   assert.equal(rows[0].querySelectorAll('input, select').length, 0, '行内不该再有输入控件');
   assert.match(rows[0].textContent, /target/, rows[0].textContent);
   const items = [...rows[0].querySelectorAll('.value-item')];
-  assert.deepEqual(items.map((el) => el.querySelector('.mono').textContent), ['self', 'oppo'], '应逐个写出枚举值');
+  assert.deepEqual(items.map((el) => el.querySelector('.mono').textContent), ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any'], '应逐个写出枚举值');
   // 每个值后面的徽标 = 这个值自己被引用的次数（只算这个参数所属的事件）
   const { paramValueUsage } = await import('../client/src/model.js');
   const hook = store.ws.hooks.find((x) => x.code === 'onPetAttr');
@@ -970,6 +970,27 @@ await check('静态配置独立分组支持表单编辑保存及独立导入导�
   }
   assert.equal($$('#view .list-item').length, 1);
   assert.ok($('#view .list-item').textContent.includes('黑刺连击'));
+  click($('[data-static-kind="buffs"]'));
+  assert.equal(window.location.hash, '#static-buffs');
+  const buffSelects = [...document.querySelectorAll('#view .grid-2 select')];
+  const polSelect = buffSelects.find((s) => [...s.options].some((o) => o.textContent.includes('增益')));
+  const dispSelect = buffSelects.find((s) => [...s.options].some((o) => o.textContent.includes('可驱散')));
+  const copySelect = buffSelects.find((s) => [...s.options].some((o) => o.textContent.includes('可复制')));
+  assert.ok(polSelect && dispSelect && copySelect, '印记表单应包含性质/可驱散/可复制下拉框');
+  assert.equal(polSelect.options[0].textContent, '系统默认');
+  assert.equal(polSelect.value, '');
+  assert.equal(dispSelect.value, '');
+  assert.equal(copySelect.value, '');
+  polSelect.value = '1';
+  polSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+  click([...document.querySelectorAll('#view button')].find((b) => b.textContent === '保存'));
+  assert.equal(JSON.parse(window.localStorage.getItem('seer2-static-config-v1')).buffs[0].polarity, 1);
+  assert.ok($('#view .list-item').textContent.includes('增益'));
+  const polSelectAfter = [...document.querySelectorAll('#view .grid-2 select')].find((s) => [...s.options].some((o) => o.textContent.includes('增益')));
+  polSelectAfter.value = '';
+  polSelectAfter.dispatchEvent(new window.Event('change', { bubbles: true }));
+  click([...document.querySelectorAll('#view button')].find((b) => b.textContent === '保存'));
+  assert.equal('polarity' in JSON.parse(window.localStorage.getItem('seer2-static-config-v1')).buffs[0], false, '改回系统默认后应移除显式 polarity 覆盖');
   click($('[data-static-kind="typeRates"]'));
   assert.equal(window.location.hash, '#static-type-rates');
   const addBtn = [...document.querySelectorAll('#view button')].find((b) => b.textContent === '+ 新建');

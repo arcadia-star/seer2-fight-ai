@@ -1,17 +1,24 @@
 import { codeCalls, maskNonCode } from './code-syntax.js';
+import { STATE_CHANGE_OPTIONS } from './event-types.js';
 
 export const BUFF_MERGE_OP_VALUES = Object.freeze(['set', 'add', 'nlt']);
 export const BUFF_NAMED_OPTIONS = {
-  attachBuff: ['round', 'count', 'point', 'value', 'roundOp', 'countOp', 'pointOp', 'valueOp'],
+  attachBuff: ['round', 'count', 'point', 'value', 'roundOp', 'countOp', 'pointOp', 'valueOp', 'sideEffect'],
   consumeBuff: ['count', 'point'],
 };
-export const CHANGE_ATTR_NAMED_OPTIONS = Object.freeze(['value', 'lazy', 'preview', 'condition', 'description']);
-export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield']);
+export const CHANGE_STATE_NAMED_OPTIONS = Object.freeze(['sideEffect', 'transferred']);
+export const CHANGE_ATTR_NAMED_OPTIONS = Object.freeze(['value', 'lazy', 'preview', 'condition', 'description', 'sideEffect']);
+export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield', 'sideEffect', 'nonLethal']);
 const hasValue = raw => Boolean(raw?.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '').trim());
 
 function namedBuffMethod(call, mask) {
   const key = call.name.split('.').at(-1);
   if (Object.hasOwn(BUFF_NAMED_OPTIONS, key) && (call.name !== key || /\.\s*$/.test(mask.slice(0, call.index)))) return key;
+}
+
+function isChangeStateMethod(call, mask) {
+  const key = call.name.split('.').at(-1);
+  return key === 'changeState' && (call.name !== key || /\.\s*$/.test(mask.slice(0, call.index)));
 }
 
 export function readBuffOption(arg) {
@@ -59,14 +66,61 @@ export function buffMethodArguments(call, method) {
   return { options, issues };
 }
 
+export function changeStateMethodArguments(call) {
+  const [attrArg, opArg, amountArg, ...rest] = call.args || [];
+  const options = [];
+  const issues = [];
+  const seen = new Set();
+  const names = CHANGE_STATE_NAMED_OPTIONS;
+  const checkPos = (arg, label) => {
+    if (!hasValue(arg?.raw) || readBuffOption(arg)) {
+      issues.push({ index: arg?.start ?? call.open, length: arg?.raw.length || 1, message: `changeState 缺少${label}参数` });
+      return null;
+    }
+    return arg.raw.trim().replace(/^['"]|['"]$/g, '');
+  };
+  const attrLit = checkPos(attrArg, '第 1 个状态属性');
+  const opLit = checkPos(opArg, '第 2 个操作类型');
+  checkPos(amountArg, '第 3 个数值');
+
+  if (attrLit && !/^\$|\{\{/.test(attrLit) && /^[A-Za-z_]\w*$/.test(attrLit) && !STATE_CHANGE_OPTIONS.attr.includes(attrLit)) {
+    issues.push({ index: attrArg.start, length: attrArg.raw.length || 1,
+      message: `changeState 不支持状态属性「${attrLit}」，仅支持 ${STATE_CHANGE_OPTIONS.attr.join(' / ')}` });
+  }
+  if (opLit && !/^\$|\{\{/.test(opLit) && /^[A-Za-z_]\w*$/.test(opLit) && !STATE_CHANGE_OPTIONS.op.includes(opLit)) {
+    issues.push({ index: opArg.start, length: opArg.raw.length || 1,
+      message: `changeState 不支持操作「${opLit}」，仅支持 ${STATE_CHANGE_OPTIONS.op.join(' / ')}` });
+  } else if (attrLit === 'alive' && opLit && opLit !== 'set' && !/^\$|\{\{/.test(opLit)) {
+    issues.push({ index: opArg.start, length: opArg.raw.length || 1,
+      message: 'changeState 修改 alive 时仅支持 set 操作' });
+  }
+
+  for (const arg of rest) {
+    const option = readBuffOption(arg);
+    let message;
+    if (!option) message = `changeState 的可选参数须写成 ${names.map(name => name + ' = 表达式').join(' 或 ')}`;
+    else if (!names.includes(option.name)) message = `changeState 不支持命名参数「${option.name}」`;
+    else if (seen.has(option.name)) message = `changeState 的命名参数「${option.name}」重复`;
+    else if (!hasValue(option.value)) message = `changeState 的命名参数「${option.name}」缺少值`;
+    if (message) issues.push({ index: option?.index ?? arg.start, length: option?.name.length || arg.raw.length || 1, message });
+    if (option) {
+      options.push(option);
+      seen.add(option.name);
+    }
+  }
+  return { options, issues };
+}
+
 export function buffOptionLabelOffsets(code, mask = maskNonCode(code)) {
   const offsets = new Set();
-  if (!/\b(?:attachBuff|consumeBuff|changeAttr|dealHurt)\b/.test(mask)) return offsets;
+  if (!/\b(?:attachBuff|consumeBuff|changeState|changeAttr|dealHurt)\b/.test(mask)) return offsets;
   for (const call of codeCalls(code, mask)) {
     if (!call.args) continue;
     const isDealHurt = call.name === 'dealHurt';
-    if (!namedBuffMethod(call, mask) && call.name !== 'changeAttr' && !isDealHurt) continue;
-    for (const arg of call.args.slice(isDealHurt ? 4 : 1)) {
+    const isChangeState = isChangeStateMethod(call, mask);
+    if (!namedBuffMethod(call, mask) && !isChangeState && call.name !== 'changeAttr' && !isDealHurt) continue;
+    const startIdx = isDealHurt ? 4 : isChangeState ? 3 : 1;
+    for (const arg of call.args.slice(startIdx)) {
       const option = readBuffOption(arg);
       if (option) offsets.add(option.index);
     }
@@ -74,7 +128,7 @@ export function buffOptionLabelOffsets(code, mask = maskNonCode(code)) {
   return offsets;
 }
 
-/** Translate DSL named options (buff methods and changeAttr) into object arguments, preserving order and comments. */
+/** Translate DSL named options (buff methods, changeState, changeAttr and dealHurt) into object arguments, preserving order and comments. */
 export function lowerBuffMethodCalls(code) {
   const mask = maskNonCode(code);
   const edits = [];
@@ -83,6 +137,14 @@ export function lowerBuffMethodCalls(code) {
     const method = namedBuffMethod(call, mask);
     if (method) {
       const { options, issues } = buffMethodArguments(call, method);
+      if (issues.length) throw new SyntaxError(issues[0].message);
+      if (!options.length) continue;
+      edits.push([options[0].index, 0, '{ '], [call.end, 0, ' }']);
+      for (const option of options) edits.push([option.equals, 1, ':']);
+      continue;
+    }
+    if (isChangeStateMethod(call, mask)) {
+      const { options, issues } = changeStateMethodArguments(call);
       if (issues.length) throw new SyntaxError(issues[0].message);
       if (!options.length) continue;
       edits.push([options[0].index, 0, '{ '], [call.end, 0, ' }']);

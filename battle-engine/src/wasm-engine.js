@@ -540,6 +540,7 @@ export class BattleEngine {
       ignoreShield: Number(opts.ignoreShield || 0),
       reflected: Number(opts.reflected || 0),
       split: Number(opts.split || 0),
+      nonLethal: Number(opts.nonLethal || 0),
     });
   }
 

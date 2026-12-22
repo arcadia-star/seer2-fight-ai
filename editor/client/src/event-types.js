@@ -18,7 +18,7 @@ export const BUFF_CHANGE_HOOK = 'onBuffChange';
 export const PET_CHANGE_HOOK = 'onPetChange';
 
 export const SKILL_DEFAULT_PARAMS = [
-  { key: 'target', type: 'enum', options: ['this', 'self', 'oppo'] },
+  { key: 'target', type: 'enum', options: ['this', 'self', 'oppo', 'selfTeam', 'oppoTeam', 'any'] },
   { key: 'when', type: 'enum', options: ['any', 'hit', 'miss', 'critical'] },
 ];
 
@@ -39,7 +39,7 @@ export const DAMAGE_ATTR_DEFAULTS = Object.freeze({
 });
 
 export const DAMAGE_ATTR_OPTIONS = {
-  target: ['this', 'self', 'oppo'],
+  target: ['this', 'self', 'oppo', 'selfTeam', 'oppoTeam', 'any'],
   direction: [
     { key: 'dealt', label: '造成' },
     { key: 'taken', label: '受到' },
@@ -63,6 +63,7 @@ export const DAMAGE_ATTR_OPTIONS = {
     { key: 'shield', label: '护盾抵扣' },
     { key: 'survive', label: '锁血保命' },
     { key: 'apply', label: '结算扣血' },
+    { key: 'after', label: '扣血后触发' },
   ],
 };
 
@@ -75,7 +76,7 @@ export const DAMAGE_STAGE_ALLOWED_OPS = Object.freeze({
   survive: ['ngt'],
 });
 
-export const SKILL_DAMAGE_STAGES = Object.freeze(['calculate', 'split', 'survive']);
+export const SKILL_DAMAGE_STAGES = Object.freeze(['calculate', 'split', 'survive', 'after']);
 export const SKILL_DAMAGE_CALC_CHANNELS = Object.freeze(['attack', 'fixed', 'percent', 'pure']);
 
 export const STATE_CHANGE_DEFAULTS = Object.freeze({
@@ -83,7 +84,7 @@ export const STATE_CHANGE_DEFAULTS = Object.freeze({
 });
 
 export const STATE_CHANGE_OPTIONS = {
-  target: ['self', 'oppo'],
+  target: ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any'],
   attr: ['hp', 'anger', 'mhp', 'alive', 'atk', 'def', 'spk', 'spf', 'spd', 'hit', 'eva'],
   op: ['add', 'sub', 'set'],
   phase: [
@@ -100,7 +101,7 @@ export const BUFF_CHANGE_DEFAULTS = Object.freeze({
 });
 
 export const BUFF_CHANGE_OPTIONS = {
-  target: ['this', 'self', 'oppo'],
+  target: ['this', 'self', 'oppo', 'selfTeam', 'oppoTeam', 'any'],
   when: [
     { key: 'attach', label: '施加请求' },
     { key: 'start', label: '首次获得' },
@@ -120,6 +121,9 @@ export const BUFF_CHANGE_OPTIONS = {
     { key: 'point', label: '点数' },
     { key: 'maxPoint', label: '点数上限' },
     { key: 'value', label: '数值' },
+    { key: 'polarity', label: '性质' },
+    { key: 'dispellable', label: '可驱散' },
+    { key: 'copyable', label: '可复制' },
   ],
   reason: [
     { key: 'round', label: '回合到期' },
@@ -138,7 +142,7 @@ export const PET_CHANGE_DEFAULTS = Object.freeze({
 });
 
 export const PET_CHANGE_OPTIONS = {
-  target: ['self', 'oppo'],
+  target: ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any'],
   when: [
     { key: 'in', label: '上场' },
     { key: 'out', label: '离场' },
@@ -182,13 +186,13 @@ export function resolveHookArgs(hook, args = {}) {
 
 export function buffChangeOptions(phase, key) {
   if (key === 'when') return phase === 'before' ? BUFF_CHANGE_BEFORE_WHENS : BUFF_CHANGE_AFTER_WHENS;
-  if (key === 'attr') return phase === 'before' ? ['blocked', 'round', 'count', 'maxCount', 'point', 'maxPoint', 'value'] : ['none'];
+  if (key === 'attr') return phase === 'before' ? ['blocked', 'round', 'count', 'maxCount', 'point', 'maxPoint', 'value', 'polarity', 'dispellable', 'copyable'] : ['none'];
   return null;
 }
 
 export const isAttrPipelineBlock = (hookCode, hookArgs = {}) => {
   if ([PET_ATTR_HOOK, SKILL_ATTR_HOOK].includes(hookCode)) return true;
-  if (hookCode === DAMAGE_ATTR_HOOK) return (hookArgs.stage || DAMAGE_ATTR_DEFAULTS.stage) !== 'apply';
+  if (hookCode === DAMAGE_ATTR_HOOK) return !['apply', 'after'].includes(hookArgs.stage || DAMAGE_ATTR_DEFAULTS.stage);
   if (hookCode === STATE_CHANGE_HOOK) return (hookArgs.phase || STATE_CHANGE_DEFAULTS.phase) !== 'after';
   if (hookCode === BUFF_CHANGE_HOOK) return (hookArgs.phase || BUFF_CHANGE_DEFAULTS.phase) === 'before';
   return false;
@@ -210,9 +214,14 @@ export function attributePolicy(hookCode, args, hook) {
 }
 
 export function skillEventTargets(kind, hook) {
-  if (hook === PET_ATTR_HOOK || hook === STATE_CHANGE_HOOK || hook === PET_CHANGE_HOOK || hook === TURN_END_HOOK) return ['self', 'oppo'];
+  if (hook === PET_ATTR_HOOK || hook === STATE_CHANGE_HOOK || hook === PET_CHANGE_HOOK || hook === TURN_END_HOOK) {
+    return kind === 'weather' ? ['self', 'oppo', 'any'] : ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any'];
+  }
   if (kind === 'skill') return ['this'];
-  return ['buff', 'emblem', 'feature', 'weather'].includes(kind) ? ['self', 'oppo'] : ['this', 'self', 'oppo'];
+  if (kind === 'weather') return ['self', 'oppo', 'any'];
+  return ['buff', 'emblem', 'feature', 'item'].includes(kind)
+    ? ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any']
+    : ['this', 'self', 'oppo', 'selfTeam', 'oppoTeam', 'any'];
 }
 
 export const isThisBuffTarget = (hook, target) => target === 'this' && hook === BUFF_CHANGE_HOOK;
@@ -228,19 +237,26 @@ export const EVENT_DAMAGE_FIELDS = [
   { key: 'ignoreShield', type: 'i32', description: '是否无视护盾（0 / 1）' },
   { key: 'reflected', type: 'i32', description: '是否为反弹伤害（0 / 1）' },
   { key: 'split', type: 'i32', description: '是否为平分派生伤害（0 / 1）' },
+  { key: 'sideEffect', type: 'i32', description: '是否为自身技能明确标记的负作用，默认 0' },
+  { key: 'nonLethal', type: 'i32', description: '是否不致死（1 时保底留 1 点体力），默认 0' },
   { key: 'baseDamage', type: 'i32', description: '初始基值（attack 为攻防公式值，fixed / percent / pure 为 0）' },
   { key: 'rawDamage', type: 'i32', description: 'calculate 阶段算完的理论伤害（拦截阶段可读；calculate 中为 0）' },
-  { key: 'damage', type: 'i32', description: '拦截与保命阶段算完的最终伤害（apply 阶段可读；之前阶段为 0）' },
+  { key: 'damage', type: 'i32', description: '拦截与保命阶段算完的最终伤害（apply / after 阶段可读；之前阶段为 0）' },
+  { key: 'actualDamage', type: 'i32', description: 'apply 阶段实际扣血量（仅 stage = after 可读；此前阶段为 0）' },
 ];
 
 export const EVENT_STATE_CHANGE_FIELDS = [
   { key: 'before', type: 'i32', description: '变化前的状态值' },
+  { key: 'sourcePid', type: 'i32', description: '发起本次状态变更的精灵 pid（无来源为 0）' },
+  { key: 'amount', type: 'i32', description: '状态变化幅度（before 阶段为请求量；after 阶段为实际变化量：add/sub 为正数幅值，set 为 after - before）' },
   { key: 'sideEffect', type: 'i32', description: '是否为自身技能明确标记的负作用，默认 0' },
+  { key: 'transferred', type: 'i32', description: '是否由转移效果触发（1 是，防互转死循环），默认 0' },
 ];
 
 export const EVENT_BUFF_FIELDS = [
   { key: 'id', type: 'i32', enumType: 'buff', description: '印记 ID，使用 buff: 标记' },
   { key: 'targetPid', type: 'i32', description: '持有者精灵 pid' },
+  { key: 'sourcePid', type: 'i32', description: '施加者精灵 pid（无来源为 0）' },
   { key: 'beforeRound', type: 'i32', description: '变化前的剩余回合（首次获得为 0）' },
   { key: 'beforeCount', type: 'i32', description: '变化前的个数 / 层数（首次获得为 0）' },
   { key: 'beforePoint', type: 'i32', description: '变化前的点数（首次获得为 0）' },
@@ -251,9 +267,13 @@ export const EVENT_BUFF_FIELDS = [
   { key: 'value', type: 'i32', description: '当前数值（when = end 时为移除前快照）' },
   { key: 'maxCount', type: 'i32', description: '当前生效的最大个数 / 层数上限（0 表示无上限）' },
   { key: 'maxPoint', type: 'i32', description: '当前生效的最大点数上限（0 表示无上限）' },
+  { key: 'polarity', type: 'i32', description: '印记性质（1 增益，-1 减益，0 中性）' },
+  { key: 'dispellable', type: 'i32', description: '是否可驱散（1 是，0 否）' },
+  { key: 'copyable', type: 'i32', description: '是否可复制（1 是，0 否）' },
   { key: 'reason', type: 'BuffReason', description: '变化/消失原因：attach / refresh / consume / round / count / point / remove' },
   { key: 'abnormal', type: 'i32', description: '运行端判定的异常印记标记（buff 1~999），默认 0' },
   { key: 'negative', type: 'i32', description: '运行端判定的不良印记标记（buff 1000~1999），默认 0' },
+  { key: 'sideEffect', type: 'i32', description: '是否为自身技能明确标记的负作用，默认 0' },
 ];
 
 export const ACTION_FIELDS = [
@@ -287,8 +307,11 @@ export const EXTRA_EVENT_TYPES = {
 
 const actionHooks = [TURN_START_HOOK, SKILL_DEFAULT_HOOK, TURN_END_HOOK, PET_ATTR_HOOK, SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK];
 
+const targetedEventHooks = [PET_ATTR_HOOK, SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, SKILL_DEFAULT_HOOK, TURN_START_HOOK, TURN_END_HOOK];
+
 export const EVENT_GLOBALS = [
   { key: 'buff', type: 'BuffContext', description: '当前效果的印记来源；印记消失时读取移除前快照', buffOnly: true },
+  { key: 'eventTarget', type: 'Pet', description: '当前事件被作用的目标精灵（在 selfTeam / oppoTeam / any 阵营光环中指向受影响的队友或对手）', hooks: targetedEventHooks },
   { key: 'eventSkill', type: 'EventSkillContext', description: '正在查询属性的技能；仅 onSkillAttr 可用', hooks: [SKILL_ATTR_HOOK] },
   { key: 'eventBuff', type: 'EventBuffContext', description: '印记变更上下文；用于 onBuffChange', hooks: [BUFF_CHANGE_HOOK] },
   { key: 'eventPetChange', type: 'EventPetChangeContext', description: '精灵换场上下文；仅 onPetChange 可用', hooks: [PET_CHANGE_HOOK] },

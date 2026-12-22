@@ -116,6 +116,8 @@ pub struct AttachBuffOpts {
     pub point_op: Option<String>,
     #[serde(default)]
     pub value_op: Option<String>,
+    #[serde(default)]
+    pub side_effect: i32,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -140,6 +142,9 @@ pub struct BuffInst {
     pub count_merge: String,
     pub point_merge: String,
     pub value_merge: String,
+    pub polarity: i32,
+    pub dispellable: i32,
+    pub copyable: i32,
     pub source_pid: i32,
     pub round: i32,
     pub count: i32,
@@ -284,6 +289,8 @@ pub struct DamageItem {
     pub ignore_shield: i32,
     pub reflected: i32,
     pub split: i32,
+    pub side_effect: i32,
+    pub non_lethal: i32,
     pub base_damage: f64,
 }
 
@@ -299,6 +306,7 @@ pub struct EventSkillData {
 pub struct EventBuffData {
     pub id: i32,
     pub target_pid: i32,
+    pub source_pid: i32,
     pub before_round: i32,
     pub before_count: i32,
     pub before_point: i32,
@@ -312,6 +320,10 @@ pub struct EventBuffData {
     pub reason: String,
     pub abnormal: i32,
     pub negative: i32,
+    pub side_effect: i32,
+    pub polarity: i32,
+    pub dispellable: i32,
+    pub copyable: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -326,15 +338,21 @@ pub struct EventDamageData {
     pub ignore_shield: i32,
     pub reflected: i32,
     pub split: i32,
+    pub side_effect: i32,
+    pub non_lethal: i32,
     pub base_damage: i32,
     pub raw_damage: i32,
     pub damage: i32,
+    pub actual_damage: i32,
 }
 
 #[derive(Debug, Clone)]
 pub struct EventStateChangeData {
     pub before: i32,
+    pub source_pid: i32,
+    pub amount: i32,
     pub side_effect: i32,
+    pub transferred: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -355,6 +373,9 @@ pub struct BuffCtxData {
     pub count_merge: String,
     pub point_merge: String,
     pub value_merge: String,
+    pub polarity: i32,
+    pub dispellable: i32,
+    pub copyable: i32,
     pub source_pid: i32,
     pub snapshot_max_count: Option<i32>,
     pub snapshot_max_point: Option<i32>,
@@ -573,6 +594,7 @@ pub struct Candidate {
     pub owner_pid: Option<i32>,
     pub self_pid: Option<i32>,
     pub oppo_pid: Option<i32>,
+    pub event_target_pid: Option<i32>,
     pub skill_id: Option<i32>,
     pub buff_ctx: Option<BuffCtxData>,
     pub instance_key: String,
@@ -584,6 +606,7 @@ pub struct BlockEnv {
     pub self_pid: Option<i32>,
     pub oppo_pid: Option<i32>,
     pub owner_pid: Option<i32>,
+    pub event_target_pid: Option<i32>,
     pub skill_id: Option<i32>,
     pub buff_ctx: Option<BuffCtxData>,
     pub event_skill: Option<EventSkillData>,
@@ -613,6 +636,7 @@ pub struct AttrReg {
     pub condition_fn: Option<ClosureData>,
     pub description: String,
     pub is_lazy: bool,
+    pub side_effect: i32,
 }
 
 #[derive(Debug, Clone)]
