@@ -260,3 +260,82 @@ e.submitRoundActions({type:'switch',toPid:102},{type:'pass'});
 e.submitRoundActions({type:'switch',toPid:101},{type:'pass'});
 assert.equal(attrs(e,10050).accuracy.value,1);
 console.log('✓ 第六轮扩展：整数属性分段、异常区别、延迟法咒、下一次攻击双印记、攻击回怒拦截、每次上场首招');
+// Seventh batch: real turns validate documented lifetime, exclusive circles, and action-event consumption.
+e=match([11164,11165,11168],208);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11164},{type:'pass'});
+let marks=e.getViewState().teams[0].active.buffs;
+assert.equal(marks.find(b=>b.id===3208).round,4);
+assert.equal(attrs(e,11168).power.value,attrs(e,11168).power.base+50);
+e.submitRoundActions({type:'skill',skillId:11165},{type:'pass'});
+marks=e.getViewState().teams[0].active.buffs;
+assert.equal(marks.some(b=>b.id===3208),false,'激流圈覆盖流水圈');
+assert.equal(marks.find(b=>b.id===3209).round,4);
+assert.equal(attrs(e,11168).power.value,attrs(e,11168).power.base);
+for(let i=0;i<4;i++)e.submitRoundActions({type:'pass'},{type:'pass'});
+assert.equal(e.getViewState().teams[0].active.buffs.some(b=>b.id===3209),false);
+e=new BattleEngine({configStore:store,compiled,seed:42,recordTimeline:true,
+ leftTeam:{pets:[{monsterId:180,level:100,skillIds:[10986],emblems:[],featureId:0}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001,10003],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);e.debugSetAnger(e.getActivePet(2).pid,100);
+e.submitRoundActions({type:'skill',skillId:10986},{type:'pass'});
+assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3168));
+e.submitRoundActions({type:'pass'},{type:'skill',skillId:10003});
+assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3168),'属性技能不消耗影缝');
+let currentHp=e.getActivePet(1).hp;
+e.submitRoundActions({type:'pass'},{type:'skill',skillId:10001});
+assert.equal(e.getActivePet(1).hp,currentHp,'下一次攻击实际被闪避');
+assert.equal(e.getViewState().teams[0].active.buffs.some(b=>b.id===3168),false);
+e=match([12692,12695],401);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:12692},{type:'pass'});
+assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3594));
+assert.equal(attrs(e,12695).criticalRate.value,100);
+e.submitRoundActions({type:'skill',skillId:12692},{type:'pass'});
+assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3594),'成功重新施加后仍保留新的下一招加成');
+e.submitRoundActions({type:'skill',skillId:12695},{type:'pass'});
+assert.equal(e.getViewState().teams[0].active.buffs.some(b=>b.id===3594),false);
+assert.equal(attrs(e,12695).criticalRate.value,attrs(e,12695).criticalRate.base);
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:282,level:100,skillIds:[11819,11827],emblems:[],featureId:1138}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11819},{type:'pass'});
+assert.equal(attrs(e,11827).priority.value,attrs(e,11827).priority.base+1);
+e.submitRoundActions({type:'skill',skillId:11827},{type:'pass'});
+e.debugAttachBuff(pet.pid,2,{round:3});
+assert.equal(e.getViewState().teams[0].active.buffs.some(b=>b.id===2),false,'灵魂出窍期间虚空盾免疫异常');
+for(let i=0;i<3;i++)e.submitRoundActions({type:'pass'},{type:'pass'});
+assert.equal(e.getActivePet(1).spdStage,-1,'出窍自然到期特性弱化速度');
+assert.equal(e.getActivePet(1).spkStage,-1);
+e=match([12605],318);pet=e.getActivePet(1);e.debugSetHp(pet.pid,100);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:12605},{type:'pass'});
+assert.equal(e.getActivePet(1).hp,Math.min(pet.mhp,100+Math.floor(pet.mhp/2)));
+assert.equal(['atkStage','defStage','spdStage','spkStage','spfStage'].map(f=>e.getActivePet(1)[f]).reduce((a,b)=>a+b,0),-1);
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:429,level:100,skillIds:[13062],emblems:[],featureId:0}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10103,10389,10006],emblems:[],featureId:0}]}});
+e.debugSetAnger(e.getActivePet(1).pid,100);e.debugSetAnger(e.getActivePet(2).pid,100);
+e.submitRoundActions({type:'pass'},{type:'skill',skillId:10103});
+e.submitRoundActions({type:'pass'},{type:'skill',skillId:10389});
+assert.equal(e.getActivePet(2).defStage,1);assert.equal(e.getActivePet(2).spkStage,1);
+e.submitRoundActions({type:'skill',skillId:13062},{type:'pass'});
+assert.equal(e.getActivePet(2).defStage,0);assert.equal(e.getActivePet(2).spkStage,0,'清除两项不重复选择第一项');
+console.log('✓ 第七轮：五回合互斥水圈、实际攻击消耗影缝、下一招暴击重施、灵魂出窍自然结束、随机一项与清除双项强化');
+// More seventh-round representative fixtures: survival is pre-faint, not resurrection;
+// test both guaranteed critical and damage that would otherwise end the match.
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:385,level:100,skillIds:[10001],emblems:[],featureId:1196}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetHp(pet.pid,1);e.debugAttachBuff(e.getActivePet(2).pid,3705,{round:1});
+e.submitRoundActions({type:'pass'},{type:'skill',skillId:10001});
+assert.equal(e.getActivePet(1).hp,1);assert.equal(e.getActivePet(1).alive,1);
+e=match([13302,10001],494);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:13302},{type:'pass'});
+assert.equal(attrs(e,10001).critical.value,1);
+e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(attrs(e,10001).critical.value,1);
+e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(attrs(e,10001).critical.value,0,'山神之力只在未来两个回合生效');
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:1225}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetHp(pet.pid,100);
+for(const value of [110,130,160,190]){e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(e.getActivePet(1).hp,value);}
+console.log('✓ 第七轮补充：致死暴击前保留1体力、未来两回合必暴、上场治疗10/20/30封顶');
