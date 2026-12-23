@@ -55988,6 +55988,78 @@
       "countMerge": "set",
       "pointMerge": "add",
       "valueMerge": "set"
+    },
+    {
+      "id": 3253,
+      "name": "硬化",
+      "elapse": 1,
+      "defaultRound": 3,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3403,
+      "name": "生命复苏",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3464,
+      "name": "冰凌镜",
+      "elapse": 1,
+      "defaultRound": 5,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3664,
+      "name": "沙暴吞噬",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3665,
+      "name": "送葬",
+      "elapse": 1,
+      "defaultRound": 2,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3710,
+      "name": "愤怒铁甲",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 5,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
     }
   ],
   "characters": [

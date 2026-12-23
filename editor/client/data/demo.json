@@ -30569,6 +30569,188 @@
         "概率R%",
         "对手满体力时倍率M/100"
       ]
+    },
+    {
+      "key": "cfg500_v23_timed_hardening_apply",
+      "name": "使自身获得N点硬化，持续M回合",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "any"
+          },
+          "code": "self.attachBuff(buff:03253,round=$M,value=$N);if(self.hasBuff(buff:03253)){self.buff(buff:03253).vars.startRound=arena.round+$A;}"
+        }
+      ],
+      "conditions": [
+        "延后A回合"
+      ]
+    },
+    {
+      "key": "cfg500_v23_abnormal_immunity_timed",
+      "name": "使自身获得N回合异常免疫",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "any"
+          },
+          "code": "self.attachBuff(buff:03044,round=$N);"
+        }
+      ],
+      "conditions": [
+        "无视Miss"
+      ]
+    },
+    {
+      "key": "cfg500_v23_clear_debuff_gain_sand",
+      "name": "解除自身弱化，每级获得N层印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "let n=0;if(self.atkStage<0){n-=self.atkStage;self.atkStage=0;}if(self.defStage<0){n-=self.defStage;self.defStage=0;}if(self.spkStage<0){n-=self.spkStage;self.spkStage=0;}if(self.spfStage<0){n-=self.spfStage;self.spfStage=0;}if(self.spdStage<0){n-=self.spdStage;self.spdStage=0;}if(n>0){self.attachBuff($X,count=n*$N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v23_armor_if_hit_or_owned",
+      "name": "使自身获得N层印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "any"
+          },
+          "code": "const r=arena.currentTurnRecord;if((r!=null&&r.hit>0)||self.hasBuff($X)){self.attachBuff($X,count=$N);}"
+        }
+      ],
+      "conditions": [
+        "命中或自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v23_armor_count_heal",
+      "name": "每层恢复自身N点体力，最多M点",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.hp+=min(self.buff($X).count*$N,$M);"
+        }
+      ],
+      "conditions": [
+        "自身X印记层数"
+      ]
+    },
+    {
+      "key": "cfg500_v23_bleed_before_heal",
+      "name": "恢复自身N点体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(oppo.hasBuff($X)){self.hp+=$N;}"
+        }
+      ],
+      "conditions": [
+        "对手具有X印记"
+      ]
     }
   ],
   "buffEffects": [
@@ -37217,6 +37399,117 @@
             "attr": "spd"
           },
           "code": "changeAttr(add,value=()=>$N+(arena.weatherId==weather:20017?50:arena.weatherId==weather:20018?100:arena.weatherId==weather:20019?200:arena.weatherId==weather:20020?333:0));"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v23_timed_hardening",
+      "name": "自身受到物攻伤害减少印记数值%",
+      "group": "damage-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(subPct,value=()=>buff.value,condition=()=>eventDamage.category==hurtCategory:1&&arena.round>=buff.vars.startRound);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v23_next_pet_heal_once",
+      "name": "下一只出场精灵恢复最大体力N%",
+      "group": "pet-change",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "out",
+            "reason": "any"
+          },
+          "code": "const n=eventPetChange.next;if(n!=null){n.hp+=n.mhp*$N/100;self.removeBuff(buff.id);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v23_ice_mirror_crit",
+      "name": "受到暴击使对手获得N印记",
+      "group": "skill-default",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "oppo",
+            "when": "critical"
+          },
+          "code": "const r=arena.currentTurnRecord;if(r!=null&&r.enemyPid==self.pid&&r.movePid==oppo.pid&&r.damage>0&&self.alive>0){oppo.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v23_sand_devour_damage",
+      "name": "每层造成伤害增加N%",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct,value=()=>buff.count*$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v23_sand_funeral_next_round",
+      "name": "下回合造成伤害增加N%",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct,$N,condition=()=>buff.round==1);"
         }
       ]
     }
@@ -68330,8 +68623,12 @@
       "tips": "无视Miss使自身获得65点硬化",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v23_timed_hardening_apply",
+          "args": {
+            "N": "65",
+            "M": "2",
+            "A": "1"
+          }
         }
       ],
       "reviewed": false
@@ -68357,8 +68654,18 @@
       "tips": "使自身获得50点硬化 无视Miss使自身获得异常免疫",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v23_timed_hardening_apply",
+          "args": {
+            "N": "50",
+            "M": "3",
+            "A": "0"
+          }
+        },
+        {
+          "effect": "cfg500_v23_abnormal_immunity_timed",
+          "args": {
+            "N": "3"
+          }
         }
       ],
       "reviewed": false
@@ -75803,8 +76110,17 @@
       "tips": "恢复自身最大体力的25%并获得生命复苏",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_max_hp_restore_ratio",
+          "args": {
+            "N": "1",
+            "M": "4"
+          }
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03403"
+          }
         }
       ],
       "reviewed": false
@@ -79365,8 +79681,17 @@
       "tips": "恢复自身最大体力的25%并获得冰凌镜",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_max_hp_restore_ratio",
+          "args": {
+            "N": "1",
+            "M": "4"
+          }
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03464"
+          }
         }
       ],
       "reviewed": false
@@ -85101,8 +85426,17 @@
       "tips": "使对手强力流血 对手强力流血时恢复自身50点体力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v23_bleed_before_heal",
+          "args": {
+            "N": "50",
+            "X": "buff:03351"
+          }
+        },
+        {
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:03351"
+          }
         }
       ],
       "reviewed": false
@@ -90577,8 +90911,11 @@
       "tips": "解除自身弱化 每级使自身获得1层沙暴吞噬",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v23_clear_debuff_gain_sand",
+          "args": {
+            "N": "1",
+            "X": "buff:03664"
+          }
         }
       ],
       "reviewed": false
@@ -90589,8 +90926,14 @@
       "tips": "必中 使自身获得送葬",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03665"
+          }
         }
       ],
       "reviewed": false
@@ -93377,8 +93720,11 @@
       "tips": "使自身获得1层愤怒铁甲 已有愤怒铁甲时无视Miss使自身获得1层愤怒铁甲",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v23_armor_if_hit_or_owned",
+          "args": {
+            "N": "1",
+            "X": "buff:03710"
+          }
         }
       ],
       "reviewed": false
@@ -93460,8 +93806,12 @@
       "tips": "每层愤怒铁甲恢复自身45点体力 最多90点",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v23_armor_count_heal",
+          "args": {
+            "N": "45",
+            "M": "90",
+            "X": "buff:03710"
+          }
         }
       ],
       "reviewed": false
@@ -100849,6 +101199,92 @@
           "effect": "cfg500_v22_zodiac_domain",
           "args": {
             "N": "15"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03253",
+      "name": "硬化",
+      "tips": "受到物攻伤害减少y%",
+      "effects": [
+        {
+          "effect": "cfg500_v23_timed_hardening",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03403",
+      "name": "生命复苏",
+      "tips": "恢复下只出场精灵最大体力的25%",
+      "effects": [
+        {
+          "effect": "cfg500_v23_next_pet_heal_once",
+          "args": {
+            "N": "25"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03464",
+      "name": "冰凌镜",
+      "tips": "受到暴击时使对手冻伤",
+      "effects": [
+        {
+          "effect": "cfg500_v23_ice_mirror_crit",
+          "args": {
+            "N": "buff:01002"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03664",
+      "name": "沙暴吞噬",
+      "tips": "造成伤害提高y%，下次实际攻击后消失",
+      "effects": [
+        {
+          "effect": "cfg500_v23_sand_devour_damage",
+          "args": {
+            "N": "10"
+          }
+        },
+        {
+          "effect": "cfg500_v6_buff_next_attack_expire",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03665",
+      "name": "送葬",
+      "tips": "下回合造成伤害增加60%",
+      "effects": [
+        {
+          "effect": "cfg500_v23_sand_funeral_next_round",
+          "args": {
+            "N": "60"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03710",
+      "name": "愤怒铁甲",
+      "tips": "物防值提高 每层25点 最高125点",
+      "effects": [
+        {
+          "effect": "cfg500_v10_def_count",
+          "args": {
+            "N": "25"
           }
         }
       ],
