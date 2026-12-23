@@ -74,3 +74,15 @@ castCycle(11552);assert.deepEqual(idsOf([3301,3302,3303]),[3303]);castCycle(1155
 e=makeCycle([11727,11735,11732],1129);p=e.getActivePet(1);assert.deepEqual(idsOf([3357,3358,3359]),[3357]);passCycle();assert.deepEqual(idsOf([3357,3358,3359]),[3358]);passCycle();assert.deepEqual(idsOf([3357,3358,3359]),[3359]);passCycle();assert.deepEqual(idsOf([3357,3358,3359]),[3357]);
 e=makeCycle([10001]);p=e.getActivePet(1);e.debugAttachBuff(p.pid,3263);e.debugAttachBuff(p.pid,3264);assert.deepEqual(idsOf([3263,3264]),[3264]);e.debugAttachBuff(p.pid,3263);assert.deepEqual(idsOf([3263,3264]),[3263]);
 console.log('✓ 当前WASM互斥组件：档位轮换/刷新、三态情绪循环及N/B计划替换');
+// Explicit current API adaptations: exact cost and consecutive previous-turn count.
+const adaptStatic=structuredClone(s);for(const id of [12201,11132,10970])adaptStatic.skills.find(x=>x.id===id).accuracy=100;
+const adapt=loadWasmWorkspace(d,adaptStatic);
+const makeAdapt=ids=>new BattleEngine({configStore:adapt.configStore,compiled:adapt.compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:30,mhp:10000,hp:10000,skillIds:ids,emblems:[],featureId:0}]},rightTeam:{pets:[{monsterId:6,level:30,mhp:10000,hp:10000,skillIds:[10001],emblems:[],featureId:0}]}});
+e=makeAdapt([12201]);p=e.getActivePet(1);e.debugSetHp(p.pid,100);e.debugSetAnger(p.pid,100);e.getViewState();assert.equal(e.getActivePet(1).hp,100);
+e.submitRoundActions({type:'skill',skillId:12201},{type:'pass'});assert.equal(e.getActivePet(1).hp,65,'cost paid through current changeState');
+e=makeAdapt([12201]);p=e.getActivePet(1);e.debugSetHp(p.pid,35);e.debugSetAnger(p.pid,100);e.submitRoundActions({type:'skill',skillId:12201},{type:'pass'});assert.equal(e.getActivePet(1).hp,35,'insufficient HP may not be spent');
+e=makeAdapt([11132,10001]);p=e.getActivePet(1);q=e.getActivePet(2);
+const castAdapt=id=>{e.debugSetAnger(p.pid,100);e.submitRoundActions({type:'skill',skillId:id},{type:'pass'});};
+castAdapt(11132);assert.ok(!e.getActivePet(2).buffs.some(b=>b.id===1003));castAdapt(11132);assert.ok(e.getActivePet(2).buffs.some(b=>b.id===1003));e.debugRemoveBuff(q.pid,1003);castAdapt(10001);castAdapt(11132);assert.ok(!e.getActivePet(2).buffs.some(b=>b.id===1003));
+e=makeAdapt([10970]);p=e.getActivePet(1);q=e.getActivePet(2);assert.equal(attrs(10970).power.value,attrs(10970).power.base);e.debugAttachBuff(q.pid,4,{round:2});assert.equal(attrs(10970).power.value,attrs(10970).power.base*2);e.debugRemoveBuff(q.pid,4);assert.equal(attrs(10970).power.value,attrs(10970).power.base);
+console.log('✓ 当前API迁移：HP代价预览与真实支付、连续同招计数及换招重置、异常条件');
