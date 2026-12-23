@@ -1,4 +1,4 @@
-import { BEFORE_FAINT_HOOK, FAINT_HOOK, BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
+import { WEATHER_CHANGE_HOOK, BEFORE_FAINT_HOOK, FAINT_HOOK, BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
 import { BUFF_NAMED_OPTIONS } from './buff-arguments.js';
 import { HURT_CATEGORIES } from './hurt-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
@@ -9,7 +9,7 @@ export const PET_STATE_FIELDS = Object.freeze({
   spf: 'spfStage', spd: 'spdStage', hit: 'accuracyStage', eva: 'evasionStage',
 });
 const writablePetFields = new Set([...Object.values(PET_STATE_FIELDS), 'mhp', 'alive']);
-const petWriteHooks = [GAME_START_HOOK, GAME_END_HOOK, ROUND_START_HOOK, ROUND_END_HOOK, TURN_START_HOOK, SKILL_DEFAULT_HOOK, TURN_END_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, BEFORE_FAINT_HOOK, FAINT_HOOK];
+const petWriteHooks = [GAME_START_HOOK, GAME_END_HOOK, ROUND_START_HOOK, ROUND_END_HOOK, TURN_START_HOOK, SKILL_DEFAULT_HOOK, TURN_END_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, BEFORE_FAINT_HOOK, FAINT_HOOK, WEATHER_CHANGE_HOOK];
 
 export const PET_FIELDS = [
   ['pid', '对战精灵标识'],
@@ -197,7 +197,11 @@ export const PET_BUFF_MUTATIONS = [
     signature: `${key}(buffId: i32${options}): ${type}`,
     params: [{ key: 'buffId', type: 'buff', options: [] }],
   };
-});
+}).concat([{
+  key:'consumeBuffOnce', description:'当前真实技能动作共享一次足量印记消耗，重复读取返回同一结果', type:'i32', mutates:true,
+  allowedHooks:['onSkillAttr'], hookFilterMode:'whitelist', signature:'consumeBuffOnce(buffId: i32, count: i32): i32',
+  params:[{key:'buffId',type:'buff',options:[]},{key:'count',type:'default',options:[]}],
+}]);
 
 export const ITEM_FIELDS = [
   ...ITEM_CONFIG_FIELDS,

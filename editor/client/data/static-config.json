@@ -55316,6 +55316,42 @@
       "countMerge": "add",
       "pointMerge": "add",
       "valueMerge": "set"
+    },
+    {
+      "id": 3448,
+      "name": "提速",
+      "elapse": 1,
+      "defaultRound": 2,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3458,
+      "name": "无影",
+      "elapse": 1,
+      "defaultRound": 2,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3618,
+      "name": "奴役",
+      "elapse": 1,
+      "defaultRound": 2,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     }
   ],
   "characters": [

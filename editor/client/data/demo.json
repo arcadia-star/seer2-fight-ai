@@ -399,6 +399,10 @@
           ]
         }
       ]
+    },
+    {
+      "key": "onWeatherChange",
+      "params": []
     }
   ],
   "functions": [
@@ -25925,6 +25929,137 @@
           "code": "if(eventMove.critical==0){eventMove.power += $N;}"
         }
       ]
+    },
+    {
+      "key": "cfg500_shared_shadow_power_accuracy",
+      "name": "消耗X印记A个威力N倍且必中",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "accuracy"
+          },
+          "code": "changeAttr(add, lazy=()=>{const n=self.consumeBuffOnce($X,$A);return n==$A?{ok:true,value:1}:{ok:false};});"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power"
+          },
+          "code": "changeAttr(mul, lazy=()=>{const n=self.consumeBuffOnce($X,$A);return n==$A?{ok:true,value:$N}:{ok:false};});"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v14_any_buff_value",
+      "name": "使自身获得N印记M点",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "any"
+          },
+          "code": "self.attachBuff($N,value=$M);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v14_mark_absent_gain_resource",
+      "name": "对手没有X印记时使其获得X并获得自身N印记A个",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(!oppo.hasBuff($X)){oppo.attachBuff($X);self.attachBuff($N,count=$A);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v14_mark_copy_one_boost",
+      "name": "对手具有X时消耗自身Y印记A个复制对手1项强化",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(oppo.hasBuff($X)){\n    let n=0;\n    if(oppo.atkStage>0)n+=1;\n    if(oppo.defStage>0)n+=1;\n    if(oppo.spkStage>0)n+=1;\n    if(oppo.spfStage>0)n+=1;\n    if(oppo.spdStage>0)n+=1;\n    if(n>0&&self.consumeBuff($Y,count=$A)==$A){\n        let x=randRange(1,n);\n        if(oppo.atkStage>0){if(x==1)self.atkStage=oppo.atkStage;x-=1;}\n        if(oppo.defStage>0){if(x==1)self.defStage=oppo.defStage;x-=1;}\n        if(oppo.spkStage>0){if(x==1)self.spkStage=oppo.spkStage;x-=1;}\n        if(oppo.spfStage>0){if(x==1)self.spfStage=oppo.spfStage;x-=1;}\n        if(oppo.spdStage>0){if(x==1)self.spdStage=oppo.spdStage;x-=1;}\n    }\n}"
+        }
+      ]
     }
   ],
   "buffEffects": [
@@ -31621,6 +31756,63 @@
             "attr": "power"
           },
           "code": "changeAttr(add,value=()=>buff.count*$N,condition=()=>eventSkill.id==$X);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v14_next_sort_speed_value",
+      "name": "下一完整回合速度增加印记数值",
+      "group": "pet-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spd"
+          },
+          "code": "changeAttr(add,buff.value,condition=()=>buff.round==1);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v14_next_sort_speed_delta",
+      "name": "下一完整回合速度降低N点",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spd"
+          },
+          "code": "changeAttr(sub,$N,condition=()=>buff.round==1);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v14_next_round_attack_down",
+      "name": "下回合开始双攻降低N级",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundStart",
+          "args": {},
+          "code": "if(buff.round==1){self.atkStage-=$N;self.spkStage-=$N;self.removeBuff(buff.id);}"
         }
       ]
     }
@@ -38818,6 +39010,30 @@
             "target": "self"
           },
           "code": "if(eventFaint.channel!=\"direct\"&&rand100($R)){eventFaint.reviveHp=$N;}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_on_weather_change_restore_hp_pct",
+      "name": "环境变成X时恢复N%最大体力",
+      "group": "weather-change",
+      "params": [
+        {
+          "key": "X",
+          "type": "weather",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onWeatherChange",
+          "args": {},
+          "code": "if(eventWeatherChange.after==$X){self.hp += self.mhp*$N/100;}"
         }
       ]
     }
@@ -70988,8 +71204,11 @@
       "tips": "【实际效果】 无视Miss使自身获得35点提速 【设计效果】 连续使用无视Miss使自身获得35点提速",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v14_any_buff_value",
+          "args": {
+            "N": "buff:03448",
+            "M": "35"
+          }
         }
       ],
       "reviewed": false
@@ -71248,8 +71467,12 @@
       "tips": "对手没有无影时使对手获得无影并使自身获得1个影子",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v14_mark_absent_gain_resource",
+          "args": {
+            "X": "buff:03458",
+            "N": "buff:03457",
+            "A": "1"
+          }
         }
       ],
       "reviewed": false
@@ -71322,8 +71545,12 @@
       "tips": "【95】对手具有无影时消耗1个影子复制对手1项强化",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v14_mark_copy_one_boost",
+          "args": {
+            "X": "buff:03458",
+            "Y": "buff:03457",
+            "A": "1"
+          }
         }
       ],
       "reviewed": false
@@ -71467,8 +71694,12 @@
       "tips": "消耗6个影子威力4倍且必中",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_shared_shadow_power_accuracy",
+          "args": {
+            "X": "buff:03457",
+            "A": "6",
+            "N": "4"
+          }
         }
       ],
       "reviewed": false
@@ -72554,8 +72785,11 @@
       "tips": "【实际效果】 无视Miss使自身获得35点提速 【设计效果】 连续使用无视Miss使自身获得35点提速",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v14_any_buff_value",
+          "args": {
+            "N": "buff:03448",
+            "M": "35"
+          }
         }
       ],
       "reviewed": false
@@ -75155,8 +75389,17 @@
       "tips": "强化自身物攻1级并获得35点提速",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_physical_attack_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_value_self",
+          "args": {
+            "N": "buff:03448",
+            "M": "35"
+          }
         }
       ],
       "reviewed": false
@@ -75378,8 +75621,11 @@
       "tips": "使自身获得35点提速",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_value_self",
+          "args": {
+            "N": "buff:03448",
+            "M": "35"
+          }
         }
       ],
       "reviewed": false
@@ -80373,8 +80619,10 @@
       "tips": "使对手获得奴役",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:03618"
+          }
         }
       ],
       "reviewed": false
@@ -81599,8 +81847,11 @@
       "tips": "使自身获得35点提速",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_value_self",
+          "args": {
+            "N": "buff:03448",
+            "M": "35"
+          }
         }
       ],
       "reviewed": false
@@ -85888,8 +86139,17 @@
       "tips": "强化自身物攻1级并获得25点提速",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_physical_attack_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_value_self",
+          "args": {
+            "N": "buff:03448",
+            "M": "25"
+          }
         }
       ],
       "reviewed": false
@@ -92005,6 +92265,46 @@
           }
         }
       ]
+    },
+    {
+      "key": "buff:03448",
+      "name": "提速",
+      "tips": "速度值增加y点1回合",
+      "effects": [
+        {
+          "effect": "cfg500_v14_next_sort_speed_value",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03458",
+      "name": "无影",
+      "tips": "速度值降低20点1回合",
+      "effects": [
+        {
+          "effect": "cfg500_v14_next_sort_speed_delta",
+          "args": {
+            "N": "20"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03618",
+      "name": "奴役",
+      "tips": "下回合开始时使双攻降低1级",
+      "effects": [
+        {
+          "effect": "cfg500_v14_next_round_attack_down",
+          "args": {
+            "N": "1"
+          }
+        }
+      ],
+      "reviewed": false
     }
   ],
   "emblems": [
@@ -98808,8 +99108,11 @@
       "tips": "环境变为雨天时恢复自身最大体力的25%",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_on_weather_change_restore_hp_pct",
+          "args": {
+            "X": "weather:20002",
+            "N": "25"
+          }
         }
       ],
       "reviewed": false

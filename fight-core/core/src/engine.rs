@@ -8,7 +8,7 @@ use crate::model::{
     AttrCacheEntry, AttrCalcResult, AttrModifierRecord, AttrReg, BattleAction, BattlePhase,
     BattleTimelineEvent, BlockEnv, BuffCtxData, BuffInst, BuffProtocolSnapshot, Candidate,
     ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData, EventPetChangeData,
-    EventSkillData, EventStateChangeData, EventFaintData, EventMoveData, ExtraHpRecord, HurtRecord, ItemInst, LogEntry, NumVal,
+    EventSkillData, EventStateChangeData, EventFaintData, EventMoveData, EventWeatherChangeData, ExtraHpRecord, HurtRecord, ItemInst, LogEntry, NumVal,
     PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState, SettledLazyRecord, StatBlock,
     StateSyncSnapshot, TurnRecord, TurnSnapshot, Value, EXTRA_HP_KIND_BUFF,
     EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL, EXTRA_HP_KIND_PERCENT,
@@ -223,6 +223,9 @@ pub struct BattleEngine {
     hp_faint_context: Option<EventFaintData>,
     active_faint_event: Option<EventFaintData>,
     active_move_event: Option<EventMoveData>,
+    active_weather_change: Option<EventWeatherChangeData>,
+    // Explicit skill-local opt-in shared cost, scoped to exactly one executed turn.
+    shared_turn_consumptions: HashMap<(i32, i32, i32, i32), i32>,
     faint_revival: Option<(i32, i32)>,
     pre_faint_pids: HashSet<i32>,
     faint_transaction_depth: usize,
@@ -300,6 +303,8 @@ impl BattleEngine {
             hp_faint_context: None,
             active_faint_event: None,
             active_move_event: None,
+            active_weather_change: None,
+            shared_turn_consumptions: HashMap::new(),
             faint_revival: None,
             pre_faint_pids: HashSet::new(),
             faint_transaction_depth: 0,
@@ -1529,6 +1534,7 @@ impl BattleEngine {
     }
 
     pub fn clear_turn_lazy(&mut self) {
+        self.shared_turn_consumptions.clear();
         let turn_scopes: Vec<String> = self
             .settled_by_scope
             .keys()
@@ -1546,6 +1552,7 @@ impl BattleEngine {
     }
 
     pub fn clear_round_lazy(&mut self) {
+        self.shared_turn_consumptions.clear();
         self.settled_lazy.clear();
         self.settled_by_scope.clear();
         self.invalidate_attr_cache();
@@ -3404,6 +3411,20 @@ impl BattleEngine {
             self.fire_buff_after_hook(target_pid, buff_id, Some(inst_id), "change", &after_ev, None);
         }
         1
+    }
+
+    pub fn consume_buff_once(&mut self, target_pid: i32, buff_id: i32, count: i32) -> i32 {
+        if self.is_read_only() { self.mark_read_only_abort(); return 0; }
+        let Some(active) = self.active_skill_for_action.as_ref() else { return 0; };
+        // Only an explicitly selected/executing skill can pay its own shared cost.
+        if count <= 0 || target_pid != active.pid || !self.current_executing_source.as_ref().is_some_and(|s| s.kind == SourceKind::Skill && s.id == active.skill_id && s.pid == active.pid) { return 0; }
+        let key = (target_pid, active.skill_id, buff_id, count);
+        if let Some(result) = self.shared_turn_consumptions.get(&key) { return *result; }
+        // Guard reentrant buff-change callbacks, even when the real cost fails.
+        self.shared_turn_consumptions.insert(key, 0);
+        let result = self.consume_buff(target_pid, buff_id, ConsumeBuffOpts {count:Some(count), point:None});
+        self.shared_turn_consumptions.insert(key, result);
+        result
     }
 
     pub fn consume_buff(&mut self, target_pid: i32, buff_id: i32, opts: ConsumeBuffOpts) -> i32 {
@@ -5965,6 +5986,7 @@ impl BattleEngine {
             event_state_change,
             event_faint: if matches!(cand.block.hook.as_str(), "onBeforeFaint" | "onFaint") { self.active_faint_event.clone() } else { None },
             event_move: if cand.block.hook == "onMoveStart" { self.active_move_event.clone() } else { None },
+            event_weather_change: if cand.block.hook == "onWeatherChange" { self.active_weather_change.clone() } else { None },
             event_pet_change,
             has_action_event,
             source_obj: cand.source_obj.clone(),
@@ -6218,6 +6240,33 @@ impl BattleEngine {
         self.invalidate_attr_cache();
     }
 
+    fn fire_weather_change(&mut self, ev: EventWeatherChangeData) {
+        let prev = self.active_weather_change.replace(ev);
+        let mut out = Vec::new();
+        for team in [1, 2] {
+            let Some(owner) = self.active_pid(team) else { continue; };
+            if !self.pet(owner).is_some_and(|p| p.alive > 0) { continue; }
+            for entry in self.collect_pet_owned_sources(owner) {
+                for b in &entry.src.blocks {
+                    if b.hook == "onWeatherChange" {
+                        out.push(Candidate { block: Arc::clone(b), owner_pid: Some(owner), self_pid: Some(owner),
+                            oppo_pid: self.opponent_pid(owner), skill_id: None, buff_ctx: entry.buff_ctx.clone(),
+                            instance_key: format!("{}:{}:{}:{}", entry.kind.as_str(), owner, entry.instance_id, b.id),
+                            source_obj: entry.source_obj.clone() });
+                    }
+                }
+            }
+        }
+        for b in self.collect_system_blocks("onWeatherChange", |_| true) {
+            out.push(self.make_system_candidate(b, self.active_pid(1), self.active_pid(2)));
+        }
+        for cand in out {
+            if !self.is_candidate_still_valid(&cand) { continue; }
+            self.run_candidate(&cand, None, None, None, None, None, false, None);
+        }
+        self.active_weather_change = prev;
+    }
+
     pub fn set_arena_field(&mut self, prop: &str, val: f64) {
         if self.is_read_only() {
             self.mark_read_only_abort();
@@ -6227,6 +6276,10 @@ impl BattleEngine {
         match prop {
             "weatherId" => {
                 if iv != self.arena.weather_id {
+                    let before = self.arena.weather_id;
+                    let source = self.current_executing_source.as_ref();
+                    let ev = EventWeatherChangeData { before, after:iv, source_pid:source.map(|s|s.pid).unwrap_or(0),
+                        skill_id:source.filter(|s|s.kind==SourceKind::Skill).map(|s|s.id).unwrap_or(0) };
                     self.arena.weather_id = iv;
                     self.invalidate_attr_cache();
                     let name = if iv > 0 {
@@ -6235,6 +6288,7 @@ impl BattleEngine {
                         "无天气".to_string()
                     };
                     self.push_log("weather", format!("天气变更为「{}」", name));
+                    self.fire_weather_change(ev);
                 }
             }
             "end" => {

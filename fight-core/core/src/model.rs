@@ -343,6 +343,13 @@ pub struct EventMoveData {
     pub type_rate: f64,
     pub power: f64,
 }
+#[derive(Debug, Clone)]
+pub struct EventWeatherChangeData {
+    pub before: i32,
+    pub after: i32,
+    pub source_pid: i32,
+    pub skill_id: i32,
+}
 /// Causal snapshot of a pending or committed faint.
 #[derive(Debug, Clone)]
 pub struct EventFaintData {
@@ -562,6 +569,7 @@ pub struct BlockEnv {
     pub event_state_change: Option<EventStateChangeData>,
     pub event_faint: Option<EventFaintData>,
     pub event_move: Option<EventMoveData>,
+    pub event_weather_change: Option<EventWeatherChangeData>,
     pub event_pet_change: Option<EventPetChangeData>,
     pub has_action_event: bool,
     pub source_obj: EffectSource,
@@ -757,6 +765,7 @@ pub enum Value {
     EventStateChange(EventStateChangeData),
     EventFaint(EventFaintData),
     EventMove(EventMoveData),
+    EventWeatherChange(EventWeatherChangeData),
     EventPetChange(EventPetChangeData),
     CurrentAction,
     ActionEvent,

@@ -19,6 +19,7 @@ export const PET_CHANGE_HOOK = 'onPetChange';
 export const BEFORE_FAINT_HOOK = 'onBeforeFaint';
 export const FAINT_HOOK = 'onFaint';
 export const MOVE_START_HOOK = 'onMoveStart';
+export const WEATHER_CHANGE_HOOK = 'onWeatherChange';
 
 export const SKILL_DEFAULT_PARAMS = [
   { key: 'target', type: 'enum', options: ['this', 'self', 'oppo'] },
@@ -236,6 +237,12 @@ export const EVENT_DAMAGE_FIELDS = [
   { key: 'damage', type: 'i32', description: '拦截与保命阶段算完的最终伤害（apply 阶段可读；之前阶段为 0）' },
 ];
 
+export const EVENT_WEATHER_CHANGE_FIELDS = [
+  { key: 'before', type:'i32', enumType:'weather', description:'实际变更之前天气' },
+  { key: 'after', type:'i32', enumType:'weather', description:'实际变更之后天气' },
+  { key: 'sourcePid', type:'i32', description:'变化来源精灵，未知为0' },
+  { key: 'skillId', type:'i32', enumType:'skill', description:'变化直接来源技能，非技能为0' },
+];
 export const EVENT_MOVE_FIELDS = [
   { key: 'sourcePid', type: 'i32', description: '该段攻击者' },
   { key: 'targetPid', type: 'i32', description: '该段攻击目标' },
@@ -309,6 +316,7 @@ export const EXTRA_EVENT_TYPES = {
   EventStateChangeContext: EVENT_STATE_CHANGE_FIELDS,
   EventFaintContext: EVENT_FAINT_FIELDS,
   EventMoveContext: EVENT_MOVE_FIELDS,
+  EventWeatherChangeContext: EVENT_WEATHER_CHANGE_FIELDS,
   EventBuffContext: EVENT_BUFF_FIELDS,
   EventPetChangeContext: EVENT_PET_CHANGE_FIELDS,
   ActionContext: ACTION_FIELDS,
@@ -323,6 +331,7 @@ export const EVENT_GLOBALS = [
   { key: 'eventBuff', type: 'EventBuffContext', description: '印记变更上下文；用于 onBuffChange', hooks: [BUFF_CHANGE_HOOK] },
   { key: 'eventPetChange', type: 'EventPetChangeContext', description: '精灵换场上下文；仅 onPetChange 可用', hooks: [PET_CHANGE_HOOK] },
   { key: 'eventDamage', type: 'EventDamageContext', description: '正在结算的伤害只读上下文；仅 onDamageAttr 可用', hooks: [DAMAGE_ATTR_HOOK] },
+  { key:'eventWeatherChange', type:'EventWeatherChangeContext', description:'真实天气变化快照', hooks:[WEATHER_CHANGE_HOOK] },
   { key: 'eventMove', type: 'EventMoveContext', description: '实际命中段威力修正上下文', hooks: [MOVE_START_HOOK] },
   { key: 'eventFaint', type: 'EventFaintContext', description: '阵亡前/真实阵亡因果快照', hooks: [BEFORE_FAINT_HOOK, FAINT_HOOK] },
   { key: 'eventStateChange', type: 'EventStateChangeContext', description: '正在变更的精灵状态只读上下文；仅 onStateChange 可用', hooks: [STATE_CHANGE_HOOK] },

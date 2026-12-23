@@ -285,6 +285,7 @@ fn eval_ident(name: &str, frame: &EvalFrame<'_>) -> Value {
             .clone()
             .map(Value::EventDamage)
             .unwrap_or(Value::Null),
+        "eventWeatherChange" => env.event_weather_change.clone().map(Value::EventWeatherChange).unwrap_or(Value::Null),
         "eventMove" => env.event_move.clone().map(Value::EventMove).unwrap_or(Value::Null),
         "eventFaint" => env.event_faint.clone().map(Value::EventFaint).unwrap_or(Value::Null),
         "eventStateChange" => env
@@ -961,6 +962,13 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "damage" => Value::Num(ed.damage as f64),
             _ => Value::Null,
         },
+        Value::EventWeatherChange(ev) => match prop {
+            "before" => Value::Num(ev.before as f64),
+            "after" => Value::Num(ev.after as f64),
+            "sourcePid" => Value::Num(ev.source_pid as f64),
+            "skillId" => Value::Num(ev.skill_id as f64),
+            _ => Value::Null,
+        },
         Value::EventMove(ev) => match prop {
             "sourcePid" => Value::Num(ev.source_pid as f64),
             "targetPid" => Value::Num(ev.target_pid as f64),
@@ -1494,6 +1502,11 @@ fn eval_method_call(
                 let src_pid = engine.current_source_pid().unwrap_or(*pid);
                 let added = engine.attach_buff(*pid, bid, opts, Some(src_pid));
                 Value::Num(added as f64)
+            }
+            "consumeBuffOnce" => {
+                let bid = args.pos.first().map(|v| v.as_i32()).unwrap_or(0);
+                let count = args.pos.get(1).map(|v| v.as_i32()).unwrap_or(0);
+                Value::Num(engine.consume_buff_once(*pid, bid, count) as f64)
             }
             "consumeBuff" => {
                 if engine.is_read_only() {

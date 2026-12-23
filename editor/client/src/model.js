@@ -83,6 +83,7 @@ const EFFECT_GROUPS = {
     { value: 'buff-disappear-this', label: '印记亡语（this）', hook: BUFF_CHANGE_HOOK },
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
+    { value: 'weather-change', label: '天气变化' },
     { value: 'move-start', label: '命中段开始' },
     { value: 'faint', label: '精灵阵亡' },
     { value: 'before-faint', label: '阵亡前保命' },
@@ -99,6 +100,7 @@ const EFFECT_GROUPS = {
   emblem: [
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
+    { value: 'weather-change', label: '天气变化' },
     { value: 'move-start', label: '命中段开始' },
     { value: 'faint', label: '精灵阵亡' },
     { value: 'before-faint', label: '阵亡前保命' },
@@ -113,6 +115,7 @@ const EFFECT_GROUPS = {
   feature: [
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
+    { value: 'weather-change', label: '天气变化' },
     { value: 'move-start', label: '命中段开始' },
     { value: 'faint', label: '精灵阵亡' },
     { value: 'before-faint', label: '阵亡前保命' },

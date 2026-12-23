@@ -261,3 +261,6 @@ CMD ["node", "server/server.mjs"]
 
 - `onSkillAttr(typeRate)`：克制百分比为精确小数，100 = 1 倍。沿用普通属性修饰器（例如 `changeAttr(nlt,100)`）；可改变 0 免疫，强克制不得被下限操作降低。旧战报整数倍率字段保留，预览提供精确值。
 - `onMoveStart(target)`：每个实际命中的逻辑攻击段，在浮动与暴击随机值已选定、该段攻防威力计算前调用；`this` 当前技能，`self` 攻击方持有来源，`oppo` 受击方持有来源。`eventMove.index` 从 1 起，`count` 为连击段数，`critical` 为本段实际 0/1，`sourcePid/targetPid/skillId/typeRate` 只读，`power` 可写。例如 `if(eventMove.critical==0){eventMove.power += 35;}`。预览复用同一纯计算，不重新掷骰或消耗 Lazy 资源。本接口不拆分原 Turn 汇总扣血、动画和伤害后事件。暂只提供段级威力计算，不提供段级副作用。
+
+- `self.consumeBuffOnce(buffId,count)`：仅实际执行技能自身的属性 Lazy 可调用。一次 Turn 内，同一精灵、技能、印记、数量多次请求返回首次足量消耗结果（含失败）；不同 Turn 重新判断。普通 `consumeBuff` 保持原语义。用于同一费用同时改变命中、威力等属性；禁止在预览或先制排序时付费。
+- `onWeatherChange()`：场上存活精灵持有的效果及系统监听真实环境变更，`eventWeatherChange.before/after/sourcePid/skillId` 只读；天气先更新后触发，一致的天气重复设置不触发。初始天气和调试直接赋值不触发技能事件。
