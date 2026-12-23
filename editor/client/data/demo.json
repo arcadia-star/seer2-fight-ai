@@ -513,7 +513,8 @@
             "fixed",
             "percent",
             "pure",
-            "recoil"
+            "recoil",
+            "reflect"
           ]
         },
         {
@@ -540,46 +541,16 @@
           "key": "nonLethal",
           "type": "default",
           "options": []
+        },
+        {
+          "key": "split",
+          "type": "default",
+          "options": []
         }
       ],
       "allowed": [
         "onRoundEnd",
         "onSkillDefault",
-        "onDamageAttr"
-      ]
-    },
-    {
-      "key": "reflectHurt",
-      "params": [
-        {
-          "key": "amount",
-          "type": "default",
-          "options": []
-        }
-      ],
-      "allowed": [
-        "onDamageAttr",
-        "onSkillDefault"
-      ]
-    },
-    {
-      "key": "splitHurt",
-      "params": [
-        {
-          "key": "target",
-          "type": "enum",
-          "options": [
-            "self",
-            "oppo"
-          ]
-        },
-        {
-          "key": "amount",
-          "type": "default",
-          "options": []
-        }
-      ],
-      "allowed": [
         "onDamageAttr"
       ]
     },
@@ -14959,7 +14930,7 @@
             "target": "oppo",
             "when": "any"
           },
-          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0) {\n    reflectHurt(record.damage * max(buff.value, 0) / 100);\n}"
+          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0) {\n    dealHurt(self, oppo, record.damage * max(buff.value, 0) / 100, reflect);\n}"
         }
       ]
     },
@@ -14987,7 +14958,7 @@
             "target": "oppo",
             "when": "any"
           },
-          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0) {\n    reflectHurt(record.damage * $N / $M);\n}"
+          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0) {\n    dealHurt(self, oppo, record.damage * $N / $M, reflect);\n}"
         }
       ]
     },
@@ -15010,7 +14981,7 @@
             "target": "oppo",
             "when": "hit"
           },
-          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0\n    && record.category == skillCategory:1) {\n    reflectHurt($N);\n}"
+          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.movePid == oppo.pid && record.enemyPid == self.pid && record.damage > 0\n    && record.category == skillCategory:1) {\n    dealHurt(self, oppo, $N, reflect);\n}"
         }
       ]
     },
@@ -15630,7 +15601,7 @@
             "channel": "any",
             "stage": "split"
           },
-          "code": "changeAttr(sub, lazy = (cur) => {\n    const half = cur / 2;\n    if (half <= 0) return { ok: false };\n    splitHurt(self, half);\n    return { ok: true, value: half };\n}, preview = (cur) => {\n    const half = cur / 2;\n    return half > 0 ? { ok: true, value: half } : { ok: false };\n});"
+          "code": "changeAttr(sub, lazy = (cur) => {\n    const half = cur / 2;\n    if (half <= 0) return { ok: false };\n    dealHurt(self, self, half, eventDamage.channel, split = 1);\n    return { ok: true, value: half };\n}, preview = (cur) => {\n    const half = cur / 2;\n    return half > 0 ? { ok: true, value: half } : { ok: false };\n});"
         }
       ],
       "group": "shield"
@@ -16039,7 +16010,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "if (eventDamage.category == hurtCategory:1 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        reflectHurt(amount);\n        return { ok: true, value: amount };\n    }, preview = (cur) => {\n        const amount = cur * $N / 100;\n        return amount > 0 ? { ok: true, value: amount } : { ok: false };\n    });\n}"
+          "code": "if (eventDamage.category == hurtCategory:1 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        dealHurt(self, oppo, amount, reflect);\n        return { ok: true, value: amount };\n    }, preview = (cur) => {\n        const amount = cur * $N / 100;\n        return amount > 0 ? { ok: true, value: amount } : { ok: false };\n    });\n}"
         }
       ]
     },
@@ -16067,7 +16038,7 @@
             "channel": "any",
             "stage": "shield"
           },
-          "code": "if (eventDamage.category == hurtCategory:2 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        reflectHurt(amount);\n        return { ok: true, value: amount };\n    }, preview = (cur) => {\n        const amount = cur * $N / 100;\n        return amount > 0 ? { ok: true, value: amount } : { ok: false };\n    });\n}"
+          "code": "if (eventDamage.category == hurtCategory:2 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        dealHurt(self, oppo, amount, reflect);\n        return { ok: true, value: amount };\n    }, preview = (cur) => {\n        const amount = cur * $N / 100;\n        return amount > 0 ? { ok: true, value: amount } : { ok: false };\n    });\n}"
         }
       ]
     },
@@ -17561,7 +17532,7 @@
             "channel": "any",
             "stage": "absorb"
           },
-          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = cur * $N / 100;\n    if (amount <= 0) return { ok: false };\n    if (eventDamage.sourcePid > 0) {\n        reflectHurt(amount);\n    }\n    return { ok: true, value: amount };\n}, preview = (cur) => {\n    const amount = cur * $N / 100;\n    return amount > 0 ? { ok: true, value: amount } : { ok: false };\n});"
+          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = cur * $N / 100;\n    if (amount <= 0) return { ok: false };\n    if (eventDamage.sourcePid > 0) {\n        dealHurt(self, oppo, amount, reflect);\n    }\n    return { ok: true, value: amount };\n}, preview = (cur) => {\n    const amount = cur * $N / 100;\n    return amount > 0 ? { ok: true, value: amount } : { ok: false };\n});"
         }
       ]
     },
@@ -48764,7 +48735,7 @@
             "attr": "enable",
             "phase": "init"
           },
-          "code": "changeAttr(set, 1);"
+          "code": "changeAttr(set, value = () => self.alive > 0 && self.anger >= self.skill(eventSkill.id).anger ? 1 : 0);"
         },
         {
           "hook": "onSkillAttr",
@@ -48988,22 +48959,6 @@
             "phase": "clamp"
           },
           "code": "changeAttr(nlt, 0);"
-        }
-      ]
-    },
-    {
-      "key": "system:603",
-      "name": "技能可用，怒气判定",
-      "tips": "当精灵当前怒气低于技能怒气消耗（或精灵已阵亡）时，技能不可用（enable = 0）",
-      "effects": [
-        {
-          "hook": "onSkillAttr",
-          "args": {
-            "target": "self",
-            "attr": "enable",
-            "phase": "modify"
-          },
-          "code": "changeAttr(set, 0, condition = () => self.alive <= 0 || self.anger < self.skill(eventSkill.id).anger, description = \"怒气不足\");"
         }
       ]
     },

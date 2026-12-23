@@ -1566,7 +1566,8 @@ function renderSkillCard(team, pet, sk, state) {
   const isSelected = curAction?.type === 'skill' && curAction.skillId === sk.id;
   const disabled = !isSkillEnabled(pet, sk);
   const disableReason = disabled
-    ? (sk.attrs?.enable?.modifiers?.find(m => m.active && m.description)?.description || '不可用')
+    ? (sk.attrs?.enable?.modifiers?.find(m => m.active && m.description)?.description
+      || (pet.alive <= 0 ? '已阵亡' : pet.anger < (sk.attrs?.anger?.value ?? 0) ? '怒气不足' : '不可用'))
     : '';
   const expKey = `${team}:${sk.id}`;
   const manuallyExpandedAttr = ui.expandedSkillAttr[expKey] || null;
@@ -1575,7 +1576,7 @@ function renderSkillCard(team, pet, sk, state) {
     ...CORE_SKILL_ATTRS,
     ...EXTRA_SKILL_ATTRS.filter(k => {
       const a = sk.attrs[k];
-      return a.modifiers.length > 0 || a.value !== a.base || a.hasPendingLazy;
+      return a.modifiers.length > 0 || a.value !== a.base || a.hasPendingLazy || (k === 'enable' && a.value === 0);
     }),
   ];
 

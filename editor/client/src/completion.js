@@ -106,9 +106,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
     ...f,
     blocked: hookCode !== null && (!functionAllowedInHook(f, hookCode) || (policy.registrationBlocked && f.code === CHANGE_ATTR_FUNCTION) || (attrHook
       && !Object.hasOwn(ATTRIBUTE_REGISTRATIONS, f.code) && !skillAttrFunctionAllowed(f, lazy, byCode))
-      || (hookCode === DAMAGE_ATTR_HOOK && f.code === 'splitHurt' && damageStage !== 'split')
-      || (hookCode === DAMAGE_ATTR_HOOK && f.code === 'reflectHurt' && !['absorb', 'shield'].includes(damageStage))
-      || (hookCode === DAMAGE_ATTR_HOOK && f.code === 'dealHurt' && damageStage !== 'after')),
+      || (hookCode === DAMAGE_ATTR_HOOK && f.code === 'dealHurt' && !['split', 'absorb', 'shield', 'after'].includes(damageStage))),
   }));
   const context = variableContext(code);
   const eventContext = { hookCode, hookless: hookCode === null, object,
@@ -308,6 +306,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
         ignoreShield: '是否无视护盾（1 无视，默认 0）',
         sideEffect: '是否为自身技能明确标记的负作用（1 是，默认 0）',
         nonLethal: '是否不致死（1 时保底留 1 点体力，默认 0）',
+        split: '是否为平分派生伤害（1 时继承当前伤害属性并入队结算，仅 stage = split）',
       };
       for (const name of DEAL_HURT_NAMED_OPTIONS) {
         if (used.has(name)) continue;
@@ -317,6 +316,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
           kind: 'param',
           group: 'dealHurt 命名参数',
           detail: optionDetails[name],
+          blocked: name === 'split' && hookCode !== null && (hookCode !== DAMAGE_ATTR_HOOK || damageStage !== 'split'),
         });
       }
       if (ctx.argIndex > 4) return { items: sortItems(items), start, end };

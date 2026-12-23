@@ -28,7 +28,7 @@ fn compiles_all_real_demo_json_and_runs_core_scenarios() {
     assert_eq!(compiled.extended_functions.len(), 23);
     assert_eq!(compiled.skills.len(), 1100);
     assert_eq!(compiled.buffs.len(), 238);
-    assert_eq!(compiled.systems.len(), 22);
+    assert_eq!(compiled.systems.len(), 21);
 
     // 1. Deterministic match + replay
     let setup = BattleSetup {
@@ -693,7 +693,7 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         serde_json::json!({
             "key": "buff:99018", "name": "空步吸收反弹", "tips": "",
             "effects": [
-                { "hook": "onDamageAttr", "args": { "target": "self", "direction": "taken", "channel": "any", "stage": "absorb" }, "code": "changeAttr(sub, lazy = (cur) => { reflectHurt(cur); return { ok: true, value: cur }; });" }
+                { "hook": "onDamageAttr", "args": { "target": "self", "direction": "taken", "channel": "any", "stage": "absorb" }, "code": "changeAttr(sub, lazy = (cur) => { dealHurt(self, oppo, cur, reflect); return { ok: true, value: cur }; });" }
             ]
         }),
         serde_json::json!({
@@ -970,7 +970,7 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         assert_eq!(eng.read_pet_attr(101, "atk").value, base_atk + 80, "阵亡队友持有的全队光环仍持续生效");
     }
 
-    // --- Test 4 Small Patches: nonLethal, reflectHurt in absorb, attachRandomNegativeBuff no-dup, maxCount on change ---
+    // --- Test 4 Small Patches: nonLethal, dealHurt(reflect) in absorb, attachRandomNegativeBuff no-dup, maxCount on change ---
     {
         let setup = BattleSetup {
             seed: 107,
@@ -1006,13 +1006,13 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         assert_eq!(eng.pet(101).unwrap().hp, 1);
         assert_eq!(eng.pet(101).unwrap().alive, 1);
 
-        // Restore HP for P2 (reflectHurt in stage=absorb)
+        // Restore HP for P2 (dealHurt(reflect) in stage=absorb)
         eng.pet_mut(101).unwrap().hp = 800;
         eng.attach_buff(201, 99018, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
         let right_hp_before = eng.pet(201).unwrap().hp;
         eng.submit_round_actions(BattleAction::Skill { skill_id: 99008, target_pid: 0 }, BattleAction::Pass).unwrap();
         assert_eq!(eng.pet(201).unwrap().hp, right_hp_before, "absorb 吸收伤害后受击方应 0 掉血");
-        assert!(eng.pet(101).unwrap().hp < 800, "stage=absorb 调用 reflectHurt 应成功反弹伤害给攻击方");
+        assert!(eng.pet(101).unwrap().hp < 800, "stage=absorb 调用 dealHurt(..., reflect) 应成功反弹伤害给攻击方");
 
         // P3: attachRandomNegativeBuff twice attaches 2 distinct negative buffs (1000..=1999)
         eng.submit_round_actions(BattleAction::Skill { skill_id: 99007, target_pid: 0 }, BattleAction::Pass).unwrap();

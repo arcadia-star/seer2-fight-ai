@@ -37,7 +37,7 @@ test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.equal(compiled.extFnNames.length, 23);
   assert.equal(compiled.sources.skill.size, 1100);
   assert.equal(compiled.sources.buff.size, 238);
-  assert.equal(compiled.sources.system.size, 22);
+  assert.equal(compiled.sources.system.size, 21);
 });
 
 test('相同随机种子与输入产生完全确定性对战结果', () => {
@@ -588,7 +588,7 @@ test('FightUI 体力变化事件区分：仅伤害触发 HP_DECREASE，体力直
   assert.equal(dmgFrames[0].event?.change, 55);
 });
 
-test('Skill.enable 由 system:601/602/603 实时计算，驱动 UI 置灰、tips 原因与 system:701 行动过滤', () => {
+test('Skill.enable 由 system:601/602 实时计算，驱动 UI 置灰、tips 原因与 system:701 行动过滤', () => {
   const eng = new BattleEngine({
     configStore: store, compiled, seed: 55,
     leftTeam: { pets: [{ monsterId: 110, normalSkillIds: [10772], ultimateSkillId: 10770, emblems: [], featureId: 0 }] }, // 戏法四式 anger=30, 必杀 anger=100
@@ -597,15 +597,14 @@ test('Skill.enable 由 system:601/602/603 实时计算，驱动 UI 置灰、tips
   const left = eng.getActivePet(1);
   const leftView = eng.makePetView(left);
 
-  // Initial anger is 20 < 30 -> 10772 enable == 0 with reason "怒气不足"
+  // Initial anger is 20 < 30 -> system:601 init sets enable == 0 (base == 0)
   assert.equal(leftView.skill(10772).enable, 0, '怒气不足时 skill.enable 应为 0');
   const s0 = eng.getViewState();
   const sk0 = s0.teams[0].active.skills.find(s => s.id === 10772);
   assert.equal(sk0.attrs.enable.value, 0);
-  assert.equal(sk0.attrs.enable.base, 1);
-  assert.ok(sk0.attrs.enable.modifiers.some(m => m.active && m.op === 'set' && m.value === 0 && m.description === '怒气不足'));
+  assert.equal(sk0.attrs.enable.base, 0);
   const tip0 = buildSkillTipsHtml(sk0);
-  assert.ok(tip0.includes('可用：0（1）') && tip0.includes('怒气不足'), '不可用技能 tips 应展示可用 0(1) 与原因');
+  assert.ok(tip0.includes('可用：0（0）') && tip0.includes('怒气不足'), '不可用技能 tips 应展示可用 0(0) 与怒气不足');
   const arena0 = buildArenaData(s0, store);
   assert.equal(arena0.left.pets[0].skills.find(s => s.id === 10772).enable, false);
 
@@ -1784,6 +1783,58 @@ test('卡多斯 (248) 端到端：预知未来多 Move 行动、单帧动画、�
   assert.equal(eng.getActivePet(2).defStage, -1);
   assert.equal(eng.getActivePet(1).anger, 70);
   assert.ok(!eng.makePetView(eng.getActivePet(1)).hasBuff(3300), '攻击后预知未来移除');
+});
+
+test('统一 dealHurt：平分（split = 1）、盾反/吸收反弹（reflect）与防互相反弹循环', () => {
+  // 1. 迷惑 (3003 -> buff_split_damage -> dealHurt(..., split = 1)): 双方各承受一半且不递归平分
+  {
+    const eng = new BattleEngine({
+      configStore: store, compiled, seed: 3003,
+      leftTeam: { pets: [{ monsterId: 6, mhp: 1000, hp: 1000, normalSkillIds: [10023], emblems: [], featureId: 0 }] },
+      rightTeam: { pets: [{ monsterId: 3, mhp: 1000, hp: 1000, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    });
+    const left = eng.getActivePet(1);
+    const right = eng.getActivePet(2);
+    eng.attachBuff(left, 3003, { round: 2 });
+    eng.attachBuff(right, 3003, { round: 2 });
+    eng.dealHurt(left, right, 100, 'attack', { category: 1 });
+    assert.equal(right.hp, 950, '迷惑平分后目标仅受到一半伤害');
+    assert.equal(left.hp, 950, '迷惑平分后施法者分摊另一半伤害且不二次平分');
+  }
+
+  // 2. 尘手势 (3132 -> shield reflect) + 空步 (3679 -> absorb reflect) 互相反弹防循环
+  {
+    const eng = new BattleEngine({
+      configStore: store, compiled, seed: 3132,
+      leftTeam: { pets: [{ monsterId: 6, mhp: 1000, hp: 1000, normalSkillIds: [10023], emblems: [], featureId: 0 }] },
+      rightTeam: { pets: [{ monsterId: 3, mhp: 1000, hp: 1000, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    });
+    const left = eng.getActivePet(1);
+    const right = eng.getActivePet(2);
+    eng.attachBuff(left, 3679, { round: 2 });  // 吸收并反弹 35%
+    eng.attachBuff(right, 3132, { round: 2 }); // 物攻抵挡并反弹 50%
+    eng.dealHurt(left, right, 100, 'attack', { category: 1 });
+    assert.equal(right.hp, 950, '尘手势抵挡 50% 物攻，受击方只掉 50');
+    // 反弹的 50 点伤害会被 left 身上的空步 absorb 吸收 35% (17.5 -> 32 掉血)，但因源伤害 reflected=1 绝不二次反弹回 right
+    assert.equal(right.hp, 950, '空步吸收反弹伤害时绝不向对方二次反弹');
+    assert.ok(left.hp < 1000 && left.hp > 950, `尘手势反弹 50 点经空步吸收 35% 后施法者掉血（当前 hp=${left.hp}）`);
+  }
+
+  // 3. 念动反射 (4008 -> onSkillDefault reflect) 实战反弹 1/4 伤害
+  {
+    const eng = new BattleEngine({
+      configStore: store, compiled, seed: 4008,
+      leftTeam: { pets: [{ monsterId: 6, mhp: 1000, hp: 1000, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+      rightTeam: { pets: [{ monsterId: 3, mhp: 1000, hp: 1000, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    });
+    const left = eng.getActivePet(1);
+    const right = eng.getActivePet(2);
+    eng.attachBuff(right, 4008, { round: 3 });
+    eng.submitRoundActions({ type: 'skill', skillId: 10001 }, { type: 'pass' });
+    const rightLost = 1000 - right.hp;
+    assert.ok(rightLost > 0, '左方攻击应命中造成伤害');
+    assert.equal(1000 - left.hp, Math.floor(rightLost / 4), '念动反射应通过统一 dealHurt(..., reflect) 反弹 1/4 伤害');
+  }
 });
 
 console.log(`\n✓ 全部 ${passed} 项 BattleEngine 核心测试通过 ✅`);

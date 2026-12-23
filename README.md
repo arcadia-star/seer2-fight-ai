@@ -89,7 +89,7 @@ flowchart LR
 | 模块 | 数量 | 说明 |
 | --- | ---: | --- |
 | 事件 Hook | 14 | 8 个流程 Hook + 6 个属性/伤害/变更 Hook |
-| 原生 / 内置函数 | 5 + 5 | `changeAttr` / `dealHurt` / `reflectHurt` / `splitHurt` / `replaySkillEffects` + 数学/随机内置函数 |
+| 原生 / 内置函数 | 3 + 5 | `changeAttr` / `dealHurt` / `replaySkillEffects` + 数学/随机内置函数 |
 | 扩展函数 | 21 | 纯 DSL 编写，防重复逻辑（如 `hasActedThisRound`、`isFromSystem`、`countConsecutiveHits` 等） |
 | 系统效果 | 20 | `system:101`～`system:705`，覆盖开局、回合、状态联动、属性初值/约束、行动与伤害结算 |
 | 通用词条 | 664 | 技能 376 / 印记 170 / 纹章 45 / 特性 69 / 天气 4 |

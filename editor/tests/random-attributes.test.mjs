@@ -115,15 +115,17 @@ for (const code of [
   'changeAttr(add, lazy = () => 10);',
   'changeAttr(add, 10, condition = () => self.consumeBuff(buff:01001) > 0);',
   'changeAttr(add, lazy = () => ({ ok: true, value: 10 }), condition = () => rand100(50));',
-  'splitHurt(self, 10);',
-  'changeAttr(sub, lazy = (cur) => { splitHurt(self, cur / 2); return { ok: true, value: cur / 2 }; });',
+  'dealHurt(self, self, 10, eventDamage.channel, split = 1);',
+  'changeAttr(sub, lazy = (cur) => { dealHurt(self, self, cur / 2, eventDamage.channel, split = 1); return { ok: true, value: cur / 2 }; });',
 ]) assert.ok(damageHook(code).some(item => item.severity === 'error'), code);
 assert.deepEqual(damageHook('changeAttr(final, value = () => oppo.weight);'), []);
 assert.deepEqual(damageHook('changeAttr(nlt, lazy = () => ({ ok: true, value: 40 }));'), []);
 assert.deepEqual(damageHook('changeAttr(add, lazy = () => ({ ok: true, value: randRange(1, 2) }));', 'fixed'), []);
 assert.deepEqual(damageHook('changeAttr(addPct, 20, condition = () => self.hp < 100, description = "HP");'), []);
-assert.deepEqual(damageHook('changeAttr(sub, lazy = (cur) => { splitHurt(self, cur / 2); return { ok: true, value: cur / 2 }; });', 'any', 'this', 'skill', { stage: 'split' }), []);
-assert.deepEqual(damageHook('changeAttr(sub, lazy = (cur) => { reflectHurt(cur / 2); return { ok: true, value: cur / 2 }; });', 'any', 'self', 'buff', { direction: 'taken', stage: 'shield' }), []);
+assert.deepEqual(damageHook('changeAttr(sub, lazy = (cur) => { dealHurt(self, self, cur / 2, eventDamage.channel, split = 1); return { ok: true, value: cur / 2 }; });', 'any', 'this', 'skill', { stage: 'split' }), []);
+assert.ok(damageHook('changeAttr(sub, lazy = (cur) => { dealHurt(self, self, cur / 2, fixed); return { ok: true, value: cur / 2 }; });', 'any', 'this', 'skill', { stage: 'split' }).some(item => item.severity === 'error'), 'split stage requires split = 1');
+assert.deepEqual(damageHook('changeAttr(sub, lazy = (cur) => { dealHurt(self, oppo, cur / 2, reflect); return { ok: true, value: cur / 2 }; });', 'any', 'self', 'buff', { direction: 'taken', stage: 'shield' }), []);
+assert.ok(damageHook('changeAttr(sub, lazy = (cur) => { dealHurt(self, oppo, cur / 2, fixed); return { ok: true, value: cur / 2 }; });', 'any', 'self', 'buff', { direction: 'taken', stage: 'shield' }).some(item => item.severity === 'error'), 'shield stage rejects non-reflect dealHurt');
 assert.ok(damageHook('changeAttr(add, 10);', 'any', 'self', 'buff', { direction: 'taken', stage: 'shield' }).some(item => item.severity === 'error'), 'shield stage rejects add');
 assert.deepEqual(damageHook('changeAttr(final, 0);', 'percent', 'self', 'buff', { direction: 'taken', stage: 'immune' }), []);
 assert.ok(damageHook('changeAttr(sub, 10);', 'percent', 'self', 'buff', { direction: 'taken', stage: 'immune' }).some(item => item.severity === 'error'), 'immune stage only allows final');

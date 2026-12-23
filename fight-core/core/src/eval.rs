@@ -1772,11 +1772,14 @@ fn eval_global_call(
                 _ => frame.block_env.oppo_pid,
             };
             let amount = args.pos.get(2).map(|v| v.as_f64()).unwrap_or(0.0);
-            let (channel, source_buff_id) = match args.pos.get(3) {
+            let (channel, mut source_buff_id) = match args.pos.get(3) {
                 Some(Value::BuffCtx(b)) => ("buff".to_string(), b.id),
                 Some(Value::Str(s)) => (s.clone(), 0),
                 _ => ("fixed".to_string(), 0),
             };
+            if channel == "reflect" && source_buff_id == 0 {
+                source_buff_id = frame.block_env.buff_ctx.as_ref().map(|b| b.id).unwrap_or(0);
+            }
             let category = match args.pos.get(4) {
                 Some(Value::Num(n)) => Some(n.floor() as i32),
                 Some(Value::Obj(m)) => m.get("category").map(|v| v.as_i32()),
@@ -1818,31 +1821,6 @@ fn eval_global_call(
                 non_lethal,
             );
             Value::Num(lost as f64)
-        }
-        "reflectHurt" => {
-            if engine.is_read_only() {
-                engine.mark_read_only_abort();
-                return Value::Num(0.0);
-            }
-            let amount = args.pos.first().map(|v| v.as_f64()).unwrap_or(0.0);
-            let src_pid = frame.block_env.self_pid;
-            let oppo_pid = frame.block_env.oppo_pid;
-            let src_buff_id = frame.block_env.buff_ctx.as_ref().map(|b| b.id).unwrap_or(0);
-            let res = engine.reflect_hurt(src_pid, oppo_pid, src_buff_id, amount);
-            Value::Num(res as f64)
-        }
-        "splitHurt" => {
-            if engine.is_read_only() {
-                engine.mark_read_only_abort();
-                return Value::Num(0.0);
-            }
-            let tgt_pid = match args.pos.first() {
-                Some(Value::PetRef(pid)) => Some(*pid),
-                _ => frame.block_env.self_pid,
-            };
-            let amount = args.pos.get(1).map(|v| v.as_f64()).unwrap_or(0.0);
-            let res = engine.split_hurt(tgt_pid, amount);
-            Value::Num(res as f64)
         }
         "replaySkillEffects" => {
             if engine.is_read_only() {

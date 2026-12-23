@@ -92,7 +92,7 @@ flowchart TD
 
 ## 6. 伤害结算管线（`onDamageAttr`）
 
-- 所有渠道伤害（`attack`、`fixed`、`percent`、`pure`、`buff`、`recoil`、`reflect`）统一按 9 阶段顺序结算：`calculate` → `split` → `immune` → `nullify` → `absorb` → `shield` → `survive` → `apply` → `after`（各阶段操作符约束与通道语义见 [damage-dsl.md](damage-dsl.md)；`reflectHurt` 允许在 `absorb` 与 `shield` 阶段调用）。
+- 所有渠道伤害（`attack`、`fixed`、`percent`、`pure`、`buff`、`recoil`、`reflect`）统一按 9 阶段顺序结算：`calculate` → `split` → `immune` → `nullify` → `absorb` → `shield` → `survive` → `apply` → `after`（各阶段操作符约束与通道语义见 [damage-dsl.md](damage-dsl.md)；反弹与平分统一由 `dealHurt` 表达：`stage = absorb / shield` 允许 `dealHurt(..., reflect)`，`stage = split` 允许 `dealHurt(..., split = 1)`）。
 - `dealHurt` 支持命名参数 `nonLethal: i32 = 0`（透传至 `eventDamage.nonLethal`），当 `nonLethal > 0` 且受击方当前体力 `> 0` 时，在 `survive` 阶段末尾将伤害钳制至 `max(curHp - 1, 0)` 保底留 1 点体力。
 - `calculate` 结束后固化 `eventDamage.rawDamage`；`survive` 结束后固化 `eventDamage.damage`；`apply` 阶段由 `system:301` 执行 `self.hp -= eventDamage.damage`，走完整 `onStateChange(hp, sub)` 链路。
 - 归属于本次伤害的实际掉血按 `max(max(before, 0) - max(after, 0), 0)` 计算，仅取 `system:301` 发起的那一次体力变化结果（不混入嵌套治疗或额外扣血），并写入 `HurtEvent` 及 `currentTurnRecord`（`damage` / `attackDamage`）。随后若实际掉血 `> 0` 且对局未结束，固化 `eventDamage.actualDamage` 并触发 `stage = after`（支持 `direction = dealt | taken` 与 `target = this | self | oppo | selfTeam | oppoTeam | any`；该阶段禁止 `changeAttr`，允许触发额外状态变更、施加印记或 `dealHurt`）。

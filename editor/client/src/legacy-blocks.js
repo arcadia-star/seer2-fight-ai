@@ -39,7 +39,7 @@ const replacements = new Map([
   }],
   ["buff_split_damage", {
     before: [{"hook":"onChangeHurt","args":{},"code":"if (hurtEvent.source == self && hurtEvent.target != self) {\n    let amount = max(hurtEvent.value,0)/2;\n    hurtEvent.value -= amount;\n    dealHurt(self,self,amount,hurtType:4);\n}"}],
-    after: [{"hook":"onDamageAttr","args":{"target":"self","direction":"dealt","channel":"any","stage":"split"},"code":"changeAttr(sub, lazy = (cur) => {\n    const half = cur / 2;\n    if (half <= 0) return { ok: false };\n    splitHurt(self, half);\n    return { ok: true, value: half };\n});"}],
+    after: [{"hook":"onDamageAttr","args":{"target":"self","direction":"dealt","channel":"any","stage":"split"},"code":"changeAttr(sub, lazy = (cur) => {\n    const half = cur / 2;\n    if (half <= 0) return { ok: false };\n    dealHurt(self, self, half, eventDamage.channel, split = 1);\n    return { ok: true, value: half };\n});"}],
   }],
   ["buff_random_skill_excluding", {
     before: [{"hook":"onBeforeAction","args":{},"code":"if (actionEvent.user == self) {\n    actionEvent.skillId = randomPetSkill(self,$N);\n}"}],
@@ -59,11 +59,11 @@ const replacements = new Map([
   }],
   ["buff_dust_stance", {
     before: [{"hook":"onChangeHurt","args":{},"code":"if (hurtEvent.target == self && hurtEvent.category == hurtCategory:1) {\n    if (hurtEvent.ignoreShield == 0 && hurtEvent.type != hurtType:4) {\n        let amount = max(hurtEvent.value,0)*$N/100;\n        hurtEvent.value -= amount;\n        if (hurtEvent.reflected == 0 && hurtEvent.source != null) {\n            reflectHurt(amount);\n        }\n    }\n}"}],
-    after: [{"hook":"onDamageAttr","args":{"target":"self","direction":"taken","channel":"any","stage":"shield"},"code":"if (eventDamage.category == hurtCategory:1 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        reflectHurt(amount);\n        return { ok: true, value: amount };\n    });\n}"}],
+    after: [{"hook":"onDamageAttr","args":{"target":"self","direction":"taken","channel":"any","stage":"shield"},"code":"if (eventDamage.category == hurtCategory:1 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        dealHurt(self, oppo, amount, reflect);\n        return { ok: true, value: amount };\n    });\n}"}],
   }],
   ["buff_crouch_stance", {
     before: [{"hook":"onChangeHurt","args":{},"code":"if (hurtEvent.target == self && hurtEvent.category == hurtCategory:2) {\n    if (hurtEvent.ignoreShield == 0 && hurtEvent.type != hurtType:4) {\n        let amount = max(hurtEvent.value,0)*$N/100;\n        hurtEvent.value -= amount;\n        if (hurtEvent.reflected == 0 && hurtEvent.source != null) {\n            reflectHurt(amount);\n        }\n    }\n}"}],
-    after: [{"hook":"onDamageAttr","args":{"target":"self","direction":"taken","channel":"any","stage":"shield"},"code":"if (eventDamage.category == hurtCategory:2 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        reflectHurt(amount);\n        return { ok: true, value: amount };\n    });\n}"}],
+    after: [{"hook":"onDamageAttr","args":{"target":"self","direction":"taken","channel":"any","stage":"shield"},"code":"if (eventDamage.category == hurtCategory:2 && eventDamage.sourcePid > 0) {\n    changeAttr(sub, lazy = (cur) => {\n        const amount = cur * $N / 100;\n        if (amount <= 0) return { ok: false };\n        dealHurt(self, oppo, amount, reflect);\n        return { ok: true, value: amount };\n    });\n}"}],
   }],
   ["buff_ice_armor", {
     before: [{"hook":"onBuffStart","args":{},"code":"self.buff(buff.id).count = max(0,(self.maxHp-$A)*$B);"},{"hook":"onChangeHurt","args":{},"code":"if (hurtEvent.target == self) {\n    if (hurtEvent.ignoreShield == 0 && hurtEvent.type != hurtType:4) {\n        let amount = min(max(hurtEvent.value,0),max(buff.count,0));\n        hurtEvent.value -= self.consumeBuff(buff.id, count = amount);\n    }\n}"}],

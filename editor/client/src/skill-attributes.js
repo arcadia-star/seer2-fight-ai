@@ -21,7 +21,7 @@ export const isAttributeRegistrationHook = hook =>
   [SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK].includes(hook);
 
 const legacyQueries = new Set(['ctxReadAttr', 'readTurnValue', 'skillLastMissed', 'skillUseCount', 'isHurtAngerChange']);
-const lazyOnlyFunctions = new Set(['clearPetBuffCount', 'clearPetBuffValue', 'consumePetBuffCount', 'consumePetBuffValue', 'reflectHurt', 'splitHurt']);
+const lazyOnlyFunctions = new Set(['clearPetBuffCount', 'clearPetBuffValue', 'consumePetBuffCount', 'consumePetBuffValue', 'dealHurt']);
 const arrowPattern = /^\s*(?:([A-Za-z_$][\w$]*)|\(([^()]*)\))\s*=>\s*(?=\S)/;
 const hasValue = raw => Boolean(raw?.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '').trim());
 

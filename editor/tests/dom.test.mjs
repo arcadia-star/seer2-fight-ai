@@ -104,7 +104,7 @@ await check('搜索支持且、或组合，且的优先级高于或', () => {
 await check('应用启动后从 demo.json 加载定义库', () => {
   const s = store.stats();
   assert.ok(s.hooks >= 6, `事件数 ${s.hooks}`);
-  assert.ok(s.functions >= 5, `函数数 ${s.functions}`);
+  assert.ok(s.functions >= 3, `函数数 ${s.functions}`);
   assert.ok(s.effects === allEffects(JSON.parse(demo)).length, `词条数 ${s.effects}`);
   assert.ok(s.objects > 50, `技能/印记数 ${s.objects}`);
   assert.ok(s.blocks >= 16, `代码块数 ${s.blocks}`);

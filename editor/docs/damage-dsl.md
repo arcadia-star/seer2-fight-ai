@@ -61,7 +61,7 @@ SkillAction（一次技能出手，对应 #onSkillDefault + TurnRecord）
 | `pure` | 真实伤害 | `0` | 累加为 1 次附加真伤 | `23 真实` |
 | `buff` | 印记伤害（印记/不良/中毒/回合末） | 由 `dealHurt` 传入 | 每次调用独立 1 项 | `26 印记` / `24 不良` / `22 百分比` |
 | `recoil` | 自损伤害 | 由 `dealRecoil` 传入 | 每次调用独立 1 项 | `25 自损` |
-| `reflect` | 反弹伤害 | 由 `reflectHurt` 传入 | 每次调用独立 1 项 | `21 固定`（带 `reflected = 1`） |
+| `reflect` | 反弹伤害 | 由 `dealHurt(..., reflect)` 传入 | 每次调用独立 1 项 | `21 固定`（带 `reflected = 1`） |
 | `any` | 所有伤害（通配，仅用于修正/拦截，不造新伤害） | — | — | — |
 
 > - **`split` 不作为独立通道**：平分派生出的伤害保留原 `channel` 和 `category`（对方身上的“物攻护盾”仍能正常挡住平分过来的物攻伤害），仅打上只读标志 `eventDamage.split = 1`，自动跳过二次 `calculate`、二次平分与二次反弹。
@@ -187,19 +187,24 @@ export interface TurnRecord {
   readonly damage: i32;       // 本轮次全部通道合计的实际掉血（-1 未判定）
 }
 
-// 派生伤害入队函数（均推入 DamageQueue，不递归）
+// 统一派生伤害入队函数（均推入 DamageQueue，不递归）
 declare function dealHurt(
   source: Pet,
   target: Pet,
   amount: i32,
-  channel: 'buff' | 'fixed' | 'percent' | 'pure' | 'recoil',
-  category?: i32 // 可选，例如回合末百分比扣血传 hurtCategory:22
-): void;
+  channel: 'attack' | 'buff' | 'fixed' | 'percent' | 'pure' | 'recoil' | 'reflect',
+  opts?: {
+    category?: i32;      // 可选，例如回合末百分比扣血传 hurtCategory:22
+    critical?: i32;      // 本次伤害暴击判定（>= 1 暴击，默认 0）
+    ignoreShield?: i32;  // 是否无视护盾（1 无视，默认 0）
+    sideEffect?: i32;    // 是否为自身技能明确标记的负作用（1 是，默认 0）
+    nonLethal?: i32;     // 是否不致死（1 时保底留 1 点体力，默认 0）
+    split?: i32;         // 是否为平分派生伤害（1 时继承当前伤害属性并入队结算，仅 stage = split）
+  }
+): i32;
 
 // 扩展函数（封装 dealHurt($target, $target, $amount, recoil)）
 declare function dealRecoil(target: Pet, amount: i32): void;   // channel = 'recoil', category = hurtCategory:25
-declare function reflectHurt(amount: i32): void;               // 仅允许 stage = shield 的 lazy / onSkillDefault
-declare function splitHurt(newTarget: Pet, amount: i32): void; // 仅允许 stage = split 的 lazy
 ```
 
 ---
@@ -251,11 +256,11 @@ declare function splitHurt(newTarget: Pet, amount: i32): void; // 仅允许 stag
 
 | 顺序 | `stage` | UI 中文名 | 允许 `AttrOp` | 专属允许的派生函数 |
 | :---: | :--- | :--- | :--- | :--- |
-| 1 | `split` | 伤害平分 | `sub / subPct` | `splitHurt`（仅 `lazy`） |
+| 1 | `split` | 伤害平分 | `sub / subPct` | `dealHurt(..., split = 1)`（仅 `lazy`） |
 | 2 | `immune` | 机制免疫（不被无视护盾穿透） | `final` | — |
 | 3 | `nullify` | 全额抵挡（可被穿透） | `final` | — |
-| 4 | `absorb` | 吸收转化（可被穿透） | `final / sub / subPct` | — |
-| 5 | `shield` | 护盾抵扣（可被穿透） | `sub / subPct / final` | `reflectHurt`（仅 `lazy`） |
+| 4 | `absorb` | 吸收转化（可被穿透） | `final / sub / subPct` | `dealHurt(..., reflect)`（仅 `lazy`） |
+| 5 | `shield` | 护盾抵扣（可被穿透） | `sub / subPct / final` | `dealHurt(..., reflect)`（仅 `lazy`） |
 | 6 | `survive` | 锁血保命（不被穿透） | `ngt` | — |
 
 **拦截阶段 3 条安全约束**：
@@ -440,7 +445,7 @@ if ($A > 0) {
 changeAttr(sub, lazy = (cur) => {
     const half = cur / 2;
     if (half <= 0) return { ok: false };
-    splitHurt(self, half);
+    dealHurt(self, self, half, eventDamage.channel, split = 1);
     return { ok: true, value: half };
 });
 
@@ -450,7 +455,7 @@ if (eventDamage.category == hurtCategory:1 && eventDamage.sourcePid > 0) {
     changeAttr(sub, lazy = (cur) => {
         const n = cur * $N / 100;
         if (n <= 0) return { ok: false };
-        reflectHurt(n);
+        dealHurt(self, oppo, n, reflect);
         return { ok: true, value: n };
     });
 }

@@ -1294,15 +1294,23 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
       && (member ? member.mutates && !lazy : !act || !skillAttrFunctionAllowed(act, lazy, functions))) {
       out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
         message: `函数 ${name} ${attrScopes.lazyAt(at) ? '未声明为属性结算可用' : '不能用于属性的只读阶段，随机与其他写操作须放在 Lazy 回调中'}` });
-    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'splitHurt' && damageStage !== 'split') {
-      out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
-        message: 'splitHurt 仅允许在 onDamageAttr 的 stage = split 阶段调用' });
-    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'reflectHurt' && !['absorb', 'shield'].includes(damageStage)) {
-      out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
-        message: 'reflectHurt 在 onDamageAttr 中仅允许在 stage = absorb / shield 阶段调用' });
-    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'dealHurt' && damageStage !== 'after') {
-      out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
-        message: 'dealHurt 在 onDamageAttr 中仅允许在 stage = after 阶段调用' });
+    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'dealHurt') {
+      const channelLit = (call.args?.[3]?.raw || '').trim().replace(/^['"]|['"]$/g, '');
+      const hasSplitOpt = (call.args || []).slice(4).some(arg => readBuffOption(arg)?.name === 'split');
+      if (damageStage === 'split') {
+        if (!hasSplitOpt) {
+          out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
+            message: 'onDamageAttr(stage = split) 中调用 dealHurt 须传命名参数 split = 1' });
+        }
+      } else if (damageStage === 'absorb' || damageStage === 'shield') {
+        if (channelLit !== 'reflect') {
+          out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
+            message: 'onDamageAttr(stage = absorb / shield) 中调用 dealHurt 仅允许 reflect 通道' });
+        }
+      } else if (damageStage !== 'after') {
+        out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
+          message: 'dealHurt 在 onDamageAttr 中仅允许在 stage = split / absorb / shield / after 阶段调用' });
+      }
     }
     if (act) {
       for (const [index, arg] of (call.args || []).entries()) {
@@ -1343,6 +1351,9 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
           } else if (!option.value) {
             out.push({ severity: 'error', scope: 'code', index: option.index, length: option.name.length,
               message: `dealHurt 的命名参数「${option.name}」缺少值` });
+          } else if (option.name === 'split' && !hookless && (block.hookCode !== DAMAGE_ATTR_HOOK || damageStage !== 'split')) {
+            out.push({ severity: 'error', scope: 'code', index: option.index, length: option.name.length,
+              message: 'dealHurt 的 split 参数仅允许在 onDamageAttr(stage = split) 阶段使用' });
           }
           seenOpts.add(option.name);
         }

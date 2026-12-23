@@ -184,7 +184,8 @@ export function buildSkillTipsHtml(sk) {
     const mods = getVisibleModifiers(a);
     const isRange = a.minValue != null && a.maxValue != null && a.minValue !== a.maxValue;
     const changed = a.value !== a.base || isRange;
-    if (mods.length === 0 && !changed && !a.hasPendingLazy) {
+    const initDisabled = key === 'enable' && a.value === 0 && a.base === 0;
+    if (mods.length === 0 && !changed && !a.hasPendingLazy && !initDisabled) {
       continue;
     }
     const suffix = a.suffix || '';
@@ -196,6 +197,9 @@ export function buildSkillTipsHtml(sk) {
     block.push(`<font color='#FFD700'>${escHtml(a.label)}：${escHtml(valStr)}（${escHtml(baseStr)}）</font>`);
     for (const mod of mods) {
       block.push(formatModifierHtmlLine(mod, key));
+    }
+    if (initDisabled && mods.length === 0) {
+      block.push(`<font color='#F87171'>怒气不足</font>`);
     }
     sections.push(block.join('<br>'));
   }

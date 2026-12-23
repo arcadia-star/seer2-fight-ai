@@ -349,7 +349,7 @@ function world(id,options={}){
   }
   for(const [position,item]of owner.effects.entries()){
     const blocks=renderInstance(ws,owner,item).blocks;
-    const sandbox={...constants,arena,self:pets.self,oppo:pets.oppo,min:Math.min,max:Math.max,recoil:'recoil',buff:'buff',
+    const sandbox={...constants,arena,self:pets.self,oppo:pets.oppo,min:Math.min,max:Math.max,recoil:'recoil',buff:'buff',reflect:'reflect',
       rand100:chance=>{calls.push(['rand100',chance]);return options.roll??false;},
       randRange:(a)=>a,
       changeAttr:(operation,n)=>{
@@ -358,22 +358,22 @@ function world(id,options={}){
         else if (applyStateAttr) applyStateAttr(operation,n);
         else calls.push(['attr',operation,n]);
       },ctxReadAttr:()=>options.attr??100,
-      dealHurt:(source,target,amount,channel)=>{
+      dealHurt:(source,target,amount,channel,opts)=>{
+        if (opts && opts.split) {
+          if (state.hurt?.split) return 0;
+          calls.push(['split', key(target), amount]);
+          return hurt(amount, { source: state.hurt?.source || source, target, split: 1, type: 2, damageType: channel || 'fixed', category: 0 });
+        }
+        if (channel === 'reflect') {
+          if (state.hurt?.reflected || state.hurt?.split) return 0;
+          const reflectTarget = state.hurt ? state.hurt.source : target;
+          if (!reflectTarget || reflectTarget === source) return 0;
+          calls.push(['reflect', amount]);
+          return hurt(amount, { source, target: reflectTarget, reflected: 1, type: 2, damageType: 'reflect', category: 0 });
+        }
         calls.push(['hurt',key(source),key(target),amount,channel]);
         const type = channel==='recoil'?4:channel==='buff'?5:channel==='attack'?1:2;
         return hurt(amount,{source,target,sourceBuffId:id,type,damageType:channel,category:channel==='recoil'?25:type===1?state.action.category:0});
-      },
-      reflectHurt: amount => {
-        if (state.hurt?.reflected) return 0;
-        const target = state.hurt ? state.hurt.source
-          : Object.values(pets).find(pet => pet.pid === arena.currentTurnRecord?.movePid);
-        if (!target) return 0;
-        calls.push(['reflect', amount]);
-        return hurt(amount, { source: pets.self, target, reflected: 1, type: 2, damageType: 'reflect', category: 0 });
-      },
-      splitHurt: (newTarget, amount) => {
-        calls.push(['split', key(newTarget), amount]);
-        return hurt(amount, { source: state.hurt?.source || pets.oppo, target: newTarget, type: 2, damageType: 'fixed', category: 0 });
       },
     };
     installExtendedFunctions(sandbox, ws);

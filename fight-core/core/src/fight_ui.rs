@@ -334,7 +334,8 @@ pub fn build_skill_tips_html(sk: &SkillViewState) -> String {
             let mods = get_visible_modifiers(&a.modifiers);
             let is_range = matches!((a.min_value, a.max_value), (Some(lo), Some(hi)) if lo != hi);
             let changed = a.value != a.base || is_range;
-            if mods.is_empty() && !changed && !a.has_pending_lazy {
+            let init_disabled = key == "enable" && a.value == 0 && a.base == 0;
+            if mods.is_empty() && !changed && !a.has_pending_lazy && !init_disabled {
                 continue;
             }
             let val_str = match (a.min_value, a.max_value) {
@@ -346,15 +347,18 @@ pub fn build_skill_tips_html(sk: &SkillViewState) -> String {
                 _ => format_attr_value(key, a.value, &a.suffix),
             };
             let base_str = format_attr_value(key, a.base, &a.suffix);
-            let mut block = Vec::with_capacity(1 + mods.len());
+            let mut block = Vec::with_capacity(1 + mods.len().max(usize::from(init_disabled)));
             block.push(format!(
                 "<font color='#FFD700'>{}：{}（{}）</font>",
                 esc_html(&a.label),
                 esc_html(&val_str),
                 esc_html(&base_str)
             ));
-            for m in mods {
+            for m in &mods {
                 block.push(format_modifier_html_line(m, key));
+            }
+            if init_disabled && mods.is_empty() {
+                block.push("<font color='#F87171'>怒气不足</font>".to_string());
             }
             sections.push(block.join("<br>"));
         }

@@ -8,7 +8,7 @@ export const BUFF_NAMED_OPTIONS = {
 };
 export const CHANGE_STATE_NAMED_OPTIONS = Object.freeze(['sideEffect', 'transferred']);
 export const CHANGE_ATTR_NAMED_OPTIONS = Object.freeze(['value', 'lazy', 'preview', 'condition', 'description', 'sideEffect']);
-export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield', 'sideEffect', 'nonLethal']);
+export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield', 'sideEffect', 'nonLethal', 'split']);
 const hasValue = raw => Boolean(raw?.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '').trim());
 
 function namedBuffMethod(call, mask) {

@@ -4551,7 +4551,86 @@ impl BattleEngine {
             return 0;
         }
 
-        if channel == "buff" && source_buff_id == 0 {
+        if split != 0 {
+            let Some(cur) = self.current_damage_ctx.clone() else {
+                return 0;
+            };
+            if cur.split != 0 {
+                return 0;
+            }
+            let src_label = {
+                let l = self.infer_non_system_source_label("");
+                if l.is_empty() {
+                    cur.source_label
+                } else {
+                    l
+                }
+            };
+            let base = raw_amount.max(0.0);
+            let ch = if channel.is_empty() {
+                cur.channel
+            } else {
+                channel.to_string()
+            };
+            self.damage_queue.push_back(DamageItem {
+                source_pid: cur.source_pid,
+                target_pid: tgt_pid,
+                source_buff_id: if source_buff_id > 0 {
+                    source_buff_id
+                } else {
+                    cur.source_buff_id
+                },
+                source_label: src_label,
+                channel: ch,
+                category: category_opt.unwrap_or(cur.category),
+                pet_types: cur.pet_types,
+                critical: if critical != 0 { critical } else { cur.critical },
+                ignore_shield: if ignore_shield != 0 {
+                    ignore_shield
+                } else {
+                    cur.ignore_shield
+                },
+                reflected: if reflected_opt != 0 || channel == "reflect" {
+                    1
+                } else {
+                    cur.reflected
+                },
+                split: 1,
+                side_effect: if side_effect != 0 {
+                    side_effect
+                } else {
+                    cur.side_effect
+                },
+                non_lethal: if non_lethal != 0 {
+                    non_lethal
+                } else {
+                    cur.non_lethal
+                },
+                base_damage: base,
+            });
+            return base.floor() as i32;
+        }
+
+        let reflected = if reflected_opt != 0 || channel == "reflect" {
+            1
+        } else {
+            0
+        };
+        if reflected != 0 {
+            if let Some(cur) = &self.current_damage_ctx {
+                if cur.reflected != 0 || cur.split != 0 {
+                    return 0;
+                }
+                if cur.source_pid > 0 && Some(cur.source_pid) == source_pid {
+                    return 0;
+                }
+            }
+            if Some(tgt_pid) == source_pid {
+                return 0;
+            }
+        }
+
+        if (channel == "buff" || channel == "reflect") && source_buff_id == 0 {
             let top = self
                 .current_executing_source
                 .as_ref()
@@ -4591,12 +4670,6 @@ impl BattleEngine {
             vec![]
         };
 
-        let reflected = if reflected_opt != 0 || channel == "reflect" {
-            1
-        } else {
-            0
-        };
-
         let damage_source_label = if channel == "buff" && source_buff_id > 0 {
             self.source_name(SourceKind::Buff, source_buff_id)
         } else if channel == "attack" {
@@ -4629,11 +4702,17 @@ impl BattleEngine {
             critical,
             ignore_shield,
             reflected,
-            split,
+            split: 0,
             side_effect,
             non_lethal,
             base_damage: raw_amount.max(0.0),
         };
+
+        if reflected != 0 && self.current_damage_ctx.is_some() {
+            let ret = item.base_damage.floor() as i32;
+            self.damage_queue.push_back(item);
+            return ret;
+        }
 
         let pushed = self.current_executing_source.clone();
         if let Some(src) = &pushed {
@@ -4658,110 +4737,6 @@ impl BattleEngine {
             self.arena.source_stack.pop();
         }
         actual_lost
-    }
-
-    pub fn reflect_hurt(
-        &mut self,
-        self_pid: Option<i32>,
-        oppo_pid: Option<i32>,
-        src_buff_id: i32,
-        amount: f64,
-    ) -> i32 {
-        if self.is_read_only() {
-            self.mark_read_only_abort();
-            return 0;
-        }
-        if let Some(cur) = &self.current_damage_ctx {
-            if cur.reflected != 0 || cur.split != 0 {
-                return 0;
-            }
-        }
-        let tgt_pid = self
-            .current_damage_ctx
-            .as_ref()
-            .map(|c| c.source_pid)
-            .filter(|&p| p > 0)
-            .or(oppo_pid);
-        let Some(tgt_pid) = tgt_pid else {
-            return 0;
-        };
-        if Some(tgt_pid) == self_pid {
-            return 0;
-        }
-        let src_label = self.infer_non_system_source_label("");
-        let base = amount.max(0.0);
-        if self.current_damage_ctx.is_some() {
-            self.damage_queue.push_back(DamageItem {
-                source_pid: self_pid.unwrap_or(0),
-                target_pid: tgt_pid,
-                source_buff_id: src_buff_id,
-                source_label: src_label,
-                channel: "reflect".to_string(),
-                category: 21,
-                pet_types: vec![],
-                critical: 0,
-                ignore_shield: 0,
-                reflected: 1,
-                split: 0,
-                side_effect: 0,
-                non_lethal: 0,
-                base_damage: base,
-            });
-            base.floor() as i32
-        } else {
-            self.deal_hurt(
-                self_pid,
-                Some(tgt_pid),
-                base,
-                "reflect",
-                src_buff_id,
-                Some(21),
-                0,
-                0,
-                1,
-                0,
-                0,
-                0,
-            )
-        }
-    }
-
-    pub fn split_hurt(&mut self, tgt_pid: Option<i32>, amount: f64) -> i32 {
-        if self.is_read_only() {
-            self.mark_read_only_abort();
-            return 0;
-        }
-        let Some(tgt) = tgt_pid else {
-            return 0;
-        };
-        let Some(cur) = self.current_damage_ctx.clone() else {
-            return 0;
-        };
-        if cur.split != 0 {
-            return 0;
-        }
-        let src_label = {
-            let l = self.infer_non_system_source_label("");
-            if l.is_empty() { cur.source_label } else { l }
-        };
-        let base = amount.max(0.0);
-        self.damage_queue.push_back(DamageItem {
-            source_pid: cur.source_pid,
-            target_pid: tgt,
-            source_buff_id: cur.source_buff_id,
-            source_label: src_label,
-            channel: cur.channel,
-            category: cur.category,
-            pet_types: cur.pet_types,
-            critical: cur.critical,
-            ignore_shield: cur.ignore_shield,
-            reflected: cur.reflected,
-            split: 1,
-            side_effect: cur.side_effect,
-            non_lethal: cur.non_lethal,
-            base_damage: base,
-        });
-        base.floor() as i32
     }
 
     fn settle_single_damage(&mut self, item: DamageItem) -> i32 {
