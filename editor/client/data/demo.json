@@ -28941,6 +28941,258 @@
       "conditions": [
         "对手具有X印记"
       ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_direct_loss",
+      "name": "使对手失去N点体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){oppo.hp-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_light_direct_loss",
+      "name": "使对手失去N/M点体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){oppo.hp-=oppo.weight<$A?$M:$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记",
+        "对手体重小于A时使用M"
+      ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_slow",
+      "name": "弱化对手速度N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){oppo.spdStage-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_forecast",
+      "name": "随机获得N个台风等级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "for(let step=0;step<$N;step+=1){let size=0;if(!self.hasBuff(buff:03328)){size+=1;}if(!self.hasBuff(buff:03329)){size+=1;}if(!self.hasBuff(buff:03330)){size+=1;}if(!self.hasBuff(buff:03331)){size+=1;}if(!self.hasBuff(buff:03332)){size+=1;}if(!self.hasBuff(buff:03333)){size+=1;}if(!self.hasBuff(buff:03334)){size+=1;}if(size<=0){break;}let pick=randRange(1,size);if(pick>0&&!self.hasBuff(buff:03328)){pick-=1;if(pick==0){self.attachBuff(buff:03328);}}if(pick>0&&!self.hasBuff(buff:03329)){pick-=1;if(pick==0){self.attachBuff(buff:03329);}}if(pick>0&&!self.hasBuff(buff:03330)){pick-=1;if(pick==0){self.attachBuff(buff:03330);}}if(pick>0&&!self.hasBuff(buff:03331)){pick-=1;if(pick==0){self.attachBuff(buff:03331);}}if(pick>0&&!self.hasBuff(buff:03332)){pick-=1;if(pick==0){self.attachBuff(buff:03332);}}if(pick>0&&!self.hasBuff(buff:03333)){pick-=1;if(pick==0){self.attachBuff(buff:03333);}}if(pick>0&&!self.hasBuff(buff:03334)){pick-=1;if(pick==0){self.attachBuff(buff:03334);}}}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_ultimate_forecast",
+      "name": "随机获得N个台风等级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){for(let step=0;step<$N;step+=1){let size=0;if(!self.hasBuff(buff:03328)){size+=1;}if(!self.hasBuff(buff:03329)){size+=1;}if(!self.hasBuff(buff:03330)){size+=1;}if(!self.hasBuff(buff:03331)){size+=1;}if(!self.hasBuff(buff:03332)){size+=1;}if(!self.hasBuff(buff:03333)){size+=1;}if(!self.hasBuff(buff:03334)){size+=1;}if(size<=0){break;}let pick=randRange(1,size);if(pick>0&&!self.hasBuff(buff:03328)){pick-=1;if(pick==0){self.attachBuff(buff:03328);}}if(pick>0&&!self.hasBuff(buff:03329)){pick-=1;if(pick==0){self.attachBuff(buff:03329);}}if(pick>0&&!self.hasBuff(buff:03330)){pick-=1;if(pick==0){self.attachBuff(buff:03330);}}if(pick>0&&!self.hasBuff(buff:03331)){pick-=1;if(pick==0){self.attachBuff(buff:03331);}}if(pick>0&&!self.hasBuff(buff:03332)){pick-=1;if(pick==0){self.attachBuff(buff:03332);}}if(pick>0&&!self.hasBuff(buff:03333)){pick-=1;if(pick==0){self.attachBuff(buff:03333);}}if(pick>0&&!self.hasBuff(buff:03334)){pick-=1;if(pick==0){self.attachBuff(buff:03334);}}}}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_combo",
+      "name": "连击N次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(set,$N,condition=()=>(self.hasBuff(buff:03328)||self.hasBuff(buff:03329)||self.hasBuff(buff:03330)||self.hasBuff(buff:03331)||self.hasBuff(buff:03332)||self.hasBuff(buff:03333)||self.hasBuff(buff:03334)));"
+        }
+      ],
+      "conditions": [
+        "自身具有任一台风等级"
+      ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_priority",
+      "name": "先制加N",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "priority"
+          },
+          "code": "changeAttr(add,$N,condition=()=>(self.hasBuff(buff:03328)||self.hasBuff(buff:03329)||self.hasBuff(buff:03330)||self.hasBuff(buff:03331)||self.hasBuff(buff:03332)||self.hasBuff(buff:03333)||self.hasBuff(buff:03334)));"
+        }
+      ],
+      "conditions": [
+        "自身具有任一台风等级"
+      ]
+    },
+    {
+      "key": "cfg500_v18_no_wind_apply",
+      "name": "使双方获得N印记M回合",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff($N,round=$M,value=0);oppo.attachBuff($N,round=$M,value=0);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_no_wind_until_typhoon",
+      "name": "使双方获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff($N,round=2,value=1);oppo.attachBuff($N,round=2,value=1);"
+        }
+      ]
     }
   ],
   "buffEffects": [
@@ -35073,6 +35325,202 @@
       "conditions": [
         "造成伤害大于A点"
       ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_forecast_consume",
+      "name": "使用N技能后消失",
+      "group": "skill-default",
+      "params": [
+        {
+          "key": "N",
+          "type": "skill",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onTurnEnd",
+          "args": {
+            "target": "self"
+          },
+          "code": "const r=arena.currentTurnRecord;if(r!=null&&r.movePid==self.pid&&r.skill==$N&&r.hit>=0){self.removeBuff(buff.id);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_no_wind_no_critical",
+      "name": "自身无法暴击",
+      "group": "skill-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "critical"
+          },
+          "code": "changeAttr(add,-100);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_no_wind_end",
+      "name": "使用台风技能后消失",
+      "group": "skill-default",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onTurnEnd",
+          "args": {
+            "target": "self"
+          },
+          "code": "const r=arena.currentTurnRecord;if(r!=null&&r.hit>=0&&(r.skill==skill:11622||r.skill==skill:11624||r.skill==skill:11626||r.skill==skill:11628||r.skill==skill:11632||r.skill==skill:11634||r.skill==skill:11630)){self.removeBuff(buff.id);}"
+        },
+        {
+          "hook": "onTurnEnd",
+          "args": {
+            "target": "oppo"
+          },
+          "code": "const r=arena.currentTurnRecord;if(r!=null&&r.hit>=0&&(r.skill==skill:11622||r.skill==skill:11624||r.skill==skill:11626||r.skill==skill:11628||r.skill==skill:11632||r.skill==skill:11634||r.skill==skill:11630)){self.removeBuff(buff.id);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_no_wind_refresh",
+      "name": "保持无风状态",
+      "group": "round-end",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(buff.value==1){self.attachBuff(buff.id,round=2,value=1);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_one_shot_reflect",
+      "name": "抵挡并反弹N%伤害，最高M点",
+      "group": "shield",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "shield"
+          },
+          "code": "changeAttr(sub,lazy=(cur)=>{const n=min(cur*$N/100,$M);if(n<=0)return {ok:false};reflectHurt(n);self.anger+=$L;self.removeBuff(buff.id);return {ok:true,value:n};});"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_one_shot_bleed",
+      "name": "抵挡N%伤害并使对手流血",
+      "group": "shield",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "shield"
+          },
+          "code": "changeAttr(sub,lazy=(cur)=>{const n=cur*$N/100;if(n<=0)return {ok:false};oppo.attachBuff(buff:01004,value=$M,round=$L);self.removeBuff(buff.id);return {ok:true,value:n};});"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_one_shot_reflect_enemy_rage",
+      "name": "抵挡并反弹N%伤害，最高M点",
+      "group": "shield",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "shield"
+          },
+          "code": "changeAttr(sub,lazy=(cur)=>{const n=min(cur*$N/100,$M);if(n<=0)return {ok:false};reflectHurt(n);oppo.anger-=$L;self.removeBuff(buff.id);return {ok:true,value:n};});"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v18_water_pattern_speed",
+      "name": "下一完整回合每层速度增加N点",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spd"
+          },
+          "code": "changeAttr(add,buff.count*$N,condition=()=>buff.round==1);"
+        }
+      ]
     }
   ],
   "emblemEffects": [
@@ -38098,6 +38546,61 @@
       ],
       "conditions": [
         "使用X系技能"
+      ]
+    },
+    {
+      "key": "cfg500_v18_slow_speed_bonus",
+      "name": "自身速度增加N点",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spd"
+          },
+          "code": "changeAttr(add,$N,condition=(cur)=>cur<oppo.spd);"
+        }
+      ],
+      "conditions": [
+        "自身速度小于对手"
+      ]
+    },
+    {
+      "key": "cfg500_v18_last_act_water_pattern",
+      "name": "使自身获得N印记M层",
+      "group": "skill-default",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "any"
+          },
+          "code": "if(hasActedThisRound(oppo.pid)){self.attachBuff($N,count=$M);}"
+        }
+      ],
+      "conditions": [
+        "后出手"
       ]
     }
   ],
@@ -42996,6 +43499,31 @@
           },
           "code": "let n=0;for(const a of arena.appearedRecords){if(a.pid==self.pid)n+=1;}if(n==1){self.attachBuff($N,count=$M);}"
         }
+      ]
+    },
+    {
+      "key": "cfg500_v18_typhoon_hit_anger",
+      "name": "恢复自身N点怒气",
+      "group": "skill-default",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "hit"
+          },
+          "code": "if(isAttackCategory(currentAction.category)&&(self.hasBuff(buff:03328)||self.hasBuff(buff:03329)||self.hasBuff(buff:03330)||self.hasBuff(buff:03331)||self.hasBuff(buff:03332)||self.hasBuff(buff:03333)||self.hasBuff(buff:03334))){self.anger+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有任一台风等级"
       ]
     }
   ],
@@ -62030,8 +62558,16 @@
       "tips": "先制+1 使自身获得尖刺甲壳",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03174"
+          }
         }
       ],
       "reviewed": false
@@ -62116,8 +62652,16 @@
       "tips": "先制+1 使自身获得倒刺甲壳",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03175"
+          }
         }
       ],
       "reviewed": false
@@ -62256,8 +62800,16 @@
       "tips": "先制+1 使自身获得噬魂灵柜",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03176"
+          }
         }
       ],
       "reviewed": false
@@ -67760,8 +68312,11 @@
       "tips": "使双方获得无风",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_no_wind_apply",
+          "args": {
+            "N": "buff:03335",
+            "M": "5"
+          }
         }
       ],
       "reviewed": false
@@ -69613,8 +70168,14 @@
       "tips": "必中 使自身随机获得3个台风等级",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "cfg500_v18_typhoon_forecast",
+          "args": {
+            "N": "3"
+          }
         }
       ],
       "reviewed": false
@@ -69625,8 +70186,18 @@
       "tips": "每秒12米的风速 超过了百米冠军",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_power_add",
+          "args": {
+            "X": "buff:03328",
+            "N": "50"
+          }
+        },
+        {
+          "effect": "cfg500_v18_typhoon_direct_loss",
+          "args": {
+            "X": "buff:03328",
+            "N": "12"
+          }
         }
       ],
       "reviewed": false
@@ -69637,8 +70208,10 @@
       "tips": "具有台风等级时连击2次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_typhoon_combo",
+          "args": {
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -69649,8 +70222,18 @@
       "tips": "每秒19米的风速 超过了快递",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_damage_pct_up",
+          "args": {
+            "X": "buff:03329",
+            "N": "50"
+          }
+        },
+        {
+          "effect": "cfg500_v18_typhoon_direct_loss",
+          "args": {
+            "X": "buff:03329",
+            "N": "19"
+          }
         }
       ],
       "reviewed": false
@@ -69675,8 +70258,18 @@
       "tips": "每秒26米的风速 超过了自行车",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_typhoon_slow",
+          "args": {
+            "X": "buff:03330",
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v18_typhoon_direct_loss",
+          "args": {
+            "X": "buff:03330",
+            "N": "26"
+          }
         }
       ],
       "reviewed": false
@@ -69687,8 +70280,10 @@
       "tips": "具有台风等级时先制+1",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_typhoon_priority",
+          "args": {
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -69699,8 +70294,18 @@
       "tips": "每秒34米的风速 超过了地铁",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_self_speed_up",
+          "args": {
+            "X": "buff:03331",
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v18_typhoon_direct_loss",
+          "args": {
+            "X": "buff:03331",
+            "N": "34"
+          }
         }
       ],
       "reviewed": false
@@ -69726,8 +70331,22 @@
       "tips": "必中 每秒61米以上的风速 但仍没超过羽毛球",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "cfg500_v18_typhoon_direct_loss",
+          "args": {
+            "X": "buff:03334",
+            "N": "61"
+          }
+        },
+        {
+          "effect": "cfg500_v18_typhoon_ultimate_forecast",
+          "args": {
+            "X": "buff:03334",
+            "N": "3"
+          }
         }
       ],
       "reviewed": false
@@ -69738,8 +70357,10 @@
       "tips": "使双方获得无风",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_no_wind_until_typhoon",
+          "args": {
+            "N": "buff:03335"
+          }
         }
       ],
       "reviewed": false
@@ -69750,8 +70371,18 @@
       "tips": "每秒44米的风速 超过了乒乓球",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_priority_add",
+          "args": {
+            "X": "buff:03332",
+            "N": "2"
+          }
+        },
+        {
+          "effect": "cfg500_v18_typhoon_direct_loss",
+          "args": {
+            "X": "buff:03332",
+            "N": "44"
+          }
         }
       ],
       "reviewed": false
@@ -69777,8 +70408,13 @@
       "tips": "每秒54米的风速 足以吹走体重＜50KG的对手",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_typhoon_light_direct_loss",
+          "args": {
+            "X": "buff:03333",
+            "N": "54",
+            "M": "108",
+            "A": "50"
+          }
         }
       ],
       "reviewed": false
@@ -97552,6 +98188,186 @@
         }
       ],
       "reviewed": false
+    },
+    {
+      "key": "buff:03328",
+      "name": "六级台风",
+      "tips": "对应台风技能触发额外效果并使对手失去12点体力",
+      "effects": [
+        {
+          "effect": "cfg500_v18_typhoon_forecast_consume",
+          "args": {
+            "N": "skill:11622"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03329",
+      "name": "八级台风",
+      "tips": "对应台风技能触发额外效果并使对手失去19点体力",
+      "effects": [
+        {
+          "effect": "cfg500_v18_typhoon_forecast_consume",
+          "args": {
+            "N": "skill:11624"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03330",
+      "name": "十级台风",
+      "tips": "对应台风技能触发额外效果并使对手失去26点体力",
+      "effects": [
+        {
+          "effect": "cfg500_v18_typhoon_forecast_consume",
+          "args": {
+            "N": "skill:11626"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03331",
+      "name": "十二级台风",
+      "tips": "对应台风技能触发额外效果并使对手失去34点体力",
+      "effects": [
+        {
+          "effect": "cfg500_v18_typhoon_forecast_consume",
+          "args": {
+            "N": "skill:11628"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03332",
+      "name": "十四级台风",
+      "tips": "对应台风技能触发额外效果并使对手失去44点体力",
+      "effects": [
+        {
+          "effect": "cfg500_v18_typhoon_forecast_consume",
+          "args": {
+            "N": "skill:11632"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03333",
+      "name": "十六级台风",
+      "tips": "对应台风技能触发额外效果并使对手失去54点体力",
+      "effects": [
+        {
+          "effect": "cfg500_v18_typhoon_forecast_consume",
+          "args": {
+            "N": "skill:11634"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03334",
+      "name": "十八级台风",
+      "tips": "对应台风技能触发额外效果并使对手失去61点体力",
+      "effects": [
+        {
+          "effect": "cfg500_v18_typhoon_forecast_consume",
+          "args": {
+            "N": "skill:11630"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03335",
+      "name": "无风",
+      "tips": "使用台风技能后消失",
+      "effects": [
+        {
+          "effect": "cfg500_v18_no_wind_no_critical",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v18_no_wind_end",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v18_no_wind_refresh",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03174",
+      "name": "尖刺甲壳",
+      "tips": "反弹50%伤害最高284点，成功时恢复15怒气，一次触发",
+      "effects": [
+        {
+          "effect": "cfg500_v18_one_shot_reflect",
+          "args": {
+            "N": "50",
+            "M": "284",
+            "L": "15"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03175",
+      "name": "倒刺甲壳",
+      "tips": "抵挡50%伤害并使对手30点流血3回合，一次触发",
+      "effects": [
+        {
+          "effect": "cfg500_v18_one_shot_bleed",
+          "args": {
+            "N": "50",
+            "M": "30",
+            "L": "3"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03176",
+      "name": "噬魂灵柜",
+      "tips": "反弹50%伤害最高284点，成功时减少对手10怒气，一次触发",
+      "effects": [
+        {
+          "effect": "cfg500_v18_one_shot_reflect_enemy_rage",
+          "args": {
+            "N": "50",
+            "M": "284",
+            "L": "10"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03401",
+      "name": "水纹",
+      "tips": "每层速度增加25，持续下一完整回合，最多2层",
+      "effects": [
+        {
+          "effect": "cfg500_v18_water_pattern_speed",
+          "args": {
+            "N": "25"
+          }
+        }
+      ],
+      "reviewed": false
     }
   ],
   "emblems": [
@@ -99399,8 +100215,18 @@
       "tips": "使无风的回合数+5",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "emblem_self_buff_round_add",
+          "args": {
+            "X": "buff:03335",
+            "N": "5"
+          }
+        },
+        {
+          "effect": "emblem_oppo_buff_round_add",
+          "args": {
+            "X": "buff:03335",
+            "N": "5"
+          }
         }
       ],
       "reviewed": false
@@ -99485,8 +100311,10 @@
       "tips": "速度＜对手时增加自身35点速度值",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_slow_speed_bonus",
+          "args": {
+            "N": "35"
+          }
         }
       ],
       "reviewed": false
@@ -99693,8 +100521,11 @@
       "tips": "后出手时使自身获得1层水纹",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_last_act_water_pattern",
+          "args": {
+            "N": "buff:03401",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -102998,8 +103829,10 @@
       "tips": "具有台风等级时攻击技能命中恢复5点怒气",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v18_typhoon_hit_anger",
+          "args": {
+            "N": "5"
+          }
         }
       ],
       "reviewed": false
