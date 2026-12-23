@@ -36831,7 +36831,7 @@
     },
     {
       "key": "cfg500_v20_nail_fist_threshold",
-      "name": "每达到A层使自身获得N印记",
+      "name": "使自身获得N印记",
       "group": "buff-attribute-this",
       "params": [
         {
@@ -36868,6 +36868,9 @@
           },
           "code": "if(buff.count>=$A&&self.consumeBuff(buff.id,count=$A)==$A){self.attachBuff($N);}"
         }
+      ],
+      "conditions": [
+        "层数达到A层"
       ]
     },
     {
