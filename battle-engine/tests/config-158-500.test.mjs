@@ -164,3 +164,99 @@ assert.equal(speed.value,speed.base+50);
 e.debugSetHp(e.getActivePet(1).pid,180);
 speed=e.getViewState().teams[0].active.stats.spd;
 assert.equal(speed.value,speed.base);
+// Sixth round source-explicit lifetimes: count only actual special uses, not physical/miss-independent pass or status.
+e=match([11492,11488,11494,11489],240);
+pet=e.getActivePet(1);
+e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11492},{type:'pass'});
+let wind=e.getViewState().teams[0].active.buffs.find(b=>b.id===3294);
+assert.equal(wind.count,2);
+assert.equal(attrs(e,11488).combo.value,2);
+assert.equal(attrs(e,11494).critical.value,1);
+assert.equal(attrs(e,11489).accuracy.value,0);
+e.debugSetHp(e.getActivePet(2).pid,e.getActivePet(2).mhp);
+e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11489},{type:'pass'});
+assert.equal(e.getViewState().teams[0].active.buffs.find(b=>b.id===3294).count,2,'physical use not consumed');
+for(const count of [1,0]){
+ e.debugSetHp(e.getActivePet(2).pid,e.getActivePet(2).mhp);
+ e.debugSetAnger(pet.pid,100);
+ e.submitRoundActions({type:'skill',skillId:11488},{type:'pass'});
+ wind=e.getViewState().teams[0].active.buffs.find(b=>b.id===3294);
+ assert.equal(wind?.count??0,count);
+}
+assert.equal(attrs(e,11494).critical.value,0);
+assert.equal(attrs(e,11489).accuracy.value,1);
+// Phase marker lasts exactly 5 round-end decrements; explicit current-round defense expires immediately at round end.
+e=match([11859],301);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11859},{type:'pass'});
+let phase=e.getViewState().teams[0].active.buffs.find(b=>b.id===3406);
+assert.equal(phase.round,4);
+for(const r of [3,2,1,0]){
+ e.submitRoundActions({type:'pass'},{type:'pass'});
+ phase=e.getViewState().teams[0].active.buffs.find(b=>b.id===3406);
+ assert.equal(phase?.round??0,r);
+}
+e=match([12536],387);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:12536},{type:'pass'});
+assert.equal(e.getViewState().teams[0].active.buffs.some(b=>b.id===3567),false);
+console.log('✓ 第六轮：风速明确两次特攻消耗、精华护体五回合与当回合极地冰封自然消失');
+// Sixth batch extension: exact integer step and standard status category predicates.
+e=match([11029,11022],185);
+let defense=e.getViewState().teams[0].active.stats.def.value;
+power=attrs(e,11029).power;assert.equal(power.value,power.base+Math.min(Math.floor(defense/10),100));
+assert.equal(attrs(e,11022).combo.value,Math.min(Math.floor(defense/100),6));
+e=match([10970],168);
+const target=e.getActivePet(2);
+power=attrs(e,10970).power;assert.equal(power.value,power.base);
+e.debugAttachBuff(target.pid,1001,{round:4});power=attrs(e,10970).power;assert.equal(power.value,power.base,'不良不是异常');
+e.debugAttachBuff(target.pid,4,{round:4});power=attrs(e,10970).power;assert.equal(power.value,power.base*2,'异常触发倍率');
+// Explicit delayed curse: application round does not alter stats, next round start applies once.
+e=new BattleEngine({configStore:store,compiled,seed:42,recordTimeline:true,
+ leftTeam:{pets:[{monsterId:305,level:100,skillIds:[12994],emblems:[],featureId:0}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);e.drainTimeline();
+e.submitRoundActions({type:'skill',skillId:12994},{type:'pass'});
+const curseFrames=e.drainTimeline();
+const moveFrame=curseFrames.find(x=>x.type==='move');
+assert.equal(moveFrame.state.teams[1].active.stages.def,0);
+assert.equal(moveFrame.state.teams[1].active.stages.spf,0);
+assert.equal(e.getActivePet(2).defStage,-1);
+assert.equal(e.getActivePet(2).spfStage,-1);
+e.submitRoundActions({type:'pass'},{type:'pass'});
+assert.equal(e.getActivePet(2).defStage,-1);
+assert.equal(e.getActivePet(2).spfStage,-1);
+assert.equal(e.getViewState().teams[1].active.buffs.some(b=>b.id===3667),false);
+// Next-attack marks persist through nonattack use and are removed after the first actual attack.
+e=match([13213,13214,13206],444);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:13213},{type:'pass'});
+e.submitRoundActions({type:'skill',skillId:13214},{type:'pass'});
+assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3704));
+assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3705));
+assert.equal(attrs(e,13206).critical.value,1);
+e.debugSetHp(pet.pid,100);let hpBefore=e.getActivePet(2).hp;
+e.submitRoundActions({type:'skill',skillId:13206},{type:'pass'});
+const lost=hpBefore-e.getActivePet(2).hp;
+assert.equal(e.getActivePet(1).hp,100+Math.floor(lost/2));
+assert.equal(e.getViewState().teams[0].active.buffs.some(b=>b.id===3704 || b.id===3705),false);
+assert.equal(attrs(e,13206).critical.value,0);
+// Feature gate: only system:705 attack reward disappears; ordinary round-end +15 survives.
+const shieldRage=featureId=>new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:224,level:100,skillIds:[10050],emblems:[],featureId}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10010],emblems:[],featureId:0}]}});
+for(const featureId of [0,1111]){
+ const a=shieldRage(featureId);a.debugSetAnger(a.getActivePet(2).pid,50);
+ a.submitRoundActions({type:'pass'},{type:'skill',skillId:10010});
+ assert.equal(a.getActivePet(2).anger,50-15+15+(featureId?0:15));
+}
+// First move on each appearance, including starting pet and after ordinary switch.
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:228,level:100,skillIds:[10050],emblems:[],featureId:1113},{monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}]}});
+assert.equal(attrs(e,10050).accuracy.value,1);
+e.debugSetAnger(e.getActivePet(1).pid,100);e.submitRoundActions({type:'skill',skillId:10050},{type:'pass'});
+assert.equal(attrs(e,10050).accuracy.value,0);
+e.submitRoundActions({type:'switch',toPid:102},{type:'pass'});
+e.submitRoundActions({type:'switch',toPid:101},{type:'pass'});
+assert.equal(attrs(e,10050).accuracy.value,1);
+console.log('✓ 第六轮扩展：整数属性分段、异常区别、延迟法咒、下一次攻击双印记、攻击回怒拦截、每次上场首招');
