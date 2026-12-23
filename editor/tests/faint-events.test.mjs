@@ -17,4 +17,6 @@ assert.ok(check('eventFaint.hpBefore=1;','onBeforeFaint').some(x=>x.severity==='
 assert.ok(check('const x=eventFaint.hpLoss;','onSkillDefault').some(x=>x.severity==='error'));
 assert.ok(check('const x=eventFaint.hpLoss;','onFaint','self','skill').some(x=>x.severity==='error'));
 assert.deepEqual(check('const x=eventFaint.hpLoss;','onFaint','this','skill'),[]);
+assert.deepEqual(check('dealHurt(self,oppo,100,fixed);','onFaint'),[]);
+assert.ok(check('dealHurt(self,oppo,100,fixed);','onBeforeFaint').some(x=>x.severity==='error'));
 console.log('✓ 阵亡事件补全、上下文隔离、保命仅阵亡前可写、技能来源目标验证');

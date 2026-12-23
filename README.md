@@ -254,6 +254,7 @@ CMD ["node", "server/server.mjs"]
 - `onBeforeFaint(target)`：实际 HP 从正数扣减到 <=0、既有伤害拦截与锁血阶段结束后、体力写入及 alive=0 之前触发。也允许显式 alive=0 请求进入同一个保命事件。设置 `eventFaint.reviveHp = 正数` 请求保命，按最大体力约束；首个成功请求生效，后续保命词条不再执行。此为保命事务，不把精灵短暂标为阵亡，未发生真实阵亡就不触发 onFaint。
 - `onFaint(target)`：真实 alive 从 1→0 后且本次 HP/伤害事务最终胜负判定之前触发。不能用 reviveHp、alive 或 arena.end 直接复活/抢占判胜；需保命的机制使用前一事件。
 - 两类事件内的 `eventFaint` 为因果快照：sourcePid、targetPid、skillId（实际技能来源；无则0）、sourceBuffId、channel（非伤害直接扣血为 direct）、damage（含溢出扣减）、hpBefore、hpLoss（不含溢出）、critical、round、turn。target=self 是受害者自身持有的效果，target=oppo 是实际伤害来源持有的效果，target=this 为实际来源技能自己的效果。来源不明的 victim 自身事件可读取当前对手，但不会把当前对手误判为击败者。自损不触发自己的击败技能效果。
+- `onFaint` 可使用 `dealHurt(self,oppo,amount,fixed)` 等合法伤害通道触发真实阵亡反击；该伤害仍归入最外层阵亡事务，未允许在 `onBeforeFaint` 发起伤害。
 - 保留已有系统 202/203 的 HP、alive 和对局结果规则。203 的胜负结算延迟至最外层的 HP/伤害事务完成，包含嵌套阵亡、已排队反弹/分摊等；同事务双方全灭为平局。不同独立行动之间继续正常终止。沙盒直接设置 HP 仍绕过战斗事件。
 - 编辑器的事件参数、上下文成员补全、只读验证及词条分组同步支持；战斗测试 `battle-engine/tests/faint-events.test.mjs` 验证保命一次、末只与有替补的阵亡、直接 HP 损失、嵌套阵亡与队列反伤平局、真实配置击败奖励。
 
