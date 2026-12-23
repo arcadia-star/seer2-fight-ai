@@ -25,9 +25,9 @@ fn load_real_workspace() -> (Arc<DslConfigStore>, Arc<CompiledWorkspace>) {
 fn compiles_all_real_demo_json_and_runs_core_scenarios() {
     let (store, compiled) = load_real_workspace();
     assert!(compiled.total_blocks > 1900, "blocks={}", compiled.total_blocks);
-    assert_eq!(compiled.extended_functions.len(), 23);
-    assert_eq!(compiled.skills.len(), 1100);
-    assert_eq!(compiled.buffs.len(), 238);
+    assert_eq!(compiled.extended_functions.len(), 24);
+    assert_eq!(compiled.skills.len(), 8658);
+    assert_eq!(compiled.buffs.len(), 245);
     assert_eq!(compiled.systems.len(), 21);
 
     // 1. Deterministic match + replay
@@ -1420,4 +1420,1208 @@ fn kados_248_multi_move_side_effects_revive_and_emblem() {
     let lost2 = eng.deal_hurt(Some(201), Some(101), 9999.0, "attack", 0, None, 0, 0, 0, 0, 0, 0);
     assert_eq!(lost2, 250);
     assert_eq!(eng.pet(101).unwrap().alive, 0, "特性 1122 整场战斗只能复活 1 次");
+}
+
+#[test]
+fn p0_p1_first500_dsl_mechanisms() {
+    use seer2_fight_core::PartialStatBlock;
+
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let editor_data = manifest_dir.join("..").join("..").join("editor").join("client").join("data");
+    let server_data = manifest_dir.join("..").join("config").join("dsl");
+    let data_dir = if editor_data.join("demo.json").exists() {
+        editor_data
+    } else {
+        server_data
+    };
+    let mut demo_val: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(data_dir.join("demo.json")).unwrap(),
+    )
+    .unwrap();
+    let mut static_val: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(data_dir.join("static-config.json")).unwrap(),
+    )
+    .unwrap();
+
+    // Inject synthetic static skills & buffs for P0-1..P0-4 and P1-1..P1-4
+    let sc_skills = static_val["skills"].as_array_mut().unwrap();
+    for sk in [
+        // 99102: ignoreShield attack with piercedShield +50% damage boost
+        serde_json::json!({ "id": 99102, "name": "破盾测试技", "category": 1, "type1": 1, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99104: weather change skill (sets weatherId to 20002)
+        serde_json::json!({ "id": 99104, "name": "切天气测试技", "category": 4, "type1": 1, "power": 0, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99106: 2-move skill with base anger 30 discounted to 20, records angerCost
+        serde_json::json!({ "id": 99106, "name": "耗怒记录测试技", "category": 1, "type1": 1, "power": 60, "anger": 30, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99107: tagged skill ["weakPoint", "sound"]
+        serde_json::json!({ "id": 99107, "name": "标签测试技", "category": 1, "type1": 1, "power": 80, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0, "tags": ["weakPoint", "sound"] }),
+        // 99108: guaranteed crit skill for criticalDamageRate test
+        serde_json::json!({ "id": 99108, "name": "必暴测试技", "category": 1, "type1": 1, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 100, "priority": 0 }),
+        // 99109: reads numbersId, totalIv(self), and isShieldBuff(...)
+        serde_json::json!({ "id": 99109, "name": "图鉴个体护盾探测技", "category": 4, "type1": 1, "power": 0, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+    ] {
+        sc_skills.push(sk);
+    }
+
+    let sc_buffs = static_val["buffs"].as_array_mut().unwrap();
+    for bf in [
+        // 4901: in 4000..4999, shield = null -> default shield = 1
+        serde_json::json!({ "id": 4901, "name": "默认护盾测试", "elapse": 1, "defaultRound": 3, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set" }),
+        // 4902: in 4000..4999, explicit shield = 0
+        serde_json::json!({ "id": 4902, "name": "显式非盾测试", "elapse": 1, "defaultRound": 3, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set", "shield": 0 }),
+        // 99101: outside 4000..4999, explicit shield = 1 (absorbs attack damage unless ignoreShield)
+        serde_json::json!({ "id": 99101, "name": "外区护盾测试", "elapse": 1, "defaultRound": 3, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set", "shield": 1 }),
+        // 99103: locks weather (canChangeWeather = 0)
+        serde_json::json!({ "id": 99103, "name": "锁天测试印记", "elapse": 0, "defaultRound": 1, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set" }),
+        // 99105: reads outgoing self.anger on switch-out (before deferred system:401)
+        serde_json::json!({ "id": 99105, "name": "幻灵传怒测试", "elapse": 0, "defaultRound": 1, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set" }),
+        // 99110: ordinary timed buff (elapse=1, defaultRound=1)
+        serde_json::json!({ "id": 99110, "name": "可永续测试印记", "elapse": 1, "defaultRound": 1, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set" }),
+        // 99111: converts buff 99110 to permanent (elapse=0) & dynamic shield=1 on attach, records end snapshot
+        serde_json::json!({ "id": 99111, "name": "永续与动态护盾测试", "elapse": 0, "defaultRound": 1, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set" }),
+        // 99112: boosts criticalDamageRate to 300
+        serde_json::json!({ "id": 99112, "name": "暴伤提升测试", "elapse": 0, "defaultRound": 1, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set" }),
+    ] {
+        sc_buffs.push(bf);
+    }
+
+    let d_skills = demo_val["skills"].as_array_mut().unwrap();
+    for sk in [
+        serde_json::json!({
+            "key": "skill:99102", "name": "破盾测试技", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "this", "attr": "ignoreShield", "phase": "modify" }, "code": "changeAttr(set, 1);" },
+                { "hook": "onDamageAttr", "args": { "target": "this", "direction": "dealt", "channel": "attack", "stage": "calculate" }, "code": "if (eventDamage.piercedShield > 0) { changeAttr(mul, 2); }" },
+                { "hook": "onDamageAttr", "args": { "target": "this", "direction": "dealt", "channel": "attack", "stage": "after" }, "code": "self.vars.lastPierced = eventDamage.piercedShield;" }
+            ]
+        }),
+        serde_json::json!({
+            "key": "skill:99104", "name": "切天气测试技", "tips": "",
+            "effects": [
+                { "hook": "onSkillDefault", "args": { "target": "this", "when": "hit" }, "code": "arena.weatherId = 20002;" }
+            ]
+        }),
+        serde_json::json!({
+            "key": "skill:99106", "name": "耗怒记录测试技", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "this", "attr": "anger", "phase": "modify" }, "code": "changeAttr(sub, 10);" },
+                { "hook": "onSkillAttr", "args": { "target": "this", "attr": "moveCount", "phase": "modify" }, "code": "changeAttr(set, 2);" },
+                { "hook": "onMoveEnd", "args": { "target": "this" }, "code": "if (arena.currentMoveRecord.moveIndex == 1) { self.vars.m1TurnCost = arena.currentTurnRecord.angerCost; self.vars.m1MoveCost = arena.currentMoveRecord.angerCost; } else { self.vars.m2TurnCost = arena.currentTurnRecord.angerCost; self.vars.m2MoveCost = arena.currentMoveRecord.angerCost; }" }
+            ]
+        }),
+        serde_json::json!({
+            "key": "skill:99107", "name": "标签测试技", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "this", "attr": "power", "phase": "modify" }, "code": "if (skill.hasTag(\"weakPoint\") && eventSkill.hasTag(\"weakPoint\") && config.skill(skill.id).hasTag(\"sound\") && !skill.hasTag(\"missing\")) { changeAttr(add, 50); }" },
+                { "hook": "onSkillDefault", "args": { "target": "this", "when": "hit" }, "code": "if (skill.hasTag(\"weakPoint\") && currentAction.hasTag(\"sound\") && currentAction.tags.length == 2) { self.vars.tagOk = 1; }" }
+            ]
+        }),
+        serde_json::json!({
+            "key": "skill:99108", "name": "必暴测试技", "tips": "",
+            "effects": []
+        }),
+        serde_json::json!({
+            "key": "skill:99109", "name": "图鉴个体护盾探测技", "tips": "",
+            "effects": [
+                { "hook": "onSkillDefault", "args": { "target": "this", "when": "hit" }, "code": "self.vars.numId = config.monster(self.monsterId).numbersId; self.vars.totIv = totalIv(self); self.vars.s4901 = isShieldBuff(buff:04901) ? 1 : 0; self.vars.s4902 = isShieldBuff(buff:04902) ? 1 : 0; self.vars.s99101 = isShieldBuff(buff:99101) ? 1 : 0; self.vars.s3468 = isShieldBuff(buff:03468) ? 1 : 0; self.vars.s3028 = isShieldBuff(buff:03028) ? 1 : 0; self.vars.s3001 = isShieldBuff(buff:03001) ? 1 : 0;" }
+            ]
+        }),
+    ] {
+        d_skills.push(sk);
+    }
+
+    let d_buffs = demo_val["buffs"].as_array_mut().unwrap();
+    for bf in [
+        serde_json::json!({ "key": "buff:04901", "name": "默认护盾测试", "tips": "", "effects": [] }),
+        serde_json::json!({ "key": "buff:04902", "name": "显式非盾测试", "tips": "", "effects": [] }),
+        serde_json::json!({
+            "key": "buff:99101", "name": "外区护盾测试", "tips": "",
+            "effects": [
+                { "hook": "onDamageAttr", "args": { "target": "self", "direction": "taken", "channel": "attack", "stage": "shield" }, "code": "if (eventDamage.ignoreShield == 0) { changeAttr(sub, 50); }" }
+            ]
+        }),
+        serde_json::json!({
+            "key": "buff:99103", "name": "锁天测试印记", "tips": "",
+            "effects": [
+                { "hook": "onPetAttr", "args": { "target": "self", "attr": "canChangeWeather", "phase": "modify" }, "code": "changeAttr(set, 0);" }
+            ]
+        }),
+        serde_json::json!({
+            "key": "buff:99105", "name": "幻灵传怒测试", "tips": "",
+            "effects": [
+                { "hook": "onPetChange", "args": { "target": "self", "when": "out", "reason": "switch" }, "code": "self.vars.savedAnger = self.anger; if (eventPetChange.next != null) { eventPetChange.next.anger += self.anger; }" }
+            ]
+        }),
+        serde_json::json!({ "key": "buff:99110", "name": "可永续测试印记", "tips": "", "effects": [] }),
+        serde_json::json!({
+            "key": "buff:99111", "name": "永续与动态护盾测试", "tips": "",
+            "effects": [
+                { "hook": "onBuffChange", "args": { "target": "self", "when": "attach", "phase": "before", "attr": "elapse" }, "code": "if (eventBuff.id == buff:99110) { changeAttr(final, 0); }" },
+                { "hook": "onBuffChange", "args": { "target": "self", "when": "attach", "phase": "before", "attr": "shield" }, "code": "if (eventBuff.id == buff:99110) { changeAttr(final, 1); }" },
+                { "hook": "onBuffChange", "args": { "target": "self", "when": "end", "phase": "after" }, "code": "if (eventBuff.id == buff:99110) { self.vars.endElapse = eventBuff.elapse; self.vars.endShield = eventBuff.shield; }" }
+            ]
+        }),
+        serde_json::json!({
+            "key": "buff:99112", "name": "暴伤提升测试", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "self", "attr": "criticalDamageRate", "phase": "modify" }, "code": "changeAttr(set, 300);" }
+            ]
+        }),
+    ] {
+        d_buffs.push(bf);
+    }
+
+    let (demo, store) = DslConfigStore::from_json_strs(
+        &serde_json::to_string(&demo_val).unwrap(),
+        &serde_json::to_string(&static_val).unwrap(),
+    )
+    .expect("from_json_strs failed");
+    let compiled = Arc::new(CompiledWorkspace::compile(&demo).expect("compile failed"));
+    let store = Arc::new(store);
+
+    // Static config verification for P1-1 & P1-3
+    assert_eq!(store.monster(1, None).numbers_id, 1);
+    assert_eq!(store.monster(3, None).numbers_id, 1, "同进化链 迪兰(1)/迪兰特(3) 共享图鉴序号 numbersId=1");
+    assert_eq!(store.monster(248, None).numbers_id, 122);
+    assert_eq!(store.monster(999, None).numbers_id, 355);
+    for sid in [10005, 10008, 10011] {
+        assert!(store.skill(sid, None).tags.iter().any(|t| t == "weakPoint"), "skill {} should have weakPoint tag", sid);
+    }
+
+    // --- P0-1 (shield, isShieldBuff, piercedShield), P1-1 (tags/hasTag), P1-3 (numbersId, totalIv) ---
+    {
+        let setup = BattleSetup {
+            seed: 50001,
+            weather_id: 20001,
+            left_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 248,
+                    mhp: Some(2000),
+                    hp: Some(2000),
+                    iv: Some(PartialStatBlock { hp: Some(10), atk: Some(11), def: Some(12), spk: Some(13), spf: Some(14), spd: Some(15) }),
+                    normal_skill_ids: Some(vec![99102, 99107, 99109, 99104]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10023]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+
+        // Probe numbersId, totalIv(self), isShieldBuff(...)
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99109, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "numId"), 122);
+        assert_eq!(eng.get_pet_var(101, "totIv"), 75, "10+11+12+13+14+15 = 75");
+        assert_eq!(eng.get_pet_var(101, "s4901"), 1, "4000..4999 defaults to shield=1");
+        assert_eq!(eng.get_pet_var(101, "s4902"), 0, "explicit shield=0 overrides 4000..4999 default");
+        assert_eq!(eng.get_pet_var(101, "s99101"), 1, "explicit shield=1 outside 4000..4999");
+        assert_eq!(eng.get_pet_var(101, "s3468"), 1, "血衣 (3468) marked shield=1");
+        assert_eq!(eng.get_pet_var(101, "s3028"), 1, "弹性脂肪 (3028) marked shield=1");
+        assert_eq!(eng.get_pet_var(101, "s3001"), 0, "normal buff defaults to shield=0");
+
+        // P1-1: tags & hasTag in preview and execution
+        assert_eq!(eng.read_skill_attr(101, 99107, "power", true).value, 130, "80 + 50 via skill.hasTag & config.skill().hasTag");
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99107, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "tagOk"), 1, "eventSkill.hasTag & currentAction.hasTag & tags.length");
+
+        // P0-1: piercedShield = 0 when target has NO shield buff
+        let vs_no_shield = eng.get_view_state();
+        let preview_no_shield = vs_no_shield.teams[0].active.as_ref().unwrap().skills
+            .iter().find(|s| s.id == 99102).unwrap()
+            .damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99102, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "lastPierced"), 0, "目标无护盾时 piercedShield 应为 0");
+        let dmg_no_shield = eng.arena.turn_records.last().unwrap().damage;
+
+        // Attach external shield buff (99101, shield=1) to target 201 -> preview & runtime both see piercedShield=1 (+50%)
+        eng.attach_buff(201, 99101, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        let vs_shield = eng.get_view_state();
+        let b99101_view = vs_shield.teams[1].active.as_ref().unwrap().buffs.iter().find(|b| b.id == 99101).unwrap();
+        assert_eq!(b99101_view.shield, 1);
+        let preview_shield = vs_shield.teams[0].active.as_ref().unwrap().skills
+            .iter().find(|s| s.id == 99102).unwrap()
+            .damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
+        assert!(preview_shield >= preview_no_shield * 14 / 10, "无视护盾穿透预览 ({}) 应体现 +50% 增伤 (基准 {})", preview_shield, preview_no_shield);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99102, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "lastPierced"), 1, "目标持有护盾且 ignoreShield=1 时 piercedShield 应为 1");
+        let dmg_shield = eng.arena.turn_records.last().unwrap().damage;
+        assert!(dmg_shield > dmg_no_shield * 13 / 10, "实战破盾增伤 ({}) 应高于无盾基准 ({})", dmg_shield, dmg_no_shield);
+
+        // --- P0-2: canChangeWeather weather lock ---
+        assert_eq!(eng.read_pet_attr(101, "canChangeWeather").value, 1);
+        eng.attach_buff(101, 99103, AttachBuffOpts::default(), None);
+        assert_eq!(eng.read_pet_attr(101, "canChangeWeather").value, 0);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99104, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.arena.weather_id, 20001, "canChangeWeather=0 应拦截天气变更");
+        assert!(eng.logs.iter().any(|l| l.text.contains("环境已锁定，天气变更无效")));
+        // Remove lock -> weather change now succeeds
+        eng.remove_buff(101, 99103);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99104, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.arena.weather_id, 20002, "移除锁天印记后天气变更应成功生效");
+    }
+
+    // --- P0-3 (defer system:401 on switch-out) & P0-4 (angerCost on TurnRecord / MoveRecord) & P1-4 (runtime elapse + shield end snapshot) ---
+    {
+        let setup = BattleSetup {
+            seed: 50002,
+            weather_id: 0,
+            left_team: SideSetupInput {
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 3,
+                        mhp: Some(2000),
+                        hp: Some(2000),
+                        normal_skill_ids: Some(vec![99106]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 6,
+                        mhp: Some(2000),
+                        hp: Some(2000),
+                        normal_skill_ids: Some(vec![10023]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10023]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+
+        // P0-4: skill 99106 costs 20 (30 - 10) across 2 moves
+        eng.pet_mut(101).unwrap().anger = 50;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99106, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "m1TurnCost"), 20);
+        assert_eq!(eng.get_pet_var(101, "m1MoveCost"), 20);
+        assert_eq!(eng.get_pet_var(101, "m2TurnCost"), 20);
+        assert_eq!(eng.get_pet_var(101, "m2MoveCost"), 0, "同回合第 2 次 Move 不再重复扣除怒气");
+        assert_eq!(eng.arena.turn_records.last().unwrap().anger_cost, 20);
+        let mlen = eng.arena.move_records.len();
+        assert_eq!(eng.arena.move_records[mlen - 2].anger_cost, 20);
+        assert_eq!(eng.arena.move_records[mlen - 1].anger_cost, 0);
+
+        // P1-4: runtime elapse=0 override & dynamic shield=1 on buff 99110
+        eng.attach_buff(201, 99110, AttachBuffOpts { round: Some(1), ..Default::default() }, None);
+        eng.attach_buff(101, 99111, AttachBuffOpts::default(), None);
+        eng.attach_buff(101, 99110, AttachBuffOpts { round: Some(1), ..Default::default() }, None);
+        let b_perm = eng.pet(101).unwrap().buffs.iter().find(|b| b.id == 99110 && !b.removed).unwrap();
+        assert_eq!(b_perm.elapse, 0, "onBuffChange(before, elapse) 应将回合印记改为永久 elapse=0");
+        assert_eq!(b_perm.shield, 1, "onBuffChange(before, shield) 应动态赋予护盾标记 shield=1");
+        assert_eq!(b_perm.dispellable, 0, "elapse 改为 0 后默认 dispellable 应联动为 0");
+        assert_eq!(b_perm.copyable, 0, "elapse 改为 0 后默认 copyable 应联动为 0");
+
+        // Advance 2 rounds: 201's timed 99110 expires, 101's permanent 99110 stays alive!
+        eng.submit_round_actions(BattleAction::Pass, BattleAction::Pass).unwrap();
+        eng.submit_round_actions(BattleAction::Pass, BattleAction::Pass).unwrap();
+        assert!(eng.pet(201).unwrap().buffs.iter().all(|b| b.id != 99110 || b.removed), "未改写 elapse 的 99110 应正常回合耗尽消失");
+        assert!(eng.pet(101).unwrap().buffs.iter().any(|b| b.id == 99110 && !b.removed), "改为 elapse=0 的 99110 不应被 system:112 扣减消失");
+        // Removing 99110 must pass runtime elapse=0 and shield=1 to onBuffChange(end)
+        eng.remove_buff(101, 99110);
+        assert_eq!(eng.get_pet_var(101, "endElapse"), 0);
+        assert_eq!(eng.get_pet_var(101, "endShield"), 1);
+
+        // P0-3: defer system:401 on switch-out so buff 99105 reads outgoing anger=40 before 80% inheritance & clear
+        eng.attach_buff(101, 99105, AttachBuffOpts::default(), None);
+        eng.pet_mut(101).unwrap().anger = 40;
+        eng.pet_mut(102).unwrap().anger = 0;
+        eng.submit_round_actions(BattleAction::Switch { to_pid: 102 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "savedAnger"), 40, "换场离场钩子必须在 system:401 扣减清零前读到 40 怒气");
+        assert_eq!(eng.pet(101).unwrap().anger, 0, "system:401 延迟执行后应将离场精灵怒气清零");
+        assert_eq!(eng.pet(102).unwrap().anger, 87, "40(buff 99105传怒) + 32(system:401继承80%) + 15(回合结束) = 87");
+    }
+
+    // --- P1-2: criticalDamageRate in combat & damage preview ---
+    {
+        let make_eng = || {
+            let setup = BattleSetup {
+                seed: 50003,
+                weather_id: 0,
+                left_team: SideSetupInput {
+                    pets: vec![PetSetupInput {
+                        monster_id: 6,
+                        mhp: Some(2000),
+                        hp: Some(2000),
+                        normal_skill_ids: Some(vec![99108]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    }],
+                },
+                right_team: SideSetupInput {
+                    pets: vec![PetSetupInput {
+                        monster_id: 3,
+                        mhp: Some(5000),
+                        hp: Some(5000),
+                        normal_skill_ids: Some(vec![10001]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    }],
+                },
+                record_timeline: false,
+            };
+            BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap()
+        };
+
+        let mut eng_base = make_eng();
+        let mut eng_boost = make_eng();
+        eng_boost.attach_buff(101, 99112, AttachBuffOpts::default(), None);
+
+        assert_eq!(eng_base.read_skill_attr(101, 99108, "criticalDamageRate", true).value, 200);
+        assert_eq!(eng_boost.read_skill_attr(101, 99108, "criticalDamageRate", true).value, 300);
+
+        let vs_base = eng_base.get_view_state();
+        let vs_boost = eng_boost.get_view_state();
+        let sk_base = vs_base.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99108).unwrap();
+        let sk_boost = vs_boost.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99108).unwrap();
+        assert_eq!(sk_boost.attrs.as_ref().unwrap().get("criticalDamageRate").unwrap().value, 300);
+        let crit_max_base = sk_base.damage_preview.as_ref().unwrap().attack.as_ref().unwrap().crit_max.unwrap();
+        let crit_max_boost = sk_boost.damage_preview.as_ref().unwrap().attack.as_ref().unwrap().crit_max.unwrap();
+        assert!(
+            crit_max_boost >= crit_max_base * 145 / 100 && crit_max_boost <= crit_max_base * 155 / 100,
+            "暴伤 300% 预览 ({}) 应约为 200% 预览 ({}) 的 1.5 倍",
+            crit_max_boost,
+            crit_max_base
+        );
+
+        eng_base.submit_round_actions(BattleAction::Skill { skill_id: 99108, target_pid: 0 }, BattleAction::Pass).unwrap();
+        eng_boost.submit_round_actions(BattleAction::Skill { skill_id: 99108, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg_base = eng_base.arena.turn_records.last().unwrap().damage;
+        let dmg_boost = eng_boost.arena.turn_records.last().unwrap().damage;
+        assert_eq!(eng_base.arena.turn_records.last().unwrap().critical, 1);
+        assert_eq!(eng_boost.arena.turn_records.last().unwrap().critical, 1);
+        assert!(
+            dmg_boost >= dmg_base * 145 / 100 && dmg_boost <= dmg_base * 155 / 100,
+            "实战暴伤 300% ({}) 应约为 200% ({}) 的 1.5 倍",
+            dmg_boost,
+            dmg_base
+        );
+    }
+}
+
+#[test]
+fn p0_p1_501_1000_dsl_mechanisms() {
+    use seer2_fight_core::{fight_ui::pet_type_name, NumVal};
+
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let editor_data = manifest_dir.join("..").join("..").join("editor").join("client").join("data");
+    let server_data = manifest_dir.join("..").join("config").join("dsl");
+    let data_dir = if editor_data.join("demo.json").exists() {
+        editor_data
+    } else {
+        server_data
+    };
+    let mut demo_val: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(data_dir.join("demo.json")).unwrap(),
+    )
+    .unwrap();
+    let mut static_val: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(data_dir.join("static-config.json")).unwrap(),
+    )
+    .unwrap();
+
+    // Inject synthetic static skills & buffs for 501-1000 P0/P1 mechanisms
+    let sc_skills = static_val["skills"].as_array_mut().unwrap();
+    for sk in [
+        // 99201: static phys normal skill, dynamically changed to spec + petType:22 (神迹) by buff 99201
+        serde_json::json!({ "id": 99201, "name": "动态类别属性测试技", "category": 1, "type1": 1, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99202: fire attack (type1=4) with eventDamage.typeRate >= 200 bonus (+50%)
+        serde_json::json!({ "id": 99202, "name": "克制倍伤测试技", "category": 1, "type1": 4, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99203: guaranteedCombo test attack
+        serde_json::json!({ "id": 99203, "name": "必中连击测试技", "category": 1, "type1": 1, "power": 60, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99204: special attack for oppoEvasionRate contrast & pet.entry probe
+        serde_json::json!({ "id": 99204, "name": "特攻与出场快照探测技", "category": 2, "type1": 1, "power": 80, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+    ] {
+        sc_skills.push(sk);
+    }
+
+    let sc_buffs = static_val["buffs"].as_array_mut().unwrap();
+    for id in [99201, 99202, 99203, 99204, 99205, 99206, 99207, 99208, 99209, 99210, 99211, 99212, 99213, 99214] {
+        let shield = if id == 99202 { serde_json::json!(1) } else { serde_json::json!(0) };
+        sc_buffs.push(serde_json::json!({
+            "id": id,
+            "name": format!("测试印记{}", id),
+            "elapse": 0,
+            "defaultRound": 1,
+            "maxCount": 0,
+            "maxPoint": 0,
+            "roundMerge": "set",
+            "countMerge": "set",
+            "pointMerge": "add",
+            "valueMerge": "set",
+            "shield": shield
+        }));
+    }
+
+    let d_skills = demo_val["skills"].as_array_mut().unwrap();
+    for sk in [
+        serde_json::json!({
+            "key": "skill:99201", "name": "动态类别属性测试技", "tips": "",
+            "effects": [
+                { "hook": "onSkillDefault", "args": { "target": "this", "when": "hit" }, "code": "self.vars.actCat = currentAction.category; self.vars.actType = currentAction.petType;" },
+                { "hook": "onDamageAttr", "args": { "target": "this", "direction": "dealt", "channel": "attack", "stage": "after" }, "code": "self.vars.dmgTypeRate = eventDamage.typeRate;" }
+            ]
+        }),
+        serde_json::json!({
+            "key": "skill:99202", "name": "克制倍伤测试技", "tips": "",
+            "effects": [
+                { "hook": "onDamageAttr", "args": { "target": "this", "direction": "dealt", "channel": "attack", "stage": "calculate" }, "code": "if (eventDamage.typeRate >= 200) { changeAttr(addPct, 50); }" }
+            ]
+        }),
+        serde_json::json!({ "key": "skill:99203", "name": "必中连击测试技", "tips": "", "effects": [] }),
+        serde_json::json!({
+            "key": "skill:99204", "name": "特攻与出场快照探测技", "tips": "",
+            "effects": [
+                { "hook": "onSkillDefault", "args": { "target": "this", "when": "hit" }, "code": "self.vars.entryHp = self.entry.hp; self.vars.entryAnger = self.entry.anger; self.vars.entryAtk = self.entry.atkStage;" }
+            ]
+        }),
+    ] {
+        d_skills.push(sk);
+    }
+
+    let d_buffs = demo_val["buffs"].as_array_mut().unwrap();
+    for bf in [
+        // 99201: dynamically changes skill 99201 to category=2 (spec) and type1=22 (神迹)
+        serde_json::json!({
+            "key": "buff:99201", "name": "动态技能改写", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "self", "attr": "category", "phase": "modify" }, "code": "if (eventSkill.id == skill:99201) { changeAttr(set, skillCategory:2); }" },
+                { "hook": "onSkillAttr", "args": { "target": "self", "attr": "type1", "phase": "modify" }, "code": "if (eventSkill.id == skill:99201) { changeAttr(set, petType:22); }" }
+            ]
+        }),
+        // 99202: shield absorbing up to buff.point in stage=shield
+        serde_json::json!({
+            "key": "buff:99202", "name": "点数护盾", "tips": "",
+            "effects": [
+                { "hook": "onDamageAttr", "args": { "target": "self", "direction": "taken", "channel": "attack", "stage": "shield" }, "code": "if (eventDamage.ignoreShield == 0) { changeAttr(sub, lazy = (cur) => { const amt = min(cur, max(buff.point, 0)); if (amt <= 0) return { ok: false }; const used = self.consumeBuff(buff:99202, point = amt); return used > 0 ? { ok: true, value: used } : { ok: false }; }, preview = (cur) => ({ ok: true, value: min(cur, max(buff.point, 0)) })); }" }
+            ]
+        }),
+        // 99203: records shieldBlocked / actualDamage / typeRate on taken stage=after (including full shield block)
+        serde_json::json!({
+            "key": "buff:99203", "name": "护盾吸收反制监测", "tips": "",
+            "effects": [
+                { "hook": "onDamageAttr", "args": { "target": "self", "direction": "taken", "channel": "attack", "stage": "after" }, "code": "self.vars.afterShieldBlocked = eventDamage.shieldBlocked; self.vars.afterActual = eventDamage.actualDamage; self.vars.afterTypeRate = eventDamage.typeRate; self.vars.afterCount += 1;" }
+            ]
+        }),
+        // 99204: reads eventPetChange.prev on switch-in (布加迪 pattern) + switch-in hazard (-100 hp)
+        serde_json::json!({
+            "key": "buff:99204", "name": "布加迪上场检测", "tips": "",
+            "effects": [
+                { "hook": "onPetChange", "args": { "target": "self", "when": "in", "reason": "switch" }, "code": "self.vars.prevPid = eventPetChange.prev != null ? eventPetChange.prev.pid : 0; self.vars.prevType1 = eventPetChange.prev != null ? eventPetChange.prev.type1 : 0; self.hp -= 100;" }
+            ]
+        }),
+        // 99205: adds 2 guaranteedCombo
+        serde_json::json!({
+            "key": "buff:99205", "name": "必中连击+2", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "self", "attr": "guaranteedCombo", "phase": "modify" }, "code": "changeAttr(add, 2);" }
+            ]
+        }),
+        // 99206: forces miss (accuracy = -1)
+        serde_json::json!({
+            "key": "buff:99206", "name": "必失手", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "self", "attr": "accuracy", "phase": "modify" }, "code": "changeAttr(add, -1);" }
+            ]
+        }),
+        // 99207: 奴役 (anyStage + eventStateChange.attr mirror to oppo with transferred=1)
+        serde_json::json!({
+            "key": "buff:99207", "name": "奴役共享强化", "tips": "",
+            "effects": [
+                { "hook": "onStateChange", "args": { "target": "self", "attr": "anyStage", "op": "add", "phase": "after" }, "code": "if (eventStateChange.transferred == 0 && eventStateChange.amount > 0) { oppo.changeState(eventStateChange.attr, add, eventStateChange.amount, transferred = 1); }" }
+            ]
+        }),
+        // 99208: 灵魂分解 (anyStage add inverted to sub via mul -1)
+        serde_json::json!({
+            "key": "buff:99208", "name": "灵魂分解反转", "tips": "",
+            "effects": [
+                { "hook": "onStateChange", "args": { "target": "self", "attr": "anyStage", "op": "add", "phase": "before" }, "code": "changeAttr(mul, -1);" }
+            ]
+        }),
+        // 99209: 封印 (anyStage clamp ngt 3)
+        serde_json::json!({
+            "key": "buff:99209", "name": "封印上限3", "tips": "",
+            "effects": [
+                { "hook": "onStateChange", "args": { "target": "self", "attr": "anyStage", "op": "set", "phase": "clamp" }, "code": "changeAttr(ngt, 3);" }
+            ]
+        }),
+        // 99210: 双攻取最高值 (phase = post)
+        serde_json::json!({
+            "key": "buff:99210", "name": "双攻取最高值", "tips": "",
+            "effects": [
+                { "hook": "onPetAttr", "args": { "target": "self", "attr": "atk", "phase": "post" }, "code": "changeAttr(nlt, value = () => self.spk);" },
+                { "hook": "onPetAttr", "args": { "target": "self", "attr": "spk", "phase": "post" }, "code": "changeAttr(nlt, value = () => self.atk);" }
+            ]
+        }),
+        // 99211: additive buffs (+100 atk, +250 spk) in phase = modify
+        serde_json::json!({
+            "key": "buff:99211", "name": "双攻附加修正", "tips": "",
+            "effects": [
+                { "hook": "onPetAttr", "args": { "target": "self", "attr": "atk", "phase": "modify" }, "code": "changeAttr(add, 100);" },
+                { "hook": "onPetAttr", "args": { "target": "self", "attr": "spk", "phase": "modify" }, "code": "changeAttr(add, 250);" }
+            ]
+        }),
+        // 99212: physical-only evasion +25% (天翼沙皇 pattern)
+        serde_json::json!({
+            "key": "buff:99212", "name": "物攻闪避25", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "oppo", "attr": "oppoEvasionRate", "phase": "modify" }, "code": "if (eventSkill.category == skillCategory:1) { changeAttr(add, 25); }" }
+            ]
+        }),
+        // 99213: physical-only 100% evasion for deterministic miss test
+        serde_json::json!({
+            "key": "buff:99213", "name": "物攻全闪避", "tips": "",
+            "effects": [
+                { "hook": "onSkillAttr", "args": { "target": "oppo", "attr": "oppoEvasionRate", "phase": "modify" }, "code": "if (eventSkill.category == skillCategory:1) { changeAttr(add, 100); }" }
+            ]
+        }),
+        // 99214: placeholder
+        serde_json::json!({ "key": "buff:99214", "name": "备用", "tips": "", "effects": [] }),
+    ] {
+        d_buffs.push(bf);
+    }
+
+    let (demo, store) = DslConfigStore::from_json_strs(
+        &serde_json::to_string(&demo_val).unwrap(),
+        &serde_json::to_string(&static_val).unwrap(),
+    )
+    .expect("from_json_strs failed");
+    let compiled = Arc::new(CompiledWorkspace::compile(&demo).expect("compile failed"));
+    let store = Arc::new(store);
+
+    // 1. P0-1: petType:22 神迹 & petType:23 神盾 names and pet-type.xml effectiveness
+    assert_eq!(pet_type_name(22), "神迹");
+    assert_eq!(pet_type_name(23), "神盾");
+    assert_eq!(store.type_rate(22, 1, None), 200);
+    assert_eq!(store.type_rate(1, 22, None), 125);
+    assert_eq!(store.type_rate(22, 22, None), 200);
+    assert_eq!(store.type_rate(22, 23, None), 50);
+    assert_eq!(store.type_rate(23, 1, None), 75);
+    assert_eq!(store.type_rate(1, 23, None), 50);
+    assert_eq!(store.type_rate(19, 23, None), 75);
+    assert_eq!(store.type_rate(23, 23, None), 75);
+
+    // 2. P0-3 (dynamic category/type1), P0-4 (eventDamage.typeRate & shieldBlocked + 100% shield after hook), P1-2 (phase=post cycle-safe), P1-3 (oppoEvasionRate)
+    {
+        let setup = BattleSetup {
+            seed: 60001,
+            weather_id: 0,
+            left_team: SideSetupInput {
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 3, // 水 (type1=3)
+                        mhp: Some(3000),
+                        hp: Some(3000),
+                        normal_skill_ids: Some(vec![99201, 99202, 99203, 99204]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 6, // 火 (type1=4)
+                        mhp: Some(2000),
+                        hp: Some(2000),
+                        normal_skill_ids: Some(vec![99204]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 12, // 法伊娜 普通 (type1=1)
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+
+        // P1-4b: Starter entry snapshot captured after onGameStart
+        let p101_start_hp = eng.pet(101).unwrap().hp;
+        let p101_start_anger = eng.pet(101).unwrap().anger;
+        assert_eq!(eng.pet(101).unwrap().entry.hp, p101_start_hp);
+        assert_eq!(eng.pet(101).unwrap().entry.anger, p101_start_anger);
+
+        // P0-3: Dynamic category=2 & type1=22 on skill 99201
+        assert_eq!(eng.read_skill_attr(101, 99201, "category", true).value, 1);
+        assert_eq!(eng.read_skill_attr(101, 99201, "type1", true).value, 1);
+        assert_eq!(eng.read_skill_attr(101, 99201, "typeRate", true).value, 100);
+        eng.attach_buff(101, 99201, AttachBuffOpts::default(), None);
+        assert_eq!(eng.read_skill_attr(101, 99201, "category", true).value, 2);
+        assert_eq!(eng.read_skill_attr(101, 99201, "type1", true).value, 22);
+        assert_eq!(eng.read_skill_attr(101, 99201, "typeRate", true).value, 200, "动态改为神迹(22)打普通(1)应得 200% 克制");
+        let vs_dyn = eng.get_view_state();
+        let sk_dyn = vs_dyn.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99201).unwrap();
+        assert_eq!(sk_dyn.category, 2);
+        assert_eq!(sk_dyn.type1, 22);
+        assert_eq!(sk_dyn.damage_preview.as_ref().unwrap().attack.as_ref().unwrap().type_rate, NumVal::Int(200));
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99201, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "actCat"), 2, "currentAction.category 应为动态修改后的特攻(2)");
+        assert_eq!(eng.get_pet_var(101, "actType"), 22, "currentAction.petType 应为动态修改后的神迹(22)");
+        assert_eq!(eng.get_pet_var(101, "dmgTypeRate"), 200, "eventDamage.typeRate 应透传 200");
+
+        // P0-4: Partial shield block & 100% full shield block (must still record HurtRecord & fire stage=after!)
+        eng.attach_buff(201, 99203, AttachBuffOpts::default(), None);
+        eng.attach_buff(201, 99202, AttachBuffOpts { point: Some(30), ..Default::default() }, None);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99201, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(201, "afterShieldBlocked"), 30);
+        assert!(eng.get_pet_var(201, "afterActual") > 0);
+        assert_eq!(eng.get_pet_var(201, "afterTypeRate"), 200);
+        let last_hurt_partial = eng.arena.event_records.last().unwrap();
+        assert_eq!(last_hurt_partial.shield_blocked, 30);
+        assert!(last_hurt_partial.damage > 0);
+
+        // Full 100% shield block (point = 99999)
+        let prev_after_count = eng.get_pet_var(201, "afterCount");
+        let prev_records_len = eng.arena.event_records.len();
+        eng.attach_buff(201, 99202, AttachBuffOpts { point: Some(99999), ..Default::default() }, None);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99201, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(201, "afterCount"), prev_after_count + 1, "护盾 100% 全额抵挡时 stage=after 仍须触发");
+        assert_eq!(eng.get_pet_var(201, "afterActual"), 0);
+        assert!(eng.get_pet_var(201, "afterShieldBlocked") > 100);
+        assert_eq!(eng.arena.event_records.len(), prev_records_len + 1, "护盾 100% 抵挡时仍须写入 HurtRecord");
+        let last_hurt_full = eng.arena.event_records.last().unwrap();
+        assert_eq!(last_hurt_full.damage, 0);
+        assert_eq!(last_hurt_full.shield_blocked, eng.get_pet_var(201, "afterShieldBlocked"));
+        eng.remove_buff(201, 99202);
+        eng.remove_buff(201, 99203);
+
+        // P0-4: eventDamage.typeRate >= 200 in preview & combat (fire 99202 vs type 2 草 -> 200% vs type 1 普通 -> 100%)
+        let preview_neutral = eng.get_view_state().teams[0].active.as_ref().unwrap().skills
+            .iter().find(|s| s.id == 99202).unwrap()
+            .damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
+        eng.pet_mut(201).unwrap().type1 = 2; // 草 -> 火打草 = 200%
+        eng.invalidate_attr_cache();
+        let preview_super = eng.get_view_state().teams[0].active.as_ref().unwrap().skills
+            .iter().find(|s| s.id == 99202).unwrap()
+            .damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
+        // 2x typeRate * 1.5x eventDamage.typeRate bonus = ~3x neutral!
+        assert!(
+            preview_super >= preview_neutral * 28 / 10,
+            "火打草 200% 克制 + eventDamage.typeRate>=200 增伤 50% 预览 ({}) 应接近平倍 ({}) 的 3 倍",
+            preview_super,
+            preview_neutral
+        );
+        eng.pet_mut(201).unwrap().type1 = 1;
+        eng.invalidate_attr_cache();
+
+        // P1-2: Cycle-safe cross-attribute equalization (phase = post) in BOTH read orders
+        let base_atk = eng.read_pet_attr(101, "atk").value;
+        let base_spk = eng.read_pet_attr(101, "spk").value;
+        eng.attach_buff(101, 99210, AttachBuffOpts::default(), None);
+        eng.attach_buff(101, 99211, AttachBuffOpts::default(), None);
+        let expected_max = (base_atk + 100).max(base_spk + 250);
+        // Order A: atk first, then spk
+        eng.invalidate_attr_cache();
+        let a1 = eng.read_pet_attr(101, "atk").value;
+        let s1 = eng.read_pet_attr(101, "spk").value;
+        assert_eq!(a1, expected_max, "先读 atk 时双攻取最高值应为 max(base_atk+100, base_spk+250)");
+        assert_eq!(s1, expected_max, "先读 atk 后再读 spk 应同样为 {}", expected_max);
+        // Order B: spk first, then atk
+        eng.invalidate_attr_cache();
+        let s2 = eng.read_pet_attr(101, "spk").value;
+        let a2 = eng.read_pet_attr(101, "atk").value;
+        assert_eq!(s2, expected_max, "先读 spk 时双攻取最高值应为 {}", expected_max);
+        assert_eq!(a2, expected_max, "先读 spk 后再读 atk 应与顺序 A 完全一致，不可二次叠加");
+        eng.remove_buff(101, 99210);
+        eng.remove_buff(101, 99211);
+
+        // P0-6: guaranteedCombo (+2): normal hit -> 3 hits; forced miss (accuracy=-1) -> still hits for 2 hits!
+        eng.attach_buff(101, 99205, AttachBuffOpts::default(), None);
+        assert_eq!(eng.read_skill_attr(101, 99203, "guaranteedCombo", true).value, 2);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99203, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let rec_norm = eng.arena.turn_records.last().unwrap();
+        assert_eq!(rec_norm.hit, 1);
+        assert_eq!(rec_norm.combo, 3, "普攻命中时 combo = base(1) + guaranteedCombo(2) = 3");
+
+        eng.attach_buff(101, 99206, AttachBuffOpts::default(), None); // accuracy = -1 (forced miss)
+        let vs_gc = eng.get_view_state();
+        let sk_gc = vs_gc.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99203).unwrap();
+        assert_eq!(sk_gc.damage_preview.as_ref().unwrap().hit.mode, "guaranteed", "必失手但存在 guaranteedCombo>0 时预览应保底命中");
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99203, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let rec_miss_saved = eng.arena.turn_records.last().unwrap();
+        assert_eq!(rec_miss_saved.hit, 1, "必失手时 guaranteedCombo=2 应保底命中");
+        assert_eq!(rec_miss_saved.combo, 2, "必失手时仅结算 guaranteedCombo=2 次连击");
+        eng.remove_buff(101, 99205);
+        eng.remove_buff(101, 99206);
+
+        // P1-3: onSkillAttr(oppoEvasionRate) physical-only evasion in preview & runtime
+        eng.attach_buff(201, 99212, AttachBuffOpts::default(), None);
+        assert_eq!(eng.read_skill_attr(101, 99203, "oppoEvasionRate", true).value, 25, "物攻看到对手 25% 闪避");
+        assert_eq!(eng.read_skill_attr(101, 99204, "oppoEvasionRate", true).value, 0, "特攻不受物攻闪避影响");
+        let vs_eva = eng.get_view_state();
+        let phys_hit = &vs_eva.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99203).unwrap().damage_preview.as_ref().unwrap().hit;
+        let spec_hit = &vs_eva.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99204).unwrap().damage_preview.as_ref().unwrap().hit;
+        assert_eq!(phys_hit.rate, NumVal::Int(75));
+        assert_eq!(spec_hit.rate, NumVal::Int(100));
+        eng.remove_buff(201, 99212);
+
+        eng.attach_buff(201, 99213, AttachBuffOpts::default(), None); // 100% phys evasion
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99203, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.arena.turn_records.last().unwrap().hit, 0, "物攻 100% 闪避应必 miss");
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99204, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.arena.turn_records.last().unwrap().hit, 1, "特攻不受物攻 100% 闪避影响");
+        eng.remove_buff(201, 99213);
+
+        // P1-1: onStateChange(attr = anyStage) + eventStateChange.attr (奴役 mirror, 灵魂分解 invert, 封印 clamp)
+        eng.attach_buff(101, 99207, AttachBuffOpts::default(), None);
+        eng.attach_buff(201, 99207, AttachBuffOpts::default(), None); // both hold 奴役 -> transferred=1 prevents loop!
+        eng.change_pet_state(101, "atk", "add", 2.0, 0);
+        eng.change_pet_state(101, "spd", "add", 1.0, 0);
+        assert_eq!(eng.pet(101).unwrap().atk_stage, 2);
+        assert_eq!(eng.pet(201).unwrap().atk_stage, 2, "奴役通过 anyStage + eventStateChange.attr 同步强化给对手");
+        assert_eq!(eng.pet(201).unwrap().spd_stage, 1);
+        eng.remove_buff(101, 99207);
+        eng.remove_buff(201, 99207);
+
+        eng.attach_buff(101, 99208, AttachBuffOpts::default(), None); // 灵魂分解 invert
+        eng.change_pet_state(101, "def", "add", 2.0, 0);
+        assert_eq!(eng.pet(101).unwrap().def_stage, -2, "灵魂分解通过 anyStage before mul -1 反转强化为弱化");
+        eng.remove_buff(101, 99208);
+
+        eng.attach_buff(101, 99209, AttachBuffOpts::default(), None); // 封印 cap 3
+        eng.change_pet_state(101, "spk", "add", 5.0, 0);
+        assert_eq!(eng.pet(101).unwrap().spk_stage, 3, "封印通过 anyStage clamp ngt 3 限制强化上限为 3");
+        eng.remove_buff(101, 99209);
+
+        // P0-5 (eventPetChange.prev) & P1-4b (pet.entry captured before onPetChange(in) hazard)
+        {
+            eng.pet_mut(101).unwrap().anger = 25; // 80% = 20 inherited by 102
+            let p102 = eng.pet_mut(102).unwrap();
+            p102.hp = 1234;
+            p102.anger = 25; // 25 + 20(inherited 80%) = 45 at entry snapshot
+            p102.atk_stage = 2;
+        }
+        eng.attach_buff(102, 99204, AttachBuffOpts::default(), None);
+        eng.submit_round_actions(BattleAction::Switch { to_pid: 102 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(102, "prevPid"), 101, "eventPetChange.prev 应指向被换下的 101");
+        assert_eq!(eng.get_pet_var(102, "prevType1"), 3, "eventPetChange.prev.type1 应为水系(3)");
+        assert_eq!(eng.pet(102).unwrap().hp, 1134, "入场陷阱在 onPetChange(in) 扣了 100 体力");
+        // Probe pet.entry via skill 99204 -> must read pre-hazard entry snapshot (hp=1234, anger=45, atkStage=2)!
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99204, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(102, "entryHp"), 1234, "pet.entry.hp 应为换入瞬间快照 1234（不受入场陷阱影响）");
+        assert_eq!(eng.get_pet_var(102, "entryAnger"), 45, "pet.entry.anger 应为换入瞬间快照 45（含 system:401 继承的 80% 怒气）");
+        assert_eq!(eng.get_pet_var(102, "entryAtk"), 2, "pet.entry.atkStage 应为换入瞬间快照 2");
+    }
+}
+
+#[test]
+fn final_four_dsl_mechanisms_and_system_skill_pool() {
+    use seer2_fight_core::NumVal;
+    use serde_json::json;
+
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let editor_data = manifest_dir.join("..").join("..").join("editor").join("client").join("data");
+    let server_data = manifest_dir.join("..").join("config").join("dsl");
+    let data_dir = if editor_data.join("demo.json").exists() {
+        editor_data
+    } else {
+        server_data
+    };
+
+    let mut demo_val: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(data_dir.join("demo.json")).unwrap()).unwrap();
+    let mut static_val: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(data_dir.join("static-config.json")).unwrap()).unwrap();
+
+    // Inject minimal synthetic skills/buffs/feature to test the last 4 DSL mechanisms
+    static_val["skills"].as_array_mut().unwrap().extend([
+        // 99301: plain physical 100 power
+        json!({ "id": 99301, "name": "基准物攻", "category": 1, "type1": 1, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99302: ignores negative selfAtkStage (selfAtkStage nlt 0)
+        json!({ "id": 99302, "name": "零点物攻", "category": 1, "type1": 1, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99303: attackMode = 1 (independent max(effAtk, effSpk) vs min(effDef, effSpf))
+        json!({ "id": 99303, "name": "变奏测试", "category": 1, "type1": 1, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99304: probes config.monster(id).starLv
+        json!({ "id": 99304, "name": "星级探测", "category": 4, "type1": 1, "power": 0, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99305: fire attack (type1=4) & 99306: ice attack (type1=10) for 邪风护盾 test
+        json!({ "id": 99305, "name": "测试火攻", "category": 1, "type1": 4, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        json!({ "id": 99306, "name": "测试冰攻", "category": 1, "type1": 10, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        // 99307: fixed 700 damage test attack to trigger 星尘幻盾 / 星辰回转
+        json!({ "id": 99307, "name": "七百重击", "category": 1, "type1": 1, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+        json!({ "id": 99308, "name": "三百轻击", "category": 1, "type1": 1, "power": 100, "anger": 0, "combo": 1, "accuracy": 100, "critical": 0, "priority": 0 }),
+    ]);
+    static_val["buffs"].as_array_mut().unwrap().extend([
+        json!({ "id": 99301, "name": "星尘封印", "elapse": 1, "defaultRound": 3, "maxCount": 0, "maxPoint": 0, "roundMerge": "set", "countMerge": "set", "pointMerge": "add", "valueMerge": "set" }),
+    ]);
+    demo_val["skills"].as_array_mut().unwrap().extend([
+        json!({ "key": "skill:99301", "name": "基准物攻", "effects": [] }),
+        json!({ "key": "skill:99302", "name": "零点物攻", "effects": [
+            { "hook": "onSkillAttr", "args": { "target": "this", "attr": "selfAtkStage", "phase": "modify" }, "code": "changeAttr(nlt, 0);" }
+        ] }),
+        json!({ "key": "skill:99303", "name": "变奏测试", "effects": [
+            { "hook": "onSkillAttr", "args": { "target": "this", "attr": "attackMode", "phase": "modify" }, "code": "changeAttr(set, 1);" }
+        ] }),
+        json!({ "key": "skill:99304", "name": "星级探测", "effects": [
+            { "hook": "onSkillDefault", "args": { "target": "this", "when": "hit" }, "code": "self.vars.selfStar = config.monster(self.monsterId).starLv; self.vars.oppoStar = config.monster(oppo.monsterId).starLv;" }
+        ] }),
+        json!({ "key": "skill:99305", "name": "测试火攻", "effects": [
+            { "hook": "onDamageAttr", "args": { "target": "this", "direction": "dealt", "channel": "attack", "stage": "calculate" }, "code": "changeAttr(final, 200);" }
+        ] }),
+        json!({ "key": "skill:99306", "name": "测试冰攻", "effects": [
+            { "hook": "onDamageAttr", "args": { "target": "this", "direction": "dealt", "channel": "attack", "stage": "calculate" }, "code": "changeAttr(final, 200);" }
+        ] }),
+        json!({ "key": "skill:99307", "name": "七百重击", "effects": [
+            { "hook": "onDamageAttr", "args": { "target": "this", "direction": "dealt", "channel": "attack", "stage": "calculate" }, "code": "changeAttr(final, 700);" }
+        ] }),
+        json!({ "key": "skill:99308", "name": "三百轻击", "effects": [
+            { "hook": "onDamageAttr", "args": { "target": "this", "direction": "dealt", "channel": "attack", "stage": "calculate" }, "code": "changeAttr(final, 300);" }
+        ] }),
+    ]);
+    demo_val["buffs"].as_array_mut().unwrap().extend([
+        json!({ "key": "buff:99301", "name": "星尘封印", "effects": [
+            { "hook": "onPetAttr", "args": { "target": "oppo", "attr": "featureEnabled", "phase": "modify" }, "code": "changeAttr(set, 0);" }
+        ] }),
+    ]);
+    demo_val["features"].as_array_mut().unwrap().extend([
+        json!({ "key": "feature:99301", "name": "测试特性", "tips": "物攻+100 且回合末计数", "effects": [
+            { "hook": "onPetAttr", "args": { "target": "self", "attr": "atk", "phase": "modify" }, "code": "changeAttr(add, 100);" },
+            { "hook": "onRoundEnd", "args": {}, "code": "self.vars.featRounds += 1;" }
+        ] }),
+    ]);
+
+    let (demo_raw, store_raw) = DslConfigStore::from_json_strs(
+        &serde_json::to_string(&demo_val).unwrap(),
+        &serde_json::to_string(&static_val).unwrap(),
+    )
+    .expect("from_json_strs failed");
+    let store = Arc::new(store_raw);
+    let compiled = Arc::new(CompiledWorkspace::compile(&demo_raw).unwrap());
+    assert_eq!(store.monsters.len(), 994, "导入后的可玩非系统精灵应为 994 只");
+    assert_eq!(store.monster(1, None).star_lv, 2);
+    assert_eq!(store.monster(999, None).star_lv, 6);
+
+    // 1. Test selfAtkStage, attackMode, featureEnabled, and config.monster(id).starLv
+    {
+        let setup = BattleSetup {
+            seed: 70001,
+            weather_id: 0,
+            left_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 1, // starLv = 2
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![99301, 99302, 99303, 99304]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(99301),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 999, // starLv = 6
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![99301]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        {
+            let p101 = eng.pet_mut(101).unwrap();
+            p101.init.specific_atk = Some(100);
+            p101.init.specific_spk = Some(400);
+            p101.init.specific_def = Some(200);
+            p101.init.specific_spf = Some(200);
+            p101.init.specific_spd = Some(300);
+            let p201 = eng.pet_mut(201).unwrap();
+            p201.init.specific_atk = Some(200);
+            p201.init.specific_spk = Some(200);
+            p201.init.specific_def = Some(400);
+            p201.init.specific_spf = Some(100);
+            p201.init.specific_spd = Some(100);
+        }
+        eng.invalidate_attr_cache();
+
+        // starLv in DSL
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99304, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "selfStar"), 2);
+        assert_eq!(eng.get_pet_var(101, "oppoStar"), 6);
+
+        // featureEnabled = 1 initially: atk = 100 + 100 = 200, featRounds incremented in round 1
+        assert_eq!(eng.read_pet_attr(101, "featureEnabled").value, 1);
+        assert_eq!(eng.read_pet_attr(101, "atk").value, 200);
+        assert_eq!(eng.get_pet_var(101, "featRounds"), 1);
+
+        // Suppress 101's feature via opponent buff 99301 -> atk drops to 100, onRoundEnd skipped
+        eng.attach_buff(201, 99301, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        assert_eq!(eng.read_pet_attr(101, "featureEnabled").value, 0);
+        assert_eq!(eng.read_pet_attr(101, "atk").value, 100, "featureEnabled=0 必须跳过特性 onPetAttr");
+        eng.submit_round_actions(BattleAction::Pass, BattleAction::Pass).unwrap();
+        assert_eq!(eng.get_pet_var(101, "featRounds"), 1, "featureEnabled=0 必须跳过特性 onRoundEnd");
+        eng.remove_buff(201, 99301);
+        assert_eq!(eng.read_pet_attr(101, "featureEnabled").value, 1);
+        assert_eq!(eng.read_pet_attr(101, "atk").value, 200);
+
+        // selfAtkStage: drop 101 atkStage to -4 -> skill 99302 (selfAtkStage nlt 0) deals much more than 99301
+        eng.pet_mut(101).unwrap().atk_stage = -4;
+        eng.invalidate_attr_cache();
+        assert_eq!(eng.read_skill_attr(101, 99301, "selfAtkStage", true).value, -4);
+        assert_eq!(eng.read_skill_attr(101, 99302, "selfAtkStage", true).value, 0);
+        let vs_stage = eng.get_view_state();
+        let sk99301 = vs_stage.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99301).unwrap();
+        let sk99302 = vs_stage.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99302).unwrap();
+        let prev_99301 = sk99301.damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
+        let prev_99302 = sk99302.damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
+        assert!(prev_99302 > prev_99301 * 2, "无视自身物攻弱化预览 ({}) 应远高于未无视 ({})", prev_99302, prev_99301);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99301, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg_99301 = eng.arena.turn_records.last().unwrap().damage;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99302, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg_99302 = eng.arena.turn_records.last().unwrap().damage;
+        assert!(dmg_99302 > dmg_99301 * 2, "实战 selfAtkStage nlt 0 ({}) 应远高于基准 ({})", dmg_99302, dmg_99301);
+
+        // attackMode = 1: reset atkStage=0; 101 has atk=200/spk=400, 201 has def=400/spf=100
+        // Default physical 99301 uses 200 vs 400 (ratio 0.5); attackMode=1 (99303) uses max(200,400)=400 vs min(400,100)=100 (ratio 4.0 -> 8x!)
+        eng.pet_mut(101).unwrap().atk_stage = 0;
+        eng.invalidate_attr_cache();
+        assert_eq!(eng.read_skill_attr(101, 99303, "attackMode", true).value, 1);
+        let vs_mode = eng.get_view_state();
+        let prev_base = vs_mode.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99301).unwrap()
+            .damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
+        let prev_var = vs_mode.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 99303).unwrap()
+            .damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
+        assert!(prev_var > prev_base * 5, "attackMode=1 独立取最高攻/最低防预览 ({}) 应远高于基准 ({})", prev_var, prev_base);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99301, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg_base = eng.arena.turn_records.last().unwrap().damage;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 99303, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg_var = eng.arena.turn_records.last().unwrap().damage;
+        assert!(dmg_var > dmg_base * 5, "实战 attackMode=1 ({}) 应远高于基准 ({})", dmg_var, dmg_base);
+    }
+
+    // 2. Test authored system-only skills & 7 new buffs from real demo.json
+    {
+        let setup = BattleSetup {
+            seed: 70002,
+            weather_id: 0,
+            left_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(5000),
+                    hp: Some(4000),
+                    normal_skill_ids: Some(vec![12101, 12102, 12390, 11953, 12409, 12995, 17470, 17941]),
+                    ultimate_skill_id: Some(17982),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 2595, // newly imported playable monster (>2500)!
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![99305, 99306, 99307, 99308]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        eng.pet_mut(101).unwrap().init.specific_spd = Some(300);
+        eng.pet_mut(201).unwrap().init.specific_spd = Some(100);
+        eng.invalidate_attr_cache();
+        eng.pet_mut(101).unwrap().anger = 100;
+        eng.pet_mut(201).unwrap().anger = 100;
+
+        // 11953 星徽之怒: 100 normally, 200 when opponent has buff:03044 免疫异常
+        assert_eq!(eng.read_skill_attr(101, 11953, "power", true).value, 100);
+        eng.attach_buff(201, 3044, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        assert_eq!(eng.read_skill_attr(101, 11953, "power", true).value, 200);
+        eng.remove_buff(201, 3044);
+
+        // 12995 爆炎: +20% crit at hp>=50%, +40% crit at hp<50%
+        assert_eq!(eng.read_skill_attr(101, 12995, "criticalRate", true).value, 25); // base 5 + 20
+        eng.pet_mut(101).unwrap().hp = 2000;
+        eng.invalidate_attr_cache();
+        assert_eq!(eng.read_skill_attr(101, 12995, "criticalRate", true).value, 45); // base 5 + 40
+        eng.pet_mut(101).unwrap().hp = 4000;
+        eng.invalidate_attr_cache();
+
+        // 12409 神伊斩: heals 15 normally, 30 when either side has a domain buff (buff:03081)
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 12409, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 4015, "无领域时神伊斩应恢复 15 点体力");
+        eng.attach_buff(201, 3081, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 12409, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 4045, "单方持有领域时神伊斩应恢复 30 点体力");
+        eng.remove_buff(201, 3081);
+
+        // 12101 星尘幻盾 (buff:03451 caps taken hurt at 400 & records actualDamage) + 12102 星尘裁决
+        eng.pet_mut(101).unwrap().hp = 4000;
+        eng.submit_round_actions(
+            BattleAction::Skill { skill_id: 12101, target_pid: 0 },
+            BattleAction::Skill { skill_id: 99307, target_pid: 0 }, // 700 attack damage
+        ).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 3600, "星尘幻盾应将 700 伤害限制为 400");
+        let b3451 = eng.pet(101).unwrap().buffs.iter().find(|b| b.id == 3451 && !b.removed).unwrap();
+        assert_eq!(b3451.value, 400, "星尘幻盾应记录本次受到的 400 点伤害");
+        let hp201_before = eng.pet(201).unwrap().hp;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 12102, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(hp201_before - eng.pet(201).unwrap().hp >= 400, "星尘裁决应附加星尘幻盾储存的 400 点固伤");
+        eng.remove_buff(101, 3451);
+
+        // 12390 星辰回转 (buff:03505 blocks & reflects >600 damage; <=600 passes through)
+        eng.pet_mut(101).unwrap().hp = 4000;
+        eng.pet_mut(201).unwrap().hp = 4000;
+        eng.submit_round_actions(
+            BattleAction::Skill { skill_id: 12390, target_pid: 0 },
+            BattleAction::Skill { skill_id: 99307, target_pid: 0 }, // 700 > 600
+        ).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 4000, "星辰回转应抵挡 >600 的 700 点伤害");
+        assert_eq!(eng.pet(201).unwrap().hp, 3300, "星辰回转应将 700 点伤害反弹给对手");
+        eng.submit_round_actions(
+            BattleAction::Pass,
+            BattleAction::Skill { skill_id: 99308, target_pid: 0 }, // 300 <= 600
+        ).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 3700, "星辰回转不拦截 <=600 的 300 点伤害");
+        eng.remove_buff(101, 3505);
+
+        // 17941 疾空大风车 + buff:04114 邪风护盾 (heals 200, +200 shield, fire -50%, ice +100%)
+        eng.pet_mut(101).unwrap().hp = 3000;
+        eng.pet_mut(101).unwrap().anger = 100;
+        eng.submit_round_actions(
+            BattleAction::Skill { skill_id: 17941, target_pid: 0 },
+            BattleAction::Skill { skill_id: 99305, target_pid: 0 }, // fire 200 -> halved to 100 -> absorbed by 200 shield -> 100 shield left
+        ).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 3200, "疾空大风车回 200 血，200 火攻减半为 100 被护盾全额吸收");
+        assert_eq!(eng.pet(101).unwrap().buffs.iter().find(|b| b.id == 4114 && !b.removed).unwrap().point, 100);
+        eng.submit_round_actions(
+            BattleAction::Pass,
+            BattleAction::Skill { skill_id: 99306, target_pid: 0 }, // ice 200 -> doubled to 400 -> 100 shield absorbs 100 -> 300 HP lost
+        ).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 2900, "冰攻 200 翻倍为 400，剩余 100 护盾抵挡后实损 300 体力");
+
+        // 17470 界王裂元斩: clears opponent boosts & lowers opponent anger to 5
+        eng.pet_mut(201).unwrap().atk_stage = 3;
+        eng.pet_mut(201).unwrap().anger = 80;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 17470, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(201).unwrap().atk_stage, 0);
+        assert!(eng.pet(201).unwrap().anger <= 25, "对手怒气先降至 5，再加受击/回合末怒气");
+
+        // 17982 雷魂地裂破: typeRate floored at 100, sure hit, attaches 麻痹 (buff:00004)
+        eng.pet_mut(201).unwrap().type1 = 13; // 暗影 vs 普通 (typeRate normally 50)
+        eng.pet_mut(201).unwrap().hp = 500000;
+        eng.pet_mut(201).unwrap().mhp = 500000;
+        eng.invalidate_attr_cache();
+        assert_eq!(eng.read_skill_attr(101, 17982, "typeRate", true).value, 100);
+        let vs_17982 = eng.get_view_state();
+        let sk_17982 = vs_17982.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 17982).unwrap();
+        assert_eq!(sk_17982.damage_preview.as_ref().unwrap().hit.mode, "guaranteed");
+        assert_eq!(sk_17982.damage_preview.as_ref().unwrap().hit.rate, NumVal::Int(100));
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 17982, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng.pet(201).unwrap().buffs.iter().any(|b| b.id == 4 && !b.removed), "雷魂地裂破命中应施加麻痹(buff:00004)");
+    }
+
+    // 3. Test system:401 switch anger inheritance (80% normal, 100% with buff:03217 飞旋阵, 80% on faint)
+    {
+        let setup = BattleSetup {
+            seed: 70003,
+            weather_id: 0,
+            left_team: SideSetupInput {
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 1,
+                        mhp: Some(3000),
+                        hp: Some(3000),
+                        normal_skill_ids: Some(vec![10001]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 4,
+                        mhp: Some(3000),
+                        hp: Some(3000),
+                        normal_skill_ids: Some(vec![10011]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 7,
+                        mhp: Some(3000),
+                        hp: Some(3000),
+                        normal_skill_ids: Some(vec![10021]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 4,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10011]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        // Active switch without 飞旋阵: 61 * 80% = 48 (floor), +15 round end = 63; outgoing 101 cleared to 0
+        eng.pet_mut(101).unwrap().anger = 61;
+        eng.submit_round_actions(BattleAction::Switch { to_pid: 102 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().anger, 0, "离场精灵怒气归零");
+        assert_eq!(eng.pet(102).unwrap().entry.anger, 48, "主动换场应继承 80% 怒气 (floor(61*0.8)=48)");
+        assert_eq!(eng.pet(102).unwrap().anger, 63, "48(继承) + 15(回合末) = 63");
+
+        // Active switch WITH buff:03217 飞旋阵: 0% loss -> 100% inherited (75 -> 75 + 15 = 90)
+        eng.pet_mut(102).unwrap().anger = 75;
+        eng.attach_buff(102, 3217, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng.submit_round_actions(BattleAction::Switch { to_pid: 101 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(102).unwrap().anger, 0, "离场精灵怒气归零");
+        assert_eq!(eng.pet(101).unwrap().entry.anger, 75, "持有飞旋阵(buff:03217)主动换场应全额继承 100% 怒气");
+        assert_eq!(eng.pet(101).unwrap().anger, 90, "75(全额继承) + 15(回合末) = 90");
+
+        // Faint replacement: 101 faints with 50 anger -> 103 inherits 80% (40)
+        eng.pet_mut(101).unwrap().anger = 50;
+        eng.change_pet_state(101, "hp", "set", 0.0, 0);
+        assert_eq!(eng.pet(101).unwrap().alive, 0);
+        eng.check_faint_replacements();
+        eng.submit_faint_switch(1, 103).unwrap();
+        assert_eq!(eng.pet(101).unwrap().anger, 0, "阵亡离场精灵怒气归零");
+        assert_eq!(eng.pet(103).unwrap().entry.anger, 40, "阵亡补位同样继承 80% 怒气 (50*0.8=40)");
+        assert_eq!(eng.pet(103).unwrap().anger, 40);
+    }
 }

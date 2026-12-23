@@ -2,7 +2,7 @@ import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, G
 import { BUFF_NAMED_OPTIONS, CHANGE_STATE_NAMED_OPTIONS } from './buff-arguments.js';
 import { HURT_CATEGORIES } from './hurt-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
-import { BUFF_CONFIG_FIELDS, CONFIG_TYPES, ITEM_CONFIG_FIELDS, SKILL_CONFIG_FIELDS } from './config-types.js';
+import { BUFF_CONFIG_FIELDS, CONFIG_TYPES, HAS_TAG_METHOD, ITEM_CONFIG_FIELDS, SKILL_CONFIG_FIELDS } from './config-types.js';
 
 export const PET_STATE_FIELDS = Object.freeze({
   hp: 'hp', anger: 'anger', atk: 'atkStage', def: 'defStage', spk: 'spkStage',
@@ -19,6 +19,8 @@ export const PET_FIELDS = [
   ['evasionRate', '闪避率；读取时触发 onPetAttr(evasionRate)'],
   ['immuneSideEffect', '免疫自身技能负作用（>= 1 生效）；读取时触发 onPetAttr(immuneSideEffect)'],
   ['canSwitch', '是否允许主动换场（1 允许，0 禁止；阵亡补位不受限）；读取时触发 onPetAttr(canSwitch)'],
+  ['canChangeWeather', '是否允许变更天气环境（1 允许，0 锁定；任一在场存活精灵为 0 时阻止天气变更）；读取时触发 onPetAttr(canChangeWeather)'],
+  ['featureEnabled', '精灵特性是否生效（1 生效，0 失效）；读取时触发 onPetAttr(featureEnabled)'],
   ['height', '身高'], ['weight', '体重'],
   ['sex', '精灵性别；petSex:1 表示雌性（数值 1），petSex:2 表示雄性（数值 2）'],
   ['level', '等级'],
@@ -28,6 +30,7 @@ export const PET_FIELDS = [
   ['selectedSkillId', '本回合玩家选择的技能 ID（0 表示未选招），使用 skill: 标记', 'number', 'skill'],
   ['selectedTargetPid', '本回合玩家选择的目标精灵 pid（0 表示未指定）'],
   ['init', '精灵初始体力配置', 'PetInit'],
+  ['entry', '最近一次出场时的快照状态（开局或换入瞬间，只读）', 'PetEntry'],
   ['skills', '当前精灵可用技能列表', 'Skill[]'],
   ['buffs', '当前印记列表', 'Buff[]'],
   ['items', '当前精灵携带的道具列表', 'Item[]'],
@@ -61,6 +64,18 @@ export const PET_INIT_FIELDS = [
   { key: 'character', description: '性格配置 ID', type: 'i32' },
   { key: 'iv', description: '个体值（资质）', type: 'PetStat' },
   { key: 'ev', description: '学习力（努力值）', type: 'PetStat' },
+];
+
+export const PET_ENTRY_FIELDS = [
+  { key: 'hp', description: '出场瞬间体力', type: 'i32' },
+  { key: 'anger', description: '出场瞬间怒气', type: 'i32' },
+  { key: 'atkStage', description: '出场瞬间物攻能力等级', type: 'i32' },
+  { key: 'defStage', description: '出场瞬间物防能力等级', type: 'i32' },
+  { key: 'spkStage', description: '出场瞬间特攻能力等级', type: 'i32' },
+  { key: 'spfStage', description: '出场瞬间特防能力等级', type: 'i32' },
+  { key: 'spdStage', description: '出场瞬间速度能力等级', type: 'i32' },
+  { key: 'accuracyStage', description: '出场瞬间命中能力等级', type: 'i32' },
+  { key: 'evasionStage', description: '出场瞬间闪避能力等级', type: 'i32' },
 ];
 
 export const ARENA_FIELDS = [
@@ -99,6 +114,7 @@ export const CURRENT_TURN_RECORD_FIELDS = [
   ['combo', '连击；-1 未判定，>=0 为数量（仅 onSkillDefault 支持 = 赋值）'],
   ['critical', '暴击；-1 未判定，0 false，>=1 true（仅 onSkillDefault 支持 = 赋值）'],
   ['typeRate', '克制系数，百分比（仅 onSkillDefault 支持 = 赋值）'],
+  ['angerCost', '本轮次行动实际扣除的怒气值（由系统怒气扣除结算）'],
 ].map(([key, description, enumType]) => ({
   key, description, type: 'i32',
   ...(enumType ? { enumType } : {}),
@@ -120,6 +136,7 @@ export const CURRENT_MOVE_RECORD_FIELDS = [
   ['combo', '连击；-1 未判定，>=0 为数量（仅 onSkillDefault 支持 = 赋值）'],
   ['critical', '暴击；-1 未判定，0 false，>=1 true（仅 onSkillDefault 支持 = 赋值）'],
   ['typeRate', '克制系数，百分比（仅 onSkillDefault 支持 = 赋值）'],
+  ['angerCost', '本次行动实际扣除的怒气值（仅首次行动记录）'],
 ].map(([key, description, enumType]) => ({
   key, description, type: 'i32',
   ...(enumType ? { enumType } : {}),
@@ -170,9 +187,11 @@ export const PET_VARS_TYPE = 'PetVars';
 export const isBuffVarsType = type => type === BUFF_VARS_TYPE || type === SKILL_VARS_TYPE || type === PET_VARS_TYPE;
 
 const BUFF_RUNTIME_META_DESC = {
+  elapse: '是否随回合流逝（0 永久，1 每回合 -1；已按 onBuffChange 结算）',
   polarity: '印记性质（1 增益，-1 减益，0 中性；已按系统默认与 onBuffChange 结算）',
   dispellable: '是否可驱散（1 是，0 否；已按系统默认与 onBuffChange 结算）',
   copyable: '是否可复制（1 是，0 否；已按系统默认与 onBuffChange 结算）',
+  shield: '是否为护盾印记（1 是，0 否；已按系统默认与 onBuffChange 结算）',
 };
 export const BUFF_FIELDS = [
   ...BUFF_CONFIG_FIELDS.map(({ nullable, ...field }) =>
@@ -189,20 +208,28 @@ export const BUFF_FIELDS = [
 ];
 
 const SKILL_ATTR_RUNTIME_FIELDS = [
+  { key: 'category', description: '动态技能类别（skillCategory:*）；读取时触发 onSkillAttr(category)', type: 'i32', enumType: 'skillCategory' },
+  { key: 'type1', description: '动态技能属性（petType:*）；读取时触发 onSkillAttr(type1)', type: 'i32', enumType: 'petType' },
   { key: 'enable', description: '技能是否可用（1 可用，0 不可用，如怒气不足或技能被封禁）；读取时触发 onSkillAttr(enable)', type: 'i32' },
   { key: 'power', description: '威力；读取时触发 onSkillAttr(power)', type: 'i32' },
   { key: 'anger', description: '怒气消耗；读取时触发 onSkillAttr(anger)', type: 'i32' },
   { key: 'combo', description: '连击数；读取时触发 onSkillAttr(combo)', type: 'i32' },
+  { key: 'guaranteedCombo', description: '附加必中连击次数（普攻未命中时仍保底命中该次数，命中时叠加到总连击数）；读取时触发 onSkillAttr(guaranteedCombo)', type: 'i32' },
   { key: 'moveCount', description: '本轮次行动次数（默认 1，大于 1 时连续执行多次 Move）；读取时触发 onSkillAttr(moveCount)', type: 'i32' },
   { key: 'priority', description: '先制优先级；读取时触发 onSkillAttr(priority)', type: 'i32' },
   { key: 'critical', description: '必暴判定；读取时触发 onSkillAttr(critical)', type: 'i32' },
   { key: 'criticalRate', description: '暴击率；读取时触发 onSkillAttr(criticalRate)', type: 'i32' },
+  { key: 'criticalDamageRate', description: '暴击伤害倍率百分比（默认 200）；读取时触发 onSkillAttr(criticalDamageRate)', type: 'i32' },
   { key: 'accuracy', description: '必中判定；读取时触发 onSkillAttr(accuracy)', type: 'i32' },
   { key: 'accuracyRate', description: '命中率；读取时触发 onSkillAttr(accuracyRate)', type: 'i32' },
   { key: 'ignoreShield', description: '是否无视护盾；读取时触发 onSkillAttr(ignoreShield)', type: 'i32' },
   { key: 'typeRate', description: '属性克制百分比（默认按属性克制表计算）；读取时触发 onSkillAttr(typeRate)', type: 'i32' },
+  { key: 'selfAtkStage', description: '结算所见自身物攻等级；读取时触发 onSkillAttr(selfAtkStage)', type: 'i32' },
+  { key: 'selfSpkStage', description: '结算所见自身特攻等级；读取时触发 onSkillAttr(selfSpkStage)', type: 'i32' },
   { key: 'oppoDefStage', description: '结算所见对手物防等级；读取时触发 onSkillAttr(oppoDefStage)', type: 'i32' },
   { key: 'oppoSpfStage', description: '结算所见对手特防等级；读取时触发 onSkillAttr(oppoSpfStage)', type: 'i32' },
+  { key: 'oppoEvasionRate', description: '本次技能视角下的对手闪避率百分比（默认 oppo.evasionRate）；读取时触发 onSkillAttr(oppoEvasionRate)', type: 'i32' },
+  { key: 'attackMode', description: '攻防选取模式（0 默认按技能类别，1 无视类型取自身最高攻打对手最低防）；读取时触发 onSkillAttr(attackMode)', type: 'i32' },
 ];
 const skillAttrKeys = new Set(SKILL_ATTR_RUNTIME_FIELDS.map(field => field.key));
 export const SKILL_FIELDS = [
@@ -306,6 +333,7 @@ export const HURT_EVENT_FIELDS = [
   { key: 'critical', type: 'i32', optional: true, description: '本次伤害的暴击判定，正值为暴击，默认 0' },
   { key: 'damage', type: 'i32', description: '最终实际掉血量，只读' },
   { key: 'blocked', type: 'i32', description: '拦截阶段总计抵挡/吸收的伤害量，只读' },
+  { key: 'shieldBlocked', type: 'i32', description: '护盾阶段抵扣的伤害量，只读' },
 ];
 
 const eventSkillContextFields = [
@@ -314,6 +342,8 @@ const eventSkillContextFields = [
     description: '当前技能类别；' + SKILL_CATEGORIES.map(item => item.key + ' ' + item.name).join('、') },
   { key: 'petType', description: '当前技能属性，使用 petType: 标记', type: 'number', enumType: 'petType' },
   { key: 'ultimate', description: '是否为必杀或合体必杀，根据技能类别 80、81 得出', type: 'number' },
+  { key: 'tags', description: '当前技能静态标签列表', type: 'string[]' },
+  HAS_TAG_METHOD,
 ];
 const skillContextFields = [
   ...eventSkillContextFields,
@@ -321,7 +351,7 @@ const skillContextFields = [
 ];
 
 export const VARIABLE_TYPES = {
-  Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, HAS_BUFF_METHOD, ITEM_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS,
+  Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, HAS_BUFF_METHOD, ITEM_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS, PetEntry: PET_ENTRY_FIELDS,
   Skill: SKILL_FIELDS, Buff: BUFF_FIELDS, Item: ITEM_FIELDS, Arena: ARENA_FIELDS,
   AppearedRecord: APPEARED_RECORD_FIELDS, TurnRecord: TURN_RECORD_FIELDS, CurrentTurnRecord: CURRENT_TURN_RECORD_FIELDS, MoveRecord: MOVE_RECORD_FIELDS, CurrentMoveRecord: CURRENT_MOVE_RECORD_FIELDS, EffectSource: EFFECT_SOURCE_FIELDS,
   ...EFFECT_SOURCE_TYPES,
@@ -330,6 +360,7 @@ export const VARIABLE_TYPES = {
     { key: 'source', type: 'Pet', description: '本印记的施加者' },
     ...BUFF_FIELDS.filter(field => field.key !== 'id').map(({ operators, allowed, blocked, ...field }) => field)],
   ...EXTRA_EVENT_TYPES,
+  ActionContext: [...EXTRA_EVENT_TYPES.ActionContext, HAS_TAG_METHOD],
   ...CONFIG_TYPES,
   SkillContext: skillContextFields, EventSkillContext: eventSkillContextFields,
 };

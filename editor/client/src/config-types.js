@@ -17,7 +17,15 @@ export const BUFF_CONFIG_FIELDS = [
   { key: 'polarity', description: '印记性质覆盖（null 系统默认，1 增益，-1 减益，0 中性）', type: 'i32', nullable: true },
   { key: 'dispellable', description: '是否可驱散覆盖（null 系统默认，1 是，0 否）', type: 'i32', nullable: true },
   { key: 'copyable', description: '是否可复制覆盖（null 系统默认，1 是，0 否）', type: 'i32', nullable: true },
+  { key: 'shield', description: '是否护盾覆盖（null 系统默认，1 是，0 否；ID 4000~4999 默认为 1）', type: 'i32', nullable: true },
 ];
+
+export const HAS_TAG_METHOD = {
+  key: 'hasTag', code: 'hasTag', type: 'boolean',
+  description: '判断技能是否包含指定静态标签（如 weakPoint、statusOppo、statusSelf、fist 等）',
+  signature: 'hasTag(tag: string): boolean',
+  params: [{ key: 'tag', type: 'default', options: [] }],
+};
 
 export const SKILL_CONFIG_FIELDS = [
   { key: 'id', description: '技能 ID，使用 skill: 标记', type: 'i32', enumType: 'skill' },
@@ -30,11 +38,15 @@ export const SKILL_CONFIG_FIELDS = [
   { key: 'accuracy', description: '基础命中率', type: 'i32' },
   { key: 'critical', description: '基础暴击率', type: 'i32' },
   { key: 'priority', description: '基础先制优先级', type: 'i32' },
+  { key: 'tags', description: '技能静态标签列表', type: 'string[]' },
+  HAS_TAG_METHOD,
 ];
 
 export const MONSTER_CONFIG_FIELDS = [
   { key: 'id', description: '精灵形态配置 ID', type: 'i32' },
   { key: 'name', description: '精灵名称', type: 'string' },
+  { key: 'numbersId', description: '精灵图鉴/族群编号（同进化链共享，0 表示未配置）', type: 'i32' },
+  { key: 'starLv', description: '精灵星级（1~6，0 表示未配置）', type: 'i32' },
   { key: 'evolveFrom', description: '进化自（前向进化形态 ID，0 表示初始形态）', type: 'i32' },
   { key: 'type1', description: '主属性，使用 petType: 标记', type: 'i32', enumType: 'petType' },
   { key: 'type2', description: '副属性，使用 petType: 标记', type: 'i32', enumType: 'petType' },
@@ -123,10 +135,13 @@ export const CONFIG_TYPES = {
 };
 
 const renderFields = fields => fields
-  .filter(field => !field.params)
-  .map(({ key, description, type, optional, nullable }) =>
-    `    readonly ${key}${optional ? '?' : ''}: ${type.replace(/\bnumber\b/g, 'i32')}${nullable ? ' | null' : ''}; // ${description}`)
+  .map(({ key, description, type, optional, nullable, params, signature }) =>
+    params && signature
+      ? `    readonly ${signature}; // ${description}`
+      : `    readonly ${key}${optional ? '?' : ''}: ${type.replace(/\bnumber\b/g, 'i32')}${nullable ? ' | null' : ''}; // ${description}`)
   .join('\n');
+
+const renderNonMethodFields = fields => renderFields(fields.filter(field => !field.params));
 
 export const CONFIG_TS = `// 全局只读静态配置，与单场战斗的动态状态 arena 分离
 // 所有字段与查询方法均为只读，跨战斗共享同一份配置数据
@@ -155,7 +170,7 @@ ${renderFields(ITEM_CONFIG_FIELDS)}
 }
 
 export interface Config {
-${renderFields(CONFIG_FIELDS)}
+${renderNonMethodFields(CONFIG_FIELDS)}
 
 ${CONFIG_METHODS.map(method => `    readonly ${method.signature}; // ${method.description}`).join('\n')}
 }

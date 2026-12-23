@@ -59,6 +59,12 @@ const copyableOptions = [
   { value: '0', label: '0 · 不可复制' },
 ];
 
+const shieldOptions = [
+  { value: '', label: '系统默认' },
+  { value: '1', label: '1 · 护盾' },
+  { value: '0', label: '0 · 非护盾' },
+];
+
 function selectStrInput(options, current, onChange) {
   const el = h('select', { class: 'input' }, options.map((opt) =>
     h('option', { value: opt.value, text: opt.label, selected: String(opt.value) === String(current) })));
@@ -85,9 +91,14 @@ function itemLabel(kind, item) {
 
 function itemSub(kind, item, cfg = null) {
   if (kind === 'typeRates') return `${item.rate}%`;
-  if (kind === 'skills') return `ID ${item.id} · ${skillCategoryName(item.category)} · ${petTypeName(item.type1)} · 威力${item.power}`;
+  if (kind === 'skills') {
+    const base = `ID ${item.id} · ${skillCategoryName(item.category)} · ${petTypeName(item.type1)} · 威力${item.power}`;
+    return Array.isArray(item.tags) && item.tags.length ? `${base} · [${item.tags.join(',')}]` : base;
+  }
   if (kind === 'monsters') {
-    const parts = [`ID ${item.id}`, `${petTypeName(item.type1)}${item.type2 ? '/' + petTypeName(item.type2) : ''}`, `HP ${item.hp}`];
+    const parts = [`ID ${item.id}`];
+    if (item.numbersId > 0) parts.push(`图鉴#${item.numbersId}`);
+    parts.push(`${petTypeName(item.type1)}${item.type2 ? '/' + petTypeName(item.type2) : ''}`, `HP ${item.hp}`);
     if (item.evolveFrom > 0) {
       const pre = cfg?.monsters?.find((m) => m.id === item.evolveFrom);
       parts.push(`进化自 ${pre ? pre.name : `#${item.evolveFrom}`}`);
@@ -119,6 +130,8 @@ function itemSub(kind, item, cfg = null) {
     else if (item.dispellable === 0) metas.push('不可驱散');
     if (item.copyable === 1) metas.push('可复制');
     else if (item.copyable === 0) metas.push('不可复制');
+    if (item.shield === 1) metas.push('护盾');
+    else if (item.shield === 0) metas.push('非护盾');
     if (metas.length) parts.push(metas.join('/'));
     return parts.join(' · ');
   }
@@ -234,6 +247,8 @@ function buildForm(kind, draft, cfg = {}) {
     grid.append(
       field('形态 ID', idInput),
       field('精灵名称', nameInput),
+      field('图鉴编号 (numbersId)', num('numbersId'), '同进化链共享族群编号，0 表示未配置'),
+      field('星级 (starLv)', num('starLv'), '精灵星级（1~6，0 表示未配置）'),
       evolveField,
       field('主属性 (type1)', selectInput(petTypeOptions, draft.type1, (v) => { draft.type1 = v; })),
       field('副属性 (type2)', selectInput([{ value: 0, label: '0 · 无' }, ...petTypeOptions], draft.type2, (v) => { draft.type2 = v; })),
@@ -380,6 +395,12 @@ function buildForm(kind, draft, cfg = {}) {
   }
 
   if (kind === 'skills') {
+    const tagsInput = textInput(Array.isArray(draft.tags) ? draft.tags.join(', ') : '', (v) => {
+      const parsed = v.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+      if (parsed.length) draft.tags = [...new Set(parsed)];
+      else delete draft.tags;
+    });
+    tagsInput.placeholder = '如 weakPoint, statusOppo, fist';
     grid.append(
       field('技能 ID', num('id')),
       field('技能名称', textInput(draft.name, (v) => { draft.name = v; })),
@@ -391,6 +412,7 @@ function buildForm(kind, draft, cfg = {}) {
       field('基础命中率 (accuracy)', num('accuracy')),
       field('基础暴击率 (critical)', num('critical')),
       field('基础先制优先级 (priority)', num('priority', { signed: true })),
+      field('静态标签 (tags)', tagsInput, '逗号或空格分隔；DSL 中用 hasTag("...") 判断'),
     );
     return grid;
   }
@@ -429,9 +451,18 @@ function buildForm(kind, draft, cfg = {}) {
       }),
       ' ',
     );
+    const shieldField = field(
+      '是否护盾 (shield)',
+      selectNullableIntInput(shieldOptions, draft.shield, (v) => {
+        if (v === null) delete draft.shield;
+        else draft.shield = v;
+      }),
+      ' ',
+    );
     const polarityHint = polarityField.querySelector('.hint');
     const dispellableHint = dispellableField.querySelector('.hint');
     const copyableHint = copyableField.querySelector('.hint');
+    const shieldHint = shieldField.querySelector('.hint');
 
     const syncMetaHints = () => {
       const id = Number(draft.id || 0);
@@ -439,9 +470,11 @@ function buildForm(kind, draft, cfg = {}) {
       const defPol = id >= 1 && id <= 1999 ? '减益(-1)' : '中性(0)';
       const defDispel = elapse > 0 && id < 20000 ? '可驱散(1)' : '不可驱散(0)';
       const defCopy = elapse > 0 && id >= 2000 && id < 20000 ? '可复制(1)' : '不可复制(0)';
+      const defShield = id >= 4000 && id <= 4999 ? '护盾(1)' : '非护盾(0)';
       if (polarityHint) polarityHint.textContent = `选「系统默认」时：当前默认 ${defPol}（ID 1~1999 为减益，其余中性）`;
       if (dispellableHint) dispellableHint.textContent = `选「系统默认」时：当前默认 ${defDispel}（回合类且 ID < 20000 可驱散）`;
       if (copyableHint) copyableHint.textContent = `选「系统默认」时：当前默认 ${defCopy}（回合类且 ID 2000~19999 可复制）`;
+      if (shieldHint) shieldHint.textContent = `选「系统默认」时：当前默认 ${defShield}（ID 4000~4999 为护盾）`;
     };
 
     const syncElapseState = () => {
@@ -492,6 +525,7 @@ function buildForm(kind, draft, cfg = {}) {
       polarityField,
       dispellableField,
       copyableField,
+      shieldField,
     );
     return grid;
   }

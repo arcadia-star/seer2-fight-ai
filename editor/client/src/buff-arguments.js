@@ -1,5 +1,5 @@
 import { codeCalls, maskNonCode } from './code-syntax.js';
-import { STATE_CHANGE_OPTIONS } from './event-types.js';
+import { STATE_ATTR_OPTIONS, STATE_CHANGE_OPTIONS } from './event-types.js';
 
 export const BUFF_MERGE_OP_VALUES = Object.freeze(['set', 'add', 'nlt']);
 export const BUFF_NAMED_OPTIONS = {
@@ -8,7 +8,7 @@ export const BUFF_NAMED_OPTIONS = {
 };
 export const CHANGE_STATE_NAMED_OPTIONS = Object.freeze(['sideEffect', 'transferred']);
 export const CHANGE_ATTR_NAMED_OPTIONS = Object.freeze(['value', 'lazy', 'preview', 'condition', 'description', 'sideEffect']);
-export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield', 'sideEffect', 'nonLethal', 'split']);
+export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield', 'sideEffect', 'nonLethal', 'split', 'typeRate']);
 const hasValue = raw => Boolean(raw?.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '').trim());
 
 function namedBuffMethod(call, mask) {
@@ -83,9 +83,9 @@ export function changeStateMethodArguments(call) {
   const opLit = checkPos(opArg, '第 2 个操作类型');
   checkPos(amountArg, '第 3 个数值');
 
-  if (attrLit && !/^\$|\{\{/.test(attrLit) && /^[A-Za-z_]\w*$/.test(attrLit) && !STATE_CHANGE_OPTIONS.attr.includes(attrLit)) {
+  if (attrLit && !/^\$|\{\{/.test(attrLit) && /^[A-Za-z_]\w*$/.test(attrLit) && !STATE_ATTR_OPTIONS.includes(attrLit)) {
     issues.push({ index: attrArg.start, length: attrArg.raw.length || 1,
-      message: `changeState 不支持状态属性「${attrLit}」，仅支持 ${STATE_CHANGE_OPTIONS.attr.join(' / ')}` });
+      message: `changeState 不支持状态属性「${attrLit}」，仅支持 ${STATE_ATTR_OPTIONS.join(' / ')}` });
   }
   if (opLit && !/^\$|\{\{/.test(opLit) && /^[A-Za-z_]\w*$/.test(opLit) && !STATE_CHANGE_OPTIONS.op.includes(opLit)) {
     issues.push({ index: opArg.start, length: opArg.raw.length || 1,

@@ -51,7 +51,7 @@ const hurtSchema = VARIABLES_TS.match(/export interface HurtEvent \{([\s\S]*?)\n
 assert.match(hurtSchema, /readonly damage: i32;/);
 assert.match(hurtSchema, /readonly blocked: i32;/);
 assert.doesNotMatch(hurtSchema, /#\[op/);
-assert.deepEqual(HURT_EVENT_FIELDS.map(field => field.key), ['targetPid', 'sourcePid', 'sourceBuffId', 'channel', 'category', 'petTypes', 'critical', 'damage', 'blocked']);
+assert.deepEqual(HURT_EVENT_FIELDS.map(field => field.key), ['targetPid', 'sourcePid', 'sourceBuffId', 'channel', 'category', 'petTypes', 'critical', 'damage', 'blocked', 'shieldBlocked']);
 assert.deepEqual(new Set(labels('eventDamage.')), new Set(EVENT_DAMAGE_FIELDS.map(field => field.key)));
 assert.ok(labels('eventD').includes('eventDamage'));
 assert.deepEqual(new Set(labels('eventDamage.category == ')), new Set(HURT_CATEGORIES.map(item => item.key)));

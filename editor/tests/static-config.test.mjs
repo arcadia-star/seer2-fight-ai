@@ -7,9 +7,9 @@ const raw = JSON.parse(rawText);
 
 const store = createStaticStore(raw);
 const stats = store.stats();
-assert.equal(stats.monsters, 160);
-assert.equal(stats.skills, 1100);
-assert.equal(stats.buffs, 238);
+assert.equal(stats.monsters, 994);
+assert.equal(stats.skills, 8658);
+assert.equal(stats.buffs, 245);
 assert.equal(stats.characters, 25);
 assert.equal(stats.items, 193);
 assert.equal(store.config.items[0].id, 700001);
@@ -109,21 +109,52 @@ assert.throws(() => metaStore.importJson(JSON.stringify({
 // Monster evolveFrom enforces strictly smaller ID (< id) and defaults to 0
 const normalizedMonsters = normalizeStaticConfig({
   monsters: [
-    { id: 1, name: '初阶', evolveFrom: 1, moveIds: [10001, 10001] },
-    { id: 2, name: '二阶', evolveFrom: 1, moveIds: [10005] },
+    { id: 1, name: '初阶', numbersId: 1, starLv: 2, evolveFrom: 1, moveIds: [10001, 10001] },
+    { id: 2, name: '二阶', numbersId: 1, evolveFrom: 1, moveIds: [10005] },
     { id: 3, name: '异常', evolveFrom: 99, moveIds: [10009] },
   ],
 }).monsters;
 assert.equal(normalizedMonsters[0].evolveFrom, 0);
+assert.equal(normalizedMonsters[0].numbersId, 1);
+assert.equal(normalizedMonsters[0].starLv, 2);
 assert.deepEqual(normalizedMonsters[0].moveIds, [10001]);
 assert.equal(normalizedMonsters[1].evolveFrom, 1);
+assert.equal(normalizedMonsters[1].numbersId, 1);
+assert.equal('starLv' in normalizedMonsters[1], false);
 assert.equal(normalizedMonsters[2].evolveFrom, 0);
+assert.equal('numbersId' in normalizedMonsters[2], false);
+
+// Buff shield override & Skill tags normalization and validation
+const normalizedShieldAndTags = normalizeStaticConfig({
+  buffs: [
+    { id: 9903, name: '默认盾', elapse: 1, defaultRound: 3, shield: null },
+    { id: 9904, name: '自定义盾', elapse: 1, defaultRound: 3, shield: 1 },
+  ],
+  skills: [
+    { id: 99001, name: '标签技能', category: 1, type1: 1, power: 80, anger: 15, combo: 1, accuracy: 100, critical: 5, priority: 0, tags: ['weakPoint', ' weakPoint ', ''] },
+    { id: 99002, name: '无标签技能', category: 1, type1: 1, power: 60, anger: 10, combo: 1, accuracy: 100, critical: 5, priority: 0, tags: [] },
+  ],
+});
+assert.equal('shield' in normalizedShieldAndTags.buffs[0], false);
+assert.equal(normalizedShieldAndTags.buffs[1].shield, 1);
+assert.deepEqual(normalizedShieldAndTags.skills[0].tags, ['weakPoint']);
+assert.equal('tags' in normalizedShieldAndTags.skills[1], false);
+assert.throws(() => metaStore.importJson(JSON.stringify({
+  ...raw,
+  buffs: [{ ...raw.buffs[0], shield: 2 }],
+}), { save: false }));
+assert.throws(() => metaStore.importJson(JSON.stringify({
+  ...raw,
+  skills: [{ ...raw.skills[0], tags: [''] }],
+}), { save: false }));
 assert.equal(store.config.monsters.find((m) => m.id === 3)?.evolveFrom, 2);
 assert.equal(store.config.monsters.find((m) => m.id === 157)?.evolveFrom, 156);
 const yuesefu = store.config.monsters.find((m) => m.id === 999);
 assert.equal(yuesefu?.name, '约瑟王');
 assert.equal(yuesefu?.type1, 19);
+assert.equal(yuesefu?.starLv, 6);
 assert.equal(yuesefu?.moveIds.length, 21);
+assert.equal(store.config.monsters.find((m) => m.id === 1)?.starLv, 2);
 const wangquan = store.config.buffs.find((b) => b.id === 11474);
 assert.deepEqual([wangquan?.polarity, wangquan?.dispellable, wangquan?.copyable], [1, 0, 0]);
 assert.equal(store.config.typeRates.find((r) => r.atkType === 19 && r.defType === 3)?.rate, 125);

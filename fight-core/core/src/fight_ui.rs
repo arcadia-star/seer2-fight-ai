@@ -18,16 +18,22 @@ const SKILL_DISPLAY_ATTRS: &[&str] = &[
     "power",
     "anger",
     "combo",
+    "guaranteedCombo",
     "moveCount",
     "priority",
     "critical",
     "criticalRate",
+    "criticalDamageRate",
     "accuracy",
     "accuracyRate",
     "ignoreShield",
+    "selfAtkStage",
+    "selfSpkStage",
     "oppoDefStage",
     "oppoSpfStage",
+    "oppoEvasionRate",
     "typeRate",
+    "attackMode",
 ];
 
 const PET_COMBAT_ATTRS: &[&str] = &["atk", "def", "spk", "spf", "spd", "evasionRate"];
@@ -55,6 +61,8 @@ pub fn pet_type_name(id: i32) -> String {
         19 => "精灵王".to_string(),
         20 => "上古".to_string(),
         21 => "圣灵".to_string(),
+        22 => "神迹".to_string(),
+        23 => "神盾".to_string(),
         _ => format!("属性{}", id),
     }
 }
@@ -122,6 +130,9 @@ fn format_attr_value(attr_key: &str, value: i32, suffix: &str) -> String {
         }
         "sex" => pet_sex_name(value).to_string(),
         "canSwitch" => (if value > 0 { "允许" } else { "禁止" }).to_string(),
+        "canChangeWeather" => (if value > 0 { "允许" } else { "锁定" }).to_string(),
+        "featureEnabled" => (if value > 0 { "生效" } else { "失效" }).to_string(),
+        "attackMode" => (if value == 1 { "高攻对低防" } else { "默认" }).to_string(),
         _ => format!("{}{}", value, suffix),
     }
 }

@@ -130,6 +130,8 @@ const runtime = {
     vm.runInNewContext(lowerBuffMethodCalls(skillCode(11245)), context);
     return combo;
   },
+  guaranteedCombo: 0,
+  oppoEvasionRate: 0,
   get accuracy() {
     let accuracy = 0;
     installSkillAttr(context, { apply: (op, n) => { accuracy += n; } });
@@ -166,8 +168,8 @@ const dmgCtx = {
   arena: { currentTurnRecord: { combo: 3, typeRate: -1, critical: -1 } },
   currentAction: { id: 10001, category: 1, combo: 1 },
   self: {
-    atk: 100, spk: 100, level: 100, type1: 1, type2: 0,
-    skill: () => ({ type1: 1, power: 100, typeRate: 100, oppoDefStage: 0, oppoSpfStage: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }),
+    atk: 100, spk: 100, atkStage: 0, spkStage: 0, level: 100, type1: 1, type2: 0,
+    skill: () => ({ type1: 1, power: 100, typeRate: 100, selfAtkStage: 0, selfSpkStage: 0, oppoDefStage: 0, oppoSpfStage: 0, attackMode: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }),
   },
   oppo: { def: 100, spf: 100, defStage: 0, spfStage: 0, type1: 2, type2: 0 },
   config: { typeRate: () => 100 },
@@ -176,15 +178,17 @@ const dmgCtx = {
   attack: 'attack',
   dealHurt: (...args) => { hurtArgs = args; },
 };
-vm.runInNewContext(dmgCode.replace(/\bskillCategory:(\d+)/g, '$1').replace(/\b(?:critical|ignoreShield)\s*=\s*/g, ''), dmgCtx);
+const dmgLowered = lowerBuffMethodCalls(dmgCode).replace(/\bskillCategory:(\d+)/g, '$1');
+vm.runInNewContext(dmgLowered, dmgCtx);
 assert.ok(hurtArgs && hurtArgs[2] > 300, 'system:704 should execute 3 hits using record.combo');
+assert.equal(hurtArgs?.[4]?.typeRate, 100, 'system:704 passes resolved typeRate to dealHurt');
 
 // system:704 applies min 1 damage per hit when typeRate > 0, and skips dealHurt when typeRate == 0.
 let minHurt = null;
-vm.runInNewContext(dmgCode.replace(/\bskillCategory:(\d+)/g, '$1').replace(/\b(?:critical|ignoreShield)\s*=\s*/g, ''), {
+vm.runInNewContext(dmgLowered, {
   ...dmgCtx,
   arena: { currentTurnRecord: { combo: 2, typeRate: -1, critical: -1 } },
-  self: { ...dmgCtx.self, atk: 1, level: 1, skill: () => ({ type1: 1, power: 1, typeRate: 50, oppoDefStage: 0, oppoSpfStage: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }) },
+  self: { ...dmgCtx.self, atk: 1, level: 1, skill: () => ({ type1: 1, power: 1, typeRate: 50, selfAtkStage: 0, selfSpkStage: 0, oppoDefStage: 0, oppoSpfStage: 0, attackMode: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }) },
   oppo: { ...dmgCtx.oppo, def: 99999 },
   config: { typeRate: () => 50 },
   dealHurt: (...args) => { minHurt = args; },
@@ -192,10 +196,10 @@ vm.runInNewContext(dmgCode.replace(/\bskillCategory:(\d+)/g, '$1').replace(/\b(?
 assert.equal(minHurt?.[2], 2, 'system:704 guarantees at least 1 damage per hit when not immune');
 
 let immuneHurt = null;
-vm.runInNewContext(dmgCode.replace(/\bskillCategory:(\d+)/g, '$1').replace(/\b(?:critical|ignoreShield)\s*=\s*/g, ''), {
+vm.runInNewContext(dmgLowered, {
   ...dmgCtx,
   arena: { currentTurnRecord: { combo: 2, typeRate: -1, critical: -1 } },
-  self: { ...dmgCtx.self, skill: () => ({ type1: 1, power: 100, typeRate: 0, oppoDefStage: 0, oppoSpfStage: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }) },
+  self: { ...dmgCtx.self, skill: () => ({ type1: 1, power: 100, typeRate: 0, selfAtkStage: 0, selfSpkStage: 0, oppoDefStage: 0, oppoSpfStage: 0, attackMode: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }) },
   config: { typeRate: () => 0 },
   dealHurt: (...args) => { immuneHurt = args; },
 });

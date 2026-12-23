@@ -53,9 +53,9 @@ for (const target of ['self', 'oppo']) {
 assert.deepEqual(Object.keys(PET_STATE_FIELDS).sort(), ['hp', 'anger', 'atk', 'def', 'spk', 'spf', 'spd', 'hit', 'eva'].sort());
 assert.deepEqual(PET_FIELDS.filter(field => field.operators).map(field => field.key).sort(), [...Object.values(PET_STATE_FIELDS), 'mhp', 'alive'].sort());
 const monsterIdIndex = PET_FIELDS.findIndex(field => field.key === 'monsterId');
-assert.deepEqual(PET_FIELDS.slice(monsterIdIndex + 1, monsterIdIndex + 13).map(field => field.key), ['selectedSkillId', 'selectedTargetPid', 'init', 'skills', 'buffs', 'items', 'emblems', 'vars', 'alive', 'hp', 'mhp', 'anger']);
+assert.deepEqual(PET_FIELDS.slice(monsterIdIndex + 1, monsterIdIndex + 14).map(field => field.key), ['selectedSkillId', 'selectedTargetPid', 'init', 'entry', 'skills', 'buffs', 'items', 'emblems', 'vars', 'alive', 'hp', 'mhp', 'anger']);
 const petSchema=VARIABLES_TS.match(/export interface Pet \{([\s\S]*?)\n\}/)[1];
-assert.match(petSchema, /readonly monsterId: i32;[^\n]*\n    readonly selectedSkillId: i32;[^\n]*\n    readonly selectedTargetPid: i32;[^\n]*\n    readonly init: PetInit;[^\n]*\n    readonly skills: Skill\[\];[^\n]*\n    readonly skill\(skillId: i32\): Skill;[^\n]*\n    readonly buffs: Buff\[\];[^\n]*\n(?:    \/\/[^\n]*\n)*    readonly buff\(buffId: i32\): Buff;[^\n]*\n    readonly hasBuff\(buffId: i32\): boolean;[^\n]*\n    readonly items: Item\[\];[^\n]*\n    readonly item\(itemId: i32\): Item;[^\n]*\n    readonly emblems: i32\[\];[^\n]*\n    readonly hasEmblem\(emblemId: i32\): boolean;[^\n]*\n\n    readonly vars: PetVars;[^\n]*\n\n    #\[op\(set\)\]\n    alive: i32;/);
+assert.match(petSchema, /readonly monsterId: i32;[^\n]*\n    readonly selectedSkillId: i32;[^\n]*\n    readonly selectedTargetPid: i32;[^\n]*\n    readonly init: PetInit;[^\n]*\n    readonly entry: PetEntry;[^\n]*\n    readonly skills: Skill\[\];[^\n]*\n    readonly skill\(skillId: i32\): Skill;[^\n]*\n    readonly buffs: Buff\[\];[^\n]*\n(?:    \/\/[^\n]*\n)*    readonly buff\(buffId: i32\): Buff;[^\n]*\n    readonly hasBuff\(buffId: i32\): boolean;[^\n]*\n    readonly items: Item\[\];[^\n]*\n    readonly item\(itemId: i32\): Item;[^\n]*\n    readonly emblems: i32\[\];[^\n]*\n    readonly hasEmblem\(emblemId: i32\): boolean;[^\n]*\n\n    readonly vars: PetVars;[^\n]*\n\n    #\[op\(set\)\]\n    alive: i32;/);
 assert.deepEqual(petSchema.split('\n').filter(line => /^    (?:readonly (?:skill|buff|hasBuff|item|hasEmblem)|attachBuff|consumeBuff|removeBuff|changeState)\(/.test(line)), [
   '    readonly skill(skillId: i32): Skill; // 查询技能',
   '    readonly buff(buffId: i32): Buff; // 查询印记',
@@ -88,6 +88,18 @@ assert.deepEqual(check('const d = oppo.changeState(anger, sub, 10); self.anger +
 assert.deepEqual(check('self.changeState(atk, sub, 1, sideEffect = 1);'), []);
 assert.deepEqual(check('oppo.changeState(atk, sub, 1, transferred = 1);'), []);
 assert.deepEqual(check('self.attachBuff(buff:03001, value = 10, sideEffect = 1);'), []);
+assert.match(VARIABLES_TS, /export interface PetEntry \{/);
+assert.deepEqual(check('const h = self.entry.hp; const s = self.entry.atkStage;'), []);
+assert.ok(check('self.entry.hp = 100;').some(item => item.message.includes('只读')));
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: { target: 'self', attr: 'atk', phase: 'post' }, code: 'changeAttr(nlt, value = () => self.spk);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onStateChange', args: { target: 'self', attr: 'anyStage', op: 'add', phase: 'after' }, code: 'oppo.changeState(eventStateChange.attr, add, eventStateChange.amount, transferred = 1);' })), []);
+assert.ok(check('oppo.changeState(anyStage, add, 1);').some(item => item.severity === 'error'));
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetChange', args: { target: 'self', when: 'in', reason: 'switch' }, code: 'if (eventPetChange.prev != null && eventPetChange.prev.type1 == petType:4) { self.atkStage += 1; }' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'self', attr: 'guaranteedCombo', phase: 'modify' }, code: 'changeAttr(add, 1);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'self', attr: 'oppoEvasionRate', phase: 'modify' }, code: 'changeAttr(add, 15);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'this', attr: 'type1', phase: 'modify' }, code: 'changeAttr(set, petType:22);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'this', attr: 'category', phase: 'modify' }, code: 'changeAttr(set, skillCategory:2);' })), []);
+assert.deepEqual(check('dealHurt(self, oppo, 100, attack, typeRate = 200);'), []);
 assert.deepEqual(check('dealHurt(self, self, 20, recoil, sideEffect = 1, nonLethal = 1);'), []);
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'this', attr: 'power' },
   code: 'changeAttr(sub, 10, sideEffect = 1);' })), []);
@@ -97,6 +109,20 @@ assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: 
   code: 'changeAttr(add, 1);' })), []);
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: { target: 'oppo', attr: 'canSwitch' },
   code: 'changeAttr(set, 0);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: { target: 'oppo', attr: 'featureEnabled' },
+  code: 'changeAttr(set, 0);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'this', attr: 'selfAtkStage' },
+  code: 'changeAttr(nlt, 0);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'this', attr: 'selfSpkStage' },
+  code: 'changeAttr(nlt, 0);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'this', attr: 'attackMode' },
+  code: 'changeAttr(set, 1);' })), []);
+assert.deepEqual(check('const star = config.monster(self.monsterId).starLv; if (self.featureEnabled > 0 && star >= 5) { self.hp += star; }'), []);
+assert.match(VARIABLES_TS, /readonly featureEnabled: i32;/);
+assert.match(VARIABLES_TS, /readonly selfAtkStage: i32;/);
+assert.match(VARIABLES_TS, /readonly selfSpkStage: i32;/);
+assert.match(VARIABLES_TS, /readonly attackMode: i32;/);
+assert.match(CONFIG_TS, /readonly starLv: i32;/);
 assert.ok(labels('self.attachBuff(buff:03001, ').includes('sideEffect'));
 assert.ok(labels('dealHurt(self, self, 10, recoil, ').includes('sideEffect'));
 assert.ok(labels('dealHurt(self, self, 10, recoil, ').includes('nonLethal'));
@@ -161,19 +187,19 @@ const completeAt = marked => {
 const labelsAt = marked => completeAt(marked).map(item => item.label);
 const loop = body => `for (const pet of arena.fightingPets) {\n${body}\n}`;
 assert.deepEqual(new Set(labelsAt(loop('pet.|'))), new Set(petFields));
-assert.deepEqual(labelsAt(loop('if (pet.alive > 0) { pet.ang| }')), ['anger', 'changeState']);
+assert.deepEqual(labelsAt(loop('if (pet.alive > 0) { pet.ang| }')), ['anger', 'canChangeWeather', 'changeState']);
 assert.equal(completeAt(loop('pe|')).find(item => item.label === 'pet').detail, 'pet: Pet');
 assert.deepEqual(labelsAt('for (let fighter of arena.fightingPets) { fighter.hp| }'), ['hp', 'mhp']);
-assert.deepEqual(labelsAt('for (const pet of arena.fightingPets) {\npet.ang|'), ['anger', 'changeState'], '支持未写完的循环体');
+assert.deepEqual(labelsAt('for (const pet of arena.fightingPets) {\npet.ang|'), ['anger', 'canChangeWeather', 'changeState'], '支持未写完的循环体');
 assert.deepEqual(labelsAt(loop('') + '\npet.|'), [], '循环变量不会泄漏到循环之后');
 assert.deepEqual(labelsAt('pet.|\n' + loop('')), [], '循环变量不会泄漏到循环之前');
 assert.deepEqual(labelsAt('for (const pet of arena.fightingPets) pet.hp += 1;\npet.|'), []);
 assert.deepEqual(labelsAt('for (const pet of arena.fightingPets) pet.hp| += 1;'), ['hp', 'mhp']);
 assert.deepEqual(labelsAt(loop('{ let pet = 1; pet.| }')), [], '内层同名变量遮蔽精灵类型');
-assert.deepEqual(labelsAt(loop('{ let pet = 1; }\npet.ang|')), ['anger', 'changeState'], '离开内层作用域后恢复精灵类型');
+assert.deepEqual(labelsAt(loop('{ let pet = 1; }\npet.ang|')), ['anger', 'canChangeWeather', 'changeState'], '离开内层作用域后恢复精灵类型');
 assert.deepEqual(labelsAt(loop('for (const pet of unknownPets) { pet.| }')), [], '未知集合不推断为精灵');
 assert.deepEqual(labelsAt(loop('for (const other of arena.fightingPets) { pet.hp| }')), ['hp', 'mhp']);
-assert.deepEqual(labelsAt('const pets = arena.fightingPets;\nfor (const pet of pets) { pet.ang| }'), ['anger', 'changeState']);
+assert.deepEqual(labelsAt('const pets = arena.fightingPets;\nfor (const pet of pets) { pet.ang| }'), ['anger', 'canChangeWeather', 'changeState']);
 assert.deepEqual(labelsAt('const pet = self;\npet.hp|'), ['hp', 'mhp']);
 for (const fake of ['// for (const pet of arena.fightingPets) {', '/* for (const pet of arena.fightingPets) { */',
   '"for (const pet of arena.fightingPets) {"']) {
@@ -213,7 +239,7 @@ assert.ok(check('self.items[0].id = 1').some(item => item.message.includes('只�
 for (const field of ['round', 'count', 'point', 'value']) assert.match(VARIABLES_TS,
   new RegExp('#\\[op\\(set, add, sub, mul\\)\\]\\n    '+field+': i32;'));
 const buffSchema = VARIABLES_TS.match(/export interface Buff \{([\s\S]*?)\n\}/)[1];
-assert.match(buffSchema, /readonly valueMerge: BuffMergeOp;[^\n]*\n    readonly polarity: i32;[^\n]*\n    readonly dispellable: i32;[^\n]*\n    readonly copyable: i32;[^\n]*\n    readonly vars: BuffVars;[^\n]*\n\n    #\[op\(set, add, sub, mul\)\]\n    round: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    count: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    point: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    value: i32;/, 'Buff 只读字段在前，空行分隔，可写字段按 round/count/point/value 排列');
+assert.match(buffSchema, /readonly valueMerge: BuffMergeOp;[^\n]*\n    readonly polarity: i32;[^\n]*\n    readonly dispellable: i32;[^\n]*\n    readonly copyable: i32;[^\n]*\n    readonly shield: i32;[^\n]*\n    readonly vars: BuffVars;[^\n]*\n\n    #\[op\(set, add, sub, mul\)\]\n    round: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    count: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    point: i32;[^\n]*\n    #\[op\(set, add, sub, mul\)\]\n    value: i32;/, 'Buff 只读字段在前，空行分隔，可写字段按 round/count/point/value 排列');
 assert.match(VARIABLES_TS, /#\[op\(set\)\]\n    weatherId: i32;/);
 assert.match(VARIABLES_TS, /export interface PetInit \{\n    readonly hp: i32;[^\n]*\n    readonly mhp: i32;/);
 assert.match(VARIABLES_TS, /readonly init: PetInit;/);
@@ -297,9 +323,14 @@ for (const code of ['arena.weatherId = ', 'if (arena.weatherId === ', 'arena.wea
   assert.ok(items.every(item => item.kind === 'enum' && item.label.startsWith('weather:') && !item.suffix));
 }
 assert.ok(!complete('arena.weatherId += ').some(item => item.label.startsWith('weather:')));
-assert.deepEqual(labels('changeAttr(add,self.h'), ['canSwitch', 'height', 'hp', 'mhp', 'weight',
+assert.deepEqual(labels('changeAttr(add,self.h'), ['canChangeWeather', 'canSwitch', 'height', 'hp', 'mhp', 'weight',
   'attachBuff', 'changeState', 'hasBuff', 'hasEmblem']);
-assert.deepEqual(labels('config.buff(buff:01003).el'), ['dispellable', 'elapse']);
+assert.deepEqual(labels('config.buff(buff:01003).el'), ['dispellable', 'elapse', 'shield']);
+assert.deepEqual(check('if (self.canChangeWeather > 0 && currentAction.hasTag("weakPoint") && config.monster(self.monsterId).numbersId > 0) { self.hp += totalIv(self); }'), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'self', attr: 'criticalDamageRate', phase: 'modify' }, code: 'if (eventSkill.hasTag("weakPoint")) { changeAttr(addPct, 20); }' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'this', direction: 'dealt', channel: 'attack', stage: 'calculate' }, code: 'changeAttr(mul, 2, condition = () => eventDamage.piercedShield > 0);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onBuffChange', args: { target: 'self', when: 'attach', phase: 'before', attr: 'elapse' }, code: 'changeAttr(set, 0);' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onBuffChange', args: { target: 'self', when: 'end', phase: 'after', attr: 'none', reason: 'point' }, code: 'if (eventBuff.shield > 0) { oppo.attachBuff(buff:01004, value = 50); }' })), []);
 assert.deepEqual(new Set(labels('oppo.buff(\n buff:01003\n).')), new Set(buffFields));
 assert.deepEqual(new Set(labels('self.buff(self.buff(buff:01003).count).')), new Set(buffFields));
 assert.deepEqual(labels('self.unknown.'), [], '未知成员不退回全局函数提示');

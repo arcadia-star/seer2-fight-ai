@@ -307,6 +307,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
         sideEffect: '是否为自身技能明确标记的负作用（1 是，默认 0）',
         nonLethal: '是否不致死（1 时保底留 1 点体力，默认 0）',
         split: '是否为平分派生伤害（1 时继承当前伤害属性并入队结算，仅 stage = split）',
+        typeRate: '属性克制百分比（attack 通道显式传入，默认自动继承或 100）',
       };
       for (const name of DEAL_HURT_NAMED_OPTIONS) {
         if (used.has(name)) continue;

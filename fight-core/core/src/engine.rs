@@ -230,6 +230,7 @@ pub struct BattleEngine {
     // AttrPipeline state (read-only + two-phase lazy cache)
     attr_cache: HashMap<String, AttrCacheEntry>,
     attr_init_stack: HashSet<String>,
+    attr_cycle_hit: bool,
     read_only_depth: usize,
     settled_lazy: HashMap<String, SettledLazyRecord>,
     settled_by_scope: HashMap<String, Vec<String>>,
@@ -300,6 +301,7 @@ impl BattleEngine {
             current_executing_source: None,
             attr_cache: HashMap::new(),
             attr_init_stack: HashSet::new(),
+            attr_cycle_hit: false,
             read_only_depth: 0,
             settled_lazy: HashMap::new(),
             settled_by_scope: HashMap::new(),
@@ -634,6 +636,7 @@ impl BattleEngine {
                     specific_spf: spec.specific_spf,
                     specific_spd: spec.specific_spd,
                 },
+                entry: crate::model::PetEntrySnapshot::default(),
             });
         }
     }
@@ -645,6 +648,9 @@ impl BattleEngine {
         let seed = self.rng.initial_seed;
         self.push_log("phase", format!("对战开始（随机种子：{}）", seed));
         self.fire_global_hook("onGameStart", false);
+        for p in &mut self.pets {
+            p.capture_entry_snapshot();
+        }
         self.initialized = true;
         self.invalidate_attr_cache();
 
@@ -1003,7 +1009,7 @@ impl BattleEngine {
         );
 
         if let Some(opid) = out_pid {
-            self.fire_pet_change_hook(opid, "out", reason, Some(to_pid));
+            self.fire_pet_change_hook(opid, "out", reason, None, Some(to_pid));
             if self.is_game_ended() {
                 return Ok(());
             }
@@ -1018,6 +1024,7 @@ impl BattleEngine {
             p.position = 1;
             p.selected_skill_id = 0;
             p.selected_target_pid = 0;
+            p.capture_entry_snapshot();
         }
         let round = self.arena.round.max(1);
         self.arena
@@ -1038,7 +1045,7 @@ impl BattleEngine {
             None
         };
 
-        self.fire_pet_change_hook(to_pid, "in", reason, None);
+        self.fire_pet_change_hook(to_pid, "in", reason, out_pid, None);
         self.push_state_sync(SYNC_REASON_SWITCH);
 
         if self.record_ui_timeline {
@@ -1109,6 +1116,7 @@ impl BattleEngine {
             };
         let initial_cfg = self.skill_cfg(selected_skill_id);
 
+        let initial_action = self.make_action_context(actor_pid, selected_skill_id);
         let record = TurnRecord {
             round: self.arena.round,
             turn: self.arena.turn,
@@ -1116,13 +1124,14 @@ impl BattleEngine {
             enemy_pid: default_target_pid.unwrap_or(0),
             skill: selected_skill_id,
             selected_skill: selected_skill_id,
-            category: initial_cfg.category,
+            category: initial_action.category,
             attack_damage: -1,
             damage: -1,
             hit: -1,
             combo: -1,
             critical: -1,
             type_rate: 100,
+            anger_cost: 0,
         };
         self.arena.current_turn_record = Some(record);
 
@@ -1131,7 +1140,7 @@ impl BattleEngine {
             skill_id: selected_skill_id,
             blocked: 0,
         });
-        self.current_action = Some(self.make_action_context(actor_pid, selected_skill_id));
+        self.current_action = Some(initial_action);
 
         self.push_log(
             "turn",
@@ -1169,7 +1178,12 @@ impl BattleEngine {
         }
 
         // Update current_action with post-onTurnStart skillId
-        self.current_action = Some(self.make_action_context(actor_pid, action_skill_id));
+        let final_action = self.make_action_context(actor_pid, action_skill_id);
+        let resolved_action_category = final_action.category;
+        if let Some(rec) = &mut self.arena.current_turn_record {
+            rec.category = resolved_action_category;
+        }
+        self.current_action = Some(final_action);
         let final_skill_cfg = self.skill_cfg(action_skill_id);
         let is_skill_substituted =
             action_skill_id > 0 && selected_skill_id > 0 && action_skill_id != selected_skill_id;
@@ -1212,7 +1226,7 @@ impl BattleEngine {
                         actor_name: actor_name.clone(),
                         skill_id: action_skill_id,
                         skill_name: final_skill_cfg.name.clone(),
-                        category: final_skill_cfg.category,
+                        category: resolved_action_category,
                         pre_anger,
                         post_cost_anger,
                         damages: Vec::new(),
@@ -1252,6 +1266,17 @@ impl BattleEngine {
                         );
                     }
 
+                    let move_anger_cost = if move_idx == 1 {
+                        self.arena
+                            .current_turn_record
+                            .as_ref()
+                            .map(|r| r.anger_cost)
+                            .unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    let move_action = self.make_action_context(actor_pid, action_skill_id);
+                    let move_action_category = move_action.category;
                     self.arena.current_move_record = Some(MoveRecord {
                         round: self.arena.round,
                         turn: self.arena.turn,
@@ -1261,20 +1286,21 @@ impl BattleEngine {
                         enemy_pid: target_pid,
                         skill: action_skill_id,
                         selected_skill: selected_skill_id,
-                        category: final_skill_cfg.category,
+                        category: move_action_category,
                         attack_damage: -1,
                         damage: -1,
                         hit: -1,
                         combo: -1,
                         critical: -1,
                         type_rate: 100,
+                        anger_cost: move_anger_cost,
                     });
                     self.current_action_event = Some(ActionEventData {
                         target_pid,
                         skill_id: action_skill_id,
                         blocked: 0,
                     });
-                    self.current_action = Some(self.make_action_context(actor_pid, action_skill_id));
+                    self.current_action = Some(move_action);
                     self.clear_move_lazy();
 
                     // Move 1. onMoveStart
@@ -1296,7 +1322,11 @@ impl BattleEngine {
                         action_skill_id
                     };
                     if move_skill != action_skill_id {
-                        self.current_action = Some(self.make_action_context(actor_pid, move_skill));
+                        let sub_action = self.make_action_context(actor_pid, move_skill);
+                        if let Some(mrec) = &mut self.arena.current_move_record {
+                            mrec.category = sub_action.category;
+                        }
+                        self.current_action = Some(sub_action);
                     }
 
                     // Move 2. onSkillDefault
@@ -1818,15 +1848,19 @@ impl BattleEngine {
         if let Some(cached) = self.attr_cache.get(&cache_key) {
             return match cached {
                 AttrCacheEntry::Final(res) => res.clone(),
-                AttrCacheEntry::Computing { initial } => AttrCalcResult {
-                    value: initial.floor() as i32,
-                    min_value: None,
-                    max_value: None,
-                    base: initial.floor() as i32,
-                    modifiers: vec![],
-                    has_pending_lazy: false,
-                    pending_lazy: vec![],
-                },
+                AttrCacheEntry::Computing { current } => {
+                    let cur_val = *current;
+                    self.attr_cycle_hit = true;
+                    AttrCalcResult {
+                        value: cur_val.floor() as i32,
+                        min_value: None,
+                        max_value: None,
+                        base: cur_val.floor() as i32,
+                        modifiers: vec![],
+                        has_pending_lazy: false,
+                        pending_lazy: vec![],
+                    }
+                }
             };
         }
         if self.attr_init_stack.contains(&cache_key) {
@@ -1883,6 +1917,7 @@ impl BattleEngine {
                         "sex" => p.sex as f64,
                         "type1" => p.type1 as f64,
                         "type2" => p.type2 as f64,
+                        "canSwitch" | "canChangeWeather" | "featureEnabled" => 1.0,
                         _ => 0.0,
                     };
                 }
@@ -1922,50 +1957,94 @@ impl BattleEngine {
         }
         self.attr_init_stack.remove(cache_key);
 
-        self.attr_cache
-            .insert(cache_key.to_string(), AttrCacheEntry::Computing { initial });
+        let prev_cycle_hit = self.attr_cycle_hit;
+        self.attr_cycle_hit = false;
 
         let clamp_cands = self.collect_pet_attr_candidates(pid, attr, "clamp");
         let modify_cands = self.collect_pet_attr_candidates(pid, attr, "modify");
+        let post_cands = self.collect_pet_attr_candidates(pid, attr, "post");
         let (mut cur, _) = self.apply_clamps(&clamp_cands, initial, None);
+        self.attr_cache
+            .insert(cache_key.to_string(), AttrCacheEntry::Computing { current: cur });
         let mut modifiers = Vec::new();
 
-        for cand in &modify_cands {
-            let mut regs = Vec::new();
-            self.run_candidate(cand, None, None, None, None, None, false, Some(&mut regs));
-            for reg in regs {
-                if reg.is_lazy {
-                    continue;
-                }
-                let source_label =
-                    make_source_label(cand.block.source_kind, &cand.block.source_name);
-                let cond_ok = match &reg.condition_fn {
-                    Some(cf) => self
-                        .run_closure_with_source(&cand.source_obj, cf, vec![Value::Num(cur)])
-                        .is_truthy(),
-                    None => true,
-                };
-                if !cond_ok {
-                    let preview_val = if reg.value_fn.is_some() {
-                        None
-                    } else {
-                        Some(NumVal::Int(reg.amount.unwrap_or(0.0).floor() as i32))
+        for phase_cands in [&modify_cands, &post_cands] {
+            for cand in phase_cands {
+                let mut regs = Vec::new();
+                self.run_candidate(cand, None, None, None, None, None, false, Some(&mut regs));
+                for reg in regs {
+                    if reg.is_lazy {
+                        continue;
+                    }
+                    let source_label =
+                        make_source_label(cand.block.source_kind, &cand.block.source_name);
+                    let cond_ok = match &reg.condition_fn {
+                        Some(cf) => self
+                            .run_closure_with_source(&cand.source_obj, cf, vec![Value::Num(cur)])
+                            .is_truthy(),
+                        None => true,
                     };
-                    let formatted = format_modifier_value(reg.op, preview_val, false, true);
+                    if !cond_ok {
+                        let preview_val = if reg.value_fn.is_some() {
+                            None
+                        } else {
+                            Some(NumVal::Int(reg.amount.unwrap_or(0.0).floor() as i32))
+                        };
+                        let formatted = format_modifier_value(reg.op, preview_val, false, true);
+                        modifiers.push(AttrModifierRecord {
+                            op: reg.op.as_str().to_string(),
+                            value: preview_val,
+                            value_min: None,
+                            value_max: None,
+                            is_lazy: false,
+                            settled: false,
+                            predicted: None,
+                            chance: None,
+                            active: false,
+                            ok: None,
+                            reason: None,
+                            is_clamp: None,
+                            condition_passed: Some(false),
+                            changed: None,
+                            stage: None,
+                            source_kind: cand.block.source_kind.as_str().to_string(),
+                            source_id: cand.block.source_id,
+                            source_name: cand.block.source_name.clone(),
+                            source_label,
+                            description: reg.description.clone(),
+                            formatted,
+                        });
+                        continue;
+                    }
+                    let operand = if let Some(val_fn) = &reg.value_fn {
+                        self.run_closure_with_source(&cand.source_obj, val_fn, vec![Value::Num(cur)])
+                            .as_f64()
+                    } else {
+                        reg.amount.unwrap_or(0.0)
+                    };
+                    cur = reg.op.apply(cur, operand);
+                    let (clamped_val, clamped_mods) = self.apply_clamps(&clamp_cands, cur, None);
+                    cur = clamped_val;
+                    self.attr_cache.insert(
+                        cache_key.to_string(),
+                        AttrCacheEntry::Computing { current: cur },
+                    );
+                    let shown = NumVal::display_operand(reg.op, operand);
+                    let formatted = format_modifier_value(reg.op, Some(shown), false, true);
                     modifiers.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
-                        value: preview_val,
+                        value: Some(shown),
                         value_min: None,
                         value_max: None,
                         is_lazy: false,
-                        settled: false,
+                        settled: true,
                         predicted: None,
                         chance: None,
-                        active: false,
+                        active: true,
                         ok: None,
                         reason: None,
                         is_clamp: None,
-                        condition_passed: Some(false),
+                        condition_passed: Some(true),
                         changed: None,
                         stage: None,
                         source_kind: cand.block.source_kind.as_str().to_string(),
@@ -1975,45 +2054,13 @@ impl BattleEngine {
                         description: reg.description.clone(),
                         formatted,
                     });
-                    continue;
+                    modifiers.extend(clamped_mods);
                 }
-                let operand = if let Some(val_fn) = &reg.value_fn {
-                    self.run_closure_with_source(&cand.source_obj, val_fn, vec![Value::Num(cur)])
-                        .as_f64()
-                } else {
-                    reg.amount.unwrap_or(0.0)
-                };
-                cur = reg.op.apply(cur, operand);
-                let (clamped_val, clamped_mods) = self.apply_clamps(&clamp_cands, cur, None);
-                cur = clamped_val;
-                let shown = NumVal::display_operand(reg.op, operand);
-                let formatted = format_modifier_value(reg.op, Some(shown), false, true);
-                modifiers.push(AttrModifierRecord {
-                    op: reg.op.as_str().to_string(),
-                    value: Some(shown),
-                    value_min: None,
-                    value_max: None,
-                    is_lazy: false,
-                    settled: true,
-                    predicted: None,
-                    chance: None,
-                    active: true,
-                    ok: None,
-                    reason: None,
-                    is_clamp: None,
-                    condition_passed: Some(true),
-                    changed: None,
-                    stage: None,
-                    source_kind: cand.block.source_kind.as_str().to_string(),
-                    source_id: cand.block.source_id,
-                    source_name: cand.block.source_name.clone(),
-                    source_label,
-                    description: reg.description.clone(),
-                    formatted,
-                });
-                modifiers.extend(clamped_mods);
             }
         }
+
+        let local_cycle_hit = self.attr_cycle_hit;
+        self.attr_cycle_hit = prev_cycle_hit;
 
         let res = AttrCalcResult {
             value: cur.floor() as i32,
@@ -2024,8 +2071,12 @@ impl BattleEngine {
             has_pending_lazy: false,
             pending_lazy: vec![],
         };
-        self.attr_cache
-            .insert(cache_key.to_string(), AttrCacheEntry::Final(res.clone()));
+        if local_cycle_hit {
+            self.attr_cache.remove(cache_key);
+        } else {
+            self.attr_cache
+                .insert(cache_key.to_string(), AttrCacheEntry::Final(res.clone()));
+        }
         res
     }
 
@@ -2193,15 +2244,18 @@ impl BattleEngine {
             if let Some(cached) = self.attr_cache.get(&cache_key) {
                 return match cached {
                     AttrCacheEntry::Final(res) => res.clone(),
-                    AttrCacheEntry::Computing { initial } => AttrCalcResult {
-                        value: initial.floor() as i32,
-                        min_value: None,
-                        max_value: None,
-                        base: initial.floor() as i32,
-                        modifiers: vec![],
-                        has_pending_lazy: false,
-                        pending_lazy: vec![],
-                    },
+                    AttrCacheEntry::Computing { current } => {
+                        self.attr_cycle_hit = true;
+                        AttrCalcResult {
+                            value: current.floor() as i32,
+                            min_value: None,
+                            max_value: None,
+                            base: current.floor() as i32,
+                            modifiers: vec![],
+                            has_pending_lazy: false,
+                            pending_lazy: vec![],
+                        }
+                    }
                 };
             }
         }
@@ -2254,6 +2308,14 @@ impl BattleEngine {
                 "category" => cfg.category as f64,
                 "type1" => cfg.type1 as f64,
                 "moveCount" => 1.0,
+                "guaranteedCombo" | "attackMode" => 0.0,
+                "criticalDamageRate" => 200.0,
+                "selfAtkStage" => self.pet(pid).map(|p| p.atk_stage as f64).unwrap_or(0.0),
+                "selfSpkStage" => self.pet(pid).map(|p| p.spk_stage as f64).unwrap_or(0.0),
+                "oppoEvasionRate" => self
+                    .opponent_pid(pid)
+                    .map(|op| self.read_pet_attr(op, "evasionRate").value as f64)
+                    .unwrap_or(0.0),
                 _ => 0.0,
             };
         }
@@ -2300,8 +2362,10 @@ impl BattleEngine {
         }
         self.attr_init_stack.remove(cache_key);
 
-        self.attr_cache
-            .insert(cache_key.to_string(), AttrCacheEntry::Computing { initial });
+        self.attr_cache.insert(
+            cache_key.to_string(),
+            AttrCacheEntry::Computing { current: initial },
+        );
 
         let clamp_cands = self.collect_skill_attr_candidates(pid, skill_id, attr, "clamp");
         let modify_cands = self.collect_skill_attr_candidates(pid, skill_id, attr, "modify");
@@ -2989,6 +3053,7 @@ impl BattleEngine {
         let mut effective = raw_amount;
         let src_pid_val = source_pid.or_else(|| self.current_source_pid()).unwrap_or(0);
         let mut state_ctx = EventStateChangeData {
+            attr: attr.to_string(),
             before,
             source_pid: src_pid_val,
             amount: raw_amount.floor() as i32,
@@ -3149,6 +3214,13 @@ impl BattleEngine {
                 cap.anger_before = before;
                 cap.anger_after = after;
                 cap.anger_gain = after - before;
+            }
+        } else if cur_sys_id == 702 && attr == "anger" && op == "sub" {
+            let spent = (before - after).max(0);
+            if let Some(rec) = &mut self.arena.current_turn_record {
+                if rec.move_pid == pid {
+                    rec.anger_cost += spent;
+                }
             }
         }
 
@@ -3316,17 +3388,19 @@ impl BattleEngine {
         max_point: i32,
         reason: &str,
     ) -> EventBuffData {
-        let (source_pid, polarity, dispellable, copyable) = self
+        let (source_pid, elapse, polarity, dispellable, copyable, shield) = self
             .pet(pid)
             .and_then(|p| p.buffs.iter().find(|b| b.id == buff_id && !b.removed))
-            .map(|b| (b.source_pid, b.polarity, b.dispellable, b.copyable))
+            .map(|b| (b.source_pid, b.elapse, b.polarity, b.dispellable, b.copyable, b.shield))
             .unwrap_or_else(|| {
                 let cfg = self.buff_cfg(buff_id);
                 (
                     0,
+                    cfg.elapse,
                     cfg.default_polarity(),
                     cfg.default_dispellable(),
                     cfg.default_copyable(),
+                    cfg.default_shield(),
                 )
             });
         EventBuffData {
@@ -3347,9 +3421,11 @@ impl BattleEngine {
             abnormal: if (1..=999).contains(&buff_id) { 1 } else { 0 },
             negative: if (1000..=1999).contains(&buff_id) { 1 } else { 0 },
             side_effect: 0,
+            elapse,
             polarity,
             dispellable,
             copyable,
+            shield,
         }
     }
 
@@ -3474,9 +3550,11 @@ impl BattleEngine {
                     b.count,
                     b.point,
                     b.value,
+                    b.elapse,
                     b.polarity,
                     b.dispellable,
                     b.copyable,
+                    b.shield,
                 )
             });
         let is_new = existing.is_none();
@@ -3486,12 +3564,14 @@ impl BattleEngine {
             before_count,
             before_point,
             before_value,
+            existing_elapse,
             existing_polarity,
             existing_dispellable,
             existing_copyable,
+            existing_shield,
         ) = match existing {
-            Some((iid, r, c, pt, v, pol, disp, cop)) => {
-                (Some(iid), r, c, pt, v, pol, disp, cop)
+            Some((iid, r, c, pt, v, el, pol, disp, cop, sh)) => {
+                (Some(iid), r, c, pt, v, el, pol, disp, cop, sh)
             }
             None => (
                 None,
@@ -3499,9 +3579,11 @@ impl BattleEngine {
                 0,
                 0,
                 0,
+                cfg.elapse,
                 cfg.default_polarity(),
                 cfg.default_dispellable(),
                 cfg.default_copyable(),
+                cfg.default_shield(),
             ),
         };
         let src_pid_val = source_pid.unwrap_or(target_pid);
@@ -3606,7 +3688,7 @@ impl BattleEngine {
             return 0;
         }
 
-        // 2. Resolve dynamic `maxCount`, `maxPoint`, and meta (`polarity` / `dispellable` / `copyable`)
+        // 2. Resolve dynamic `maxCount`, `maxPoint`, and meta (`elapse` / `polarity` / `dispellable` / `copyable` / `shield`)
         let cap_when = if is_new { "attach" } else { "change" };
         let max_count = self
             .run_buff_before_attr(
@@ -3630,7 +3712,19 @@ impl BattleEngine {
                 live_inst_id,
             )
             .max(0);
-        let (polarity, dispellable, copyable) = if is_new {
+        let (elapse, polarity, dispellable, copyable, shield) = if is_new {
+            let el = self
+                .run_buff_before_attr(
+                    target_pid,
+                    buff_id,
+                    "attach",
+                    "elapse",
+                    cfg.elapse,
+                    &base_ev,
+                    live_inst_id,
+                )
+                .clamp(0, 1);
+            base_ev.elapse = el;
             let pol = self.run_buff_before_attr(
                 target_pid,
                 buff_id,
@@ -3646,7 +3740,7 @@ impl BattleEngine {
                 buff_id,
                 "attach",
                 "dispellable",
-                cfg.default_dispellable(),
+                cfg.default_dispellable_for_elapse(el),
                 &base_ev,
                 live_inst_id,
             );
@@ -3656,14 +3750,30 @@ impl BattleEngine {
                 buff_id,
                 "attach",
                 "copyable",
-                cfg.default_copyable(),
+                cfg.default_copyable_for_elapse(el),
                 &base_ev,
                 live_inst_id,
             );
             base_ev.copyable = cop;
-            (pol, disp, cop)
+            let sh = self.run_buff_before_attr(
+                target_pid,
+                buff_id,
+                "attach",
+                "shield",
+                cfg.default_shield(),
+                &base_ev,
+                live_inst_id,
+            );
+            base_ev.shield = sh;
+            (el, pol, disp, cop, sh)
         } else {
-            (existing_polarity, existing_dispellable, existing_copyable)
+            (
+                existing_elapse,
+                existing_polarity,
+                existing_dispellable,
+                existing_copyable,
+                existing_shield,
+            )
         };
 
         // 3. Resolve `count`, `point`, `value`
@@ -3686,9 +3796,11 @@ impl BattleEngine {
             );
             count_ev.source_pid = src_pid_val;
             count_ev.side_effect = opts.side_effect;
+            count_ev.elapse = elapse;
             count_ev.polarity = polarity;
             count_ev.dispellable = dispellable;
             count_ev.copyable = copyable;
+            count_ev.shield = shield;
             next_count = self
                 .run_buff_before_attr(
                     target_pid,
@@ -3727,9 +3839,11 @@ impl BattleEngine {
             );
             point_ev.source_pid = src_pid_val;
             point_ev.side_effect = opts.side_effect;
+            point_ev.elapse = elapse;
             point_ev.polarity = polarity;
             point_ev.dispellable = dispellable;
             point_ev.copyable = copyable;
+            point_ev.shield = shield;
             next_point = self.run_buff_before_attr(
                 target_pid,
                 buff_id,
@@ -3766,9 +3880,11 @@ impl BattleEngine {
             );
             value_ev.source_pid = src_pid_val;
             value_ev.side_effect = opts.side_effect;
+            value_ev.elapse = elapse;
             value_ev.polarity = polarity;
             value_ev.dispellable = dispellable;
             value_ev.copyable = copyable;
+            value_ev.shield = shield;
             next_value = self.run_buff_before_attr(
                 target_pid,
                 buff_id,
@@ -3798,9 +3914,11 @@ impl BattleEngine {
         );
         round_ev.source_pid = src_pid_val;
         round_ev.side_effect = opts.side_effect;
+        round_ev.elapse = elapse;
         round_ev.polarity = polarity;
         round_ev.dispellable = dispellable;
         round_ev.copyable = copyable;
+        round_ev.shield = shield;
         let next_round = self
             .run_buff_before_attr(
                 target_pid,
@@ -3812,6 +3930,11 @@ impl BattleEngine {
                 live_inst_id,
             )
             .max(0);
+        let next_round = if elapse == 0 && next_round <= 0 {
+            1
+        } else {
+            next_round
+        };
 
         let inst_id = if is_new {
             let new_id = self.next_instance_id;
@@ -3820,7 +3943,7 @@ impl BattleEngine {
                 instance_id: new_id,
                 id: buff_id,
                 name: cfg.name.clone(),
-                elapse: cfg.elapse,
+                elapse,
                 default_round: cfg.default_round,
                 max_count,
                 max_point,
@@ -3831,6 +3954,7 @@ impl BattleEngine {
                 polarity,
                 dispellable,
                 copyable,
+                shield,
                 source_pid: src_pid_val,
                 round: next_round,
                 count: next_count,
@@ -3847,7 +3971,7 @@ impl BattleEngine {
                 next_point,
                 next_value,
                 next_round,
-                cfg.elapse,
+                elapse,
                 None,
             );
             self.push_log("buff", format!("{} 获得印记「{}」{}", pet_name, cfg.name, summary));
@@ -3869,7 +3993,7 @@ impl BattleEngine {
                 next_point,
                 next_value,
                 next_round,
-                cfg.elapse,
+                elapse,
                 Some((before_count, before_point, before_value, before_round)),
             );
             self.push_log("buff", format!("{} 刷新印记「{}」{}", pet_name, cfg.name, summary));
@@ -3895,9 +4019,11 @@ impl BattleEngine {
         );
         after_ev.source_pid = src_pid_val;
         after_ev.side_effect = opts.side_effect;
+        after_ev.elapse = elapse;
         after_ev.polarity = polarity;
         after_ev.dispellable = dispellable;
         after_ev.copyable = copyable;
+        after_ev.shield = shield;
         if is_new && !self.is_game_ended() {
             self.fire_buff_after_hook(target_pid, buff_id, Some(inst_id), "start", &after_ev, None);
         }
@@ -4454,6 +4580,7 @@ impl BattleEngine {
                 polarity: inst.polarity,
                 dispellable: inst.dispellable,
                 copyable: inst.copyable,
+                shield: inst.shield,
                 source_pid: inst.source_pid,
                 snapshot_max_count: Some(inst.max_count),
                 snapshot_max_point: Some(inst.max_point),
@@ -4463,7 +4590,7 @@ impl BattleEngine {
                 snapshot_value: Some(before_value),
                 snapshot_vars: Some(inst.vars.clone()),
             };
-            let ev = self.make_event_buff(
+            let mut ev = self.make_event_buff(
                 target_pid,
                 inst.id,
                 before_round,
@@ -4478,6 +4605,12 @@ impl BattleEngine {
                 inst.max_point,
                 reason,
             );
+            ev.source_pid = inst.source_pid;
+            ev.elapse = inst.elapse;
+            ev.polarity = inst.polarity;
+            ev.dispellable = inst.dispellable;
+            ev.copyable = inst.copyable;
+            ev.shield = inst.shield;
             self.fire_buff_after_hook(target_pid, inst.id, None, "end", &ev, Some(snap_ctx));
         }
     }
@@ -4531,6 +4664,39 @@ impl BattleEngine {
         target_pid: Option<i32>,
         raw_amount: f64,
         channel: &str,
+        source_buff_id: i32,
+        category_opt: Option<i32>,
+        critical: i32,
+        ignore_shield: i32,
+        reflected_opt: i32,
+        split: i32,
+        side_effect: i32,
+        non_lethal: i32,
+    ) -> i32 {
+        self.deal_hurt_ext(
+            source_pid,
+            target_pid,
+            raw_amount,
+            channel,
+            source_buff_id,
+            category_opt,
+            critical,
+            ignore_shield,
+            reflected_opt,
+            split,
+            side_effect,
+            non_lethal,
+            None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn deal_hurt_ext(
+        &mut self,
+        source_pid: Option<i32>,
+        target_pid: Option<i32>,
+        raw_amount: f64,
+        channel: &str,
         mut source_buff_id: i32,
         category_opt: Option<i32>,
         critical: i32,
@@ -4539,6 +4705,7 @@ impl BattleEngine {
         split: i32,
         side_effect: i32,
         non_lethal: i32,
+        type_rate_opt: Option<i32>,
     ) -> i32 {
         if self.is_read_only() {
             self.mark_read_only_abort();
@@ -4590,6 +4757,7 @@ impl BattleEngine {
                 } else {
                     cur.ignore_shield
                 },
+                type_rate: type_rate_opt.unwrap_or(cur.type_rate),
                 reflected: if reflected_opt != 0 || channel == "reflect" {
                     1
                 } else {
@@ -4691,6 +4859,19 @@ impl BattleEngine {
             }
         };
 
+        let resolved_type_rate = type_rate_opt.unwrap_or_else(|| {
+            if channel == "attack" {
+                self.arena
+                    .current_move_record
+                    .as_ref()
+                    .map(|r| r.type_rate)
+                    .or_else(|| self.arena.current_turn_record.as_ref().map(|r| r.type_rate))
+                    .unwrap_or(100)
+            } else {
+                100
+            }
+        });
+
         let item = DamageItem {
             source_pid: source_pid.unwrap_or(0),
             target_pid: tgt_pid,
@@ -4701,6 +4882,7 @@ impl BattleEngine {
             pet_types,
             critical,
             ignore_shield,
+            type_rate: resolved_type_rate,
             reflected,
             split: 0,
             side_effect,
@@ -4753,8 +4935,19 @@ impl BattleEngine {
         let mut raw_damage = 0.0f64;
         let mut final_damage = 0.0f64;
         let mut blocked_total = 0.0f64;
+        let mut shield_blocked = 0.0f64;
+        let pierced_shield = if item.ignore_shield > 0
+            && self
+                .pet(item.target_pid)
+                .map(|p| p.buffs.iter().any(|b| !b.removed && b.shield > 0))
+                .unwrap_or(false)
+        {
+            1
+        } else {
+            0
+        };
 
-        let make_ev = |raw_dmg: f64, fin_dmg: f64| EventDamageData {
+        let make_ev = |raw_dmg: f64, fin_dmg: f64, sh_blk: f64| EventDamageData {
             source_pid: item.source_pid,
             target_pid: item.target_pid,
             source_buff_id: item.source_buff_id,
@@ -4763,6 +4956,9 @@ impl BattleEngine {
             pet_types: item.pet_types.clone(),
             critical: item.critical,
             ignore_shield: item.ignore_shield,
+            pierced_shield,
+            type_rate: item.type_rate,
+            shield_blocked: sh_blk.floor().max(0.0) as i32,
             reflected: item.reflected,
             split: item.split,
             side_effect: item.side_effect,
@@ -4834,11 +5030,45 @@ impl BattleEngine {
                                 meta_parts.join("，")
                             ),
                         );
+                        self.arena.event_records.push(HurtRecord {
+                            target_pid: item.target_pid,
+                            source_pid: item.source_pid,
+                            source_buff_id: item.source_buff_id,
+                            channel: item.channel.clone(),
+                            category: item.category,
+                            pet_types: item.pet_types.clone(),
+                            critical: item.critical,
+                            damage: 0,
+                            blocked: blocked_total.floor().max(0.0) as i32,
+                            shield_blocked: shield_blocked.floor().max(0.0) as i32,
+                        });
+                        if !self.is_game_ended() {
+                            let after_ev = make_ev(raw_damage, 0.0, shield_blocked);
+                            let after_cands = self.collect_damage_candidates(&item, "after");
+                            for cand in after_cands {
+                                if self.is_game_ended() {
+                                    break;
+                                }
+                                if !self.is_candidate_still_valid(&cand) {
+                                    continue;
+                                }
+                                self.run_candidate(
+                                    &cand,
+                                    None,
+                                    None,
+                                    Some(after_ev.clone()),
+                                    None,
+                                    None,
+                                    false,
+                                    None,
+                                );
+                            }
+                        }
                     }
                     break;
                 }
 
-                let ev_dmg = make_ev(raw_damage, final_damage);
+                let ev_dmg = make_ev(raw_damage, final_damage, shield_blocked);
                 let apply_cands = self.collect_damage_candidates(&item, "apply");
                 let insert_idx = self.logs.len();
 
@@ -4893,6 +5123,7 @@ impl BattleEngine {
                     critical: item.critical,
                     damage: actual_lost,
                     blocked: blocked_total.floor().max(0.0) as i32,
+                    shield_blocked: shield_blocked.floor().max(0.0) as i32,
                 });
 
                 if let Some(rec) = &mut self.arena.current_turn_record {
@@ -5063,8 +5294,8 @@ impl BattleEngine {
 
                 result_lost = actual_lost;
 
-                if actual_lost > 0 && !self.is_game_ended() {
-                    let mut after_ev = make_ev(raw_damage, final_damage);
+                if (actual_lost > 0 || blocked_total > 0.0) && !self.is_game_ended() {
+                    let mut after_ev = make_ev(raw_damage, final_damage, shield_blocked);
                     after_ev.actual_damage = actual_lost;
                     let after_cands = self.collect_damage_candidates(&item, "after");
                     for cand in after_cands {
@@ -5091,7 +5322,7 @@ impl BattleEngine {
 
             // Non-apply stage (`calculate` .. `survive`)
             let stage_before = cur;
-            let ev_dmg = make_ev(raw_damage, final_damage);
+            let ev_dmg = make_ev(raw_damage, final_damage, shield_blocked);
             let cands = self.collect_damage_candidates(&item, stage);
             for cand in cands {
                 if self.is_game_ended() {
@@ -5160,7 +5391,11 @@ impl BattleEngine {
                     break;
                 }
             } else if matches!(stage, "immune" | "nullify" | "absorb" | "shield") {
-                blocked_total += (stage_before - cur).max(0.0);
+                let delta = (stage_before - cur).max(0.0);
+                blocked_total += delta;
+                if stage == "shield" {
+                    shield_blocked += delta;
+                }
                 if cur < 0.0 {
                     cur = 0.0;
                 }
@@ -5345,6 +5580,7 @@ impl BattleEngine {
                             polarity: b.polarity,
                             dispellable: b.dispellable,
                             copyable: b.copyable,
+                            shield: b.shield,
                             source_pid: b.source_pid,
                             snapshot_max_count: None,
                             snapshot_max_point: None,
@@ -5642,11 +5878,13 @@ impl BattleEngine {
         op: &str,
         phase: &str,
     ) -> Vec<Candidate> {
+        let is_stage_attr = matches!(attr, "atk" | "def" | "spk" | "spf" | "spd" | "hit" | "eva");
+        let match_attr = |b_attr: &str| b_attr == attr || (b_attr == "anyStage" && is_stage_attr);
         let oppo_pid = self.opponent_pid(subject_pid);
         let mut out = Vec::new();
 
         for b in self.collect_system_blocks("onStateChange", |b| {
-            b.args.attr == attr && b.args.op == op && b.args.phase == phase
+            match_attr(&b.args.attr) && b.args.op == op && b.args.phase == phase
         }) {
             out.push(self.make_system_candidate(b, Some(subject_pid), oppo_pid));
         }
@@ -5654,7 +5892,7 @@ impl BattleEngine {
         for entry in self.collect_pet_owned_sources(subject_pid) {
             for b in &entry.src.blocks {
                 if b.hook == "onStateChange"
-                    && b.args.attr == attr
+                    && match_attr(&b.args.attr)
                     && b.args.op == op
                     && b.args.phase == phase
                     && b.args.target == "self"
@@ -5684,7 +5922,7 @@ impl BattleEngine {
             for entry in self.collect_pet_owned_sources(opid) {
                 for b in &entry.src.blocks {
                     if b.hook == "onStateChange"
-                        && b.args.attr == attr
+                        && match_attr(&b.args.attr)
                         && b.args.op == op
                         && b.args.phase == phase
                         && b.args.target == "oppo"
@@ -5712,7 +5950,7 @@ impl BattleEngine {
         }
         self.push_team_target_candidates(&mut out, subject_pid, oppo_pid, |b| {
             b.hook == "onStateChange"
-                && b.args.attr == attr
+                && match_attr(&b.args.attr)
                 && b.args.op == op
                 && b.args.phase == phase
         });
@@ -5764,6 +6002,7 @@ impl BattleEngine {
                     polarity: iid.polarity,
                     dispellable: iid.dispellable,
                     copyable: iid.copyable,
+                    shield: iid.shield,
                     source_pid: iid.source_pid,
                     snapshot_max_count: None,
                     snapshot_max_point: None,
@@ -5778,6 +6017,7 @@ impl BattleEngine {
                 let polarity = cfg.default_polarity();
                 let dispellable = cfg.default_dispellable();
                 let copyable = cfg.default_copyable();
+                let shield = cfg.default_shield();
                 BuffCtxData {
                     owner_pid: holder_pid,
                     instance_id: 0,
@@ -5792,6 +6032,7 @@ impl BattleEngine {
                     polarity,
                     dispellable,
                     copyable,
+                    shield,
                     source_pid: holder_pid,
                     snapshot_max_count: Some(cfg.max_count),
                     snapshot_max_point: Some(cfg.max_point),
@@ -6381,6 +6622,7 @@ impl BattleEngine {
         subject_pid: i32,
         when: &str,
         reason: &str,
+        prev_pid: Option<i32>,
         next_pid: Option<i32>,
     ) {
         let oppo_pid = self.opponent_pid(subject_pid);
@@ -6388,6 +6630,7 @@ impl BattleEngine {
             b.args.reason.is_empty() || b.args.reason == "any" || b.args.reason == reason
         };
         let ev = EventPetChangeData {
+            prev_pid,
             next_pid,
             reason: reason.to_string(),
         };
@@ -6398,9 +6641,9 @@ impl BattleEngine {
         }) {
             let sid = b.source_id;
             let cand = self.make_system_candidate(b, Some(subject_pid), oppo_pid);
-            // Defer system:402 (clear abnormal/bad buffs on switch out) until after pet-owned out hooks
-            // so inherit/pass-on-switch effects can inspect outgoing buffs before removal.
-            if when == "out" && sid == 402 {
+            // Defer system:401 (clear anger on switch out) and system:402 (clear abnormal/bad buffs on switch out)
+            // until after pet-owned out hooks so switch-pass/inherit effects can inspect outgoing anger and buffs before removal.
+            if when == "out" && (sid == 401 || sid == 402) {
                 deferred_system.push(cand);
             } else {
                 out.push(cand);
@@ -6579,6 +6822,16 @@ impl BattleEngine {
     // =========================================================================
     // Candidate & Closure Execution Helpers
     // =========================================================================
+    fn is_feature_enabled(&mut self, pid: i32) -> bool {
+        let key = format!("pet:{}:featureEnabled", pid);
+        if self.attr_init_stack.contains(&key)
+            || matches!(self.attr_cache.get(&key), Some(AttrCacheEntry::Computing { .. }))
+        {
+            return false;
+        }
+        self.read_pet_attr(pid, "featureEnabled").value > 0
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn run_candidate(
         &mut self,
@@ -6591,6 +6844,16 @@ impl BattleEngine {
         has_action_event: bool,
         attr_sink: Option<&mut Vec<AttrReg>>,
     ) {
+        if cand.block.source_kind == SourceKind::Feature {
+            if cand.block.hook == "onPetAttr" && cand.block.args.attr == "featureEnabled" {
+                return;
+            }
+            if let Some(opid) = cand.owner_pid {
+                if !self.is_feature_enabled(opid) {
+                    return;
+                }
+            }
+        }
         if self.active_instances.contains(&cand.instance_key) {
             return;
         }
@@ -6769,14 +7032,22 @@ impl BattleEngine {
         }
     }
 
-    fn make_action_context(&self, actor_pid: i32, skill_id: i32) -> ActionContextData {
+    fn make_action_context(&mut self, actor_pid: i32, skill_id: i32) -> ActionContextData {
         let cfg = self.skill_cfg(skill_id);
+        let (category, pet_type) = if skill_id > 0 && self.pet(actor_pid).is_some() {
+            (
+                self.read_or_settle_skill_attr(actor_pid, skill_id, "category"),
+                self.read_or_settle_skill_attr(actor_pid, skill_id, "type1"),
+            )
+        } else {
+            (cfg.category, cfg.type1)
+        };
         ActionContextData {
             user_pid: actor_pid,
             id: cfg.id,
-            category: cfg.category,
-            pet_type: cfg.type1,
-            ultimate: if cfg.category == 80 || cfg.category == 81 {
+            category,
+            pet_type,
+            ultimate: if category == 80 || category == 81 {
                 1
             } else {
                 0
@@ -6888,6 +7159,19 @@ impl BattleEngine {
         match prop {
             "weatherId" => {
                 if iv != self.arena.weather_id {
+                    let active_pids: Vec<i32> = self
+                        .pets
+                        .iter()
+                        .filter(|p| p.position > 0 && p.alive > 0)
+                        .map(|p| p.pid)
+                        .collect();
+                    let locked = active_pids
+                        .into_iter()
+                        .any(|pid| self.read_pet_attr(pid, "canChangeWeather").value <= 0);
+                    if locked {
+                        self.push_log("weather", "环境已锁定，天气变更无效".to_string());
+                        return;
+                    }
                     self.arena.weather_id = iv;
                     self.invalidate_attr_cache();
                     let name = if iv > 0 {
@@ -6988,16 +7272,21 @@ impl BattleEngine {
     }
 
     pub fn set_action_event_skill(&mut self, skill_id: i32) {
-        let cfg = self.skill_cfg(skill_id);
+        let actor_pid = self.current_action.as_ref().map(|a| a.user_pid).unwrap_or(0);
+        let resolved_cat = if actor_pid > 0 && skill_id > 0 && self.pet(actor_pid).is_some() {
+            self.read_or_settle_skill_attr(actor_pid, skill_id, "category")
+        } else {
+            self.skill_cfg(skill_id).category
+        };
         if let Some(ae) = &mut self.current_action_event {
             ae.skill_id = skill_id;
         }
         if let Some(mrec) = &mut self.arena.current_move_record {
             mrec.skill = skill_id;
-            mrec.category = cfg.category;
+            mrec.category = resolved_cat;
         } else if let Some(rec) = &mut self.arena.current_turn_record {
             rec.skill = skill_id;
-            rec.category = cfg.category;
+            rec.category = resolved_cat;
         }
         self.invalidate_attr_cache();
     }

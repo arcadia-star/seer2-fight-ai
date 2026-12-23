@@ -17,11 +17,11 @@ const trick = createEffect({ key: 'skill_scope_fixture', blocks: [codeBlock('let
 const labels = (code, options = {}) => getCompletions(ws, { hookCode: 'onSkillDefault', code, cursor: code.length, ...options }).items.map(item => item.label);
 assert.match(VARIABLES_TS, /readonly id: i32; \/\/ 当前技能 ID/);
 assert.match(VARIABLES_TS, /declare const skill: SkillContext;/);
-assert.deepEqual(labels('skill.', { effect: trick }), ['category', 'id', 'petType', 'ultimate', 'vars']);
-assert.deepEqual(labels('skill.', { object: skill }), ['category', 'id', 'petType', 'ultimate', 'vars']);
+assert.deepEqual(labels('skill.', { effect: trick }), ['category', 'id', 'petType', 'tags', 'ultimate', 'vars', 'hasTag']);
+assert.deepEqual(labels('skill.', { object: skill }), ['category', 'id', 'petType', 'tags', 'ultimate', 'vars', 'hasTag']);
 assert.ok(labels('ski', { object: skill }).includes('skill'));
-assert.deepEqual(labels('const current = skill; current.', { object: skill }), ['category', 'id', 'petType', 'ultimate', 'vars']);
-assert.deepEqual(labels('eventSkill.', { hookCode: 'onSkillAttr', object: skill }), ['category', 'id', 'petType', 'ultimate']);
+assert.deepEqual(labels('const current = skill; current.', { object: skill }), ['category', 'id', 'petType', 'tags', 'ultimate', 'vars', 'hasTag']);
+assert.deepEqual(labels('eventSkill.', { hookCode: 'onSkillAttr', object: skill }), ['category', 'id', 'petType', 'tags', 'ultimate', 'hasTag']);
 assert.ok(validateBlock(ws, null, createBlock({ hook: 'onSkillAttr', args: { target: 'this', attr: 'priority' }, code: 'eventSkill.vars' }), { object: skill }).some(item => item.message.includes('没有属性')));
 assert.deepEqual(labels('skill.vars.', { object: ws.objects.find(object => object.key === 'skill:10774') }), ['round', 'trick']);
 assert.ok(labels('if (skill.id == skill:1076', { object: skill }).includes('skill:10761'));

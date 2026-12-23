@@ -19,7 +19,8 @@ assert.equal(newSkills.length,689);
 assert.deepEqual(workspaceKeyIssues(ws),[]);
 for(const pet of data.monsters.filter(x=>x.id>=63)){
     assert.ok(data.features.some(x=>x.key==='feature:'+pet.featureId),pet.defName+' feature');
-    assert.ok(data.emblems.some(x=>x.key==='emblem:'+pet.emblemId),pet.defName+' emblem');
+    if(pet.emblemId>0)assert.ok(data.emblems.some(x=>x.key==='emblem:'+pet.emblemId),pet.defName+' emblem');
+    if(pet.emblem2Id>0)assert.ok(data.emblems.some(x=>x.key==='emblem:'+pet.emblem2Id),pet.defName+' emblem2');
     for(const id of pet.moveIds)assert.ok(data.skills.some(x=>x.key==='skill:'+id),pet.defName+' move '+id);
 }
 for(const effect of ws.skillEffects.filter(x=>usedEffects.has(x.key)))assert.deepEqual(validateEffect(ws,effect),[],effect.key);

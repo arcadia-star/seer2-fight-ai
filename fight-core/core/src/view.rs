@@ -269,6 +269,7 @@ pub struct BuffViewState {
     pub polarity: i32,
     pub dispellable: i32,
     pub copyable: i32,
+    pub shield: i32,
     pub elapse: i32,
     pub vars: BTreeMap<String, i32>,
 }
@@ -526,15 +527,21 @@ const SKILL_ATTR_META: &[(&str, &str, &str)] = &[
     ("anger", "怒气", ""),
     ("priority", "先制", ""),
     ("combo", "连击", ""),
+    ("guaranteedCombo", "必中连击", ""),
     ("moveCount", "行动次数", ""),
     ("accuracyRate", "命中率", "%"),
     ("accuracy", "必中", ""),
     ("criticalRate", "暴击率", "%"),
     ("critical", "必暴", ""),
+    ("criticalDamageRate", "暴击倍率", "%"),
     ("ignoreShield", "无视护盾", ""),
+    ("selfAtkStage", "自身物攻级", ""),
+    ("selfSpkStage", "自身特攻级", ""),
     ("oppoDefStage", "对手物防级", ""),
     ("oppoSpfStage", "对手特防级", ""),
+    ("oppoEvasionRate", "对手闪避率", "%"),
     ("typeRate", "克制系数", "%"),
+    ("attackMode", "攻防模式", ""),
 ];
 
 fn num_one_decimal(v: f64) -> NumVal {
@@ -735,12 +742,23 @@ impl BattleEngine {
         let mut cur_min = initial_min.max(0.0);
         let mut cur_max = initial_max.max(cur_min);
         let mut raw_max = cur_max;
+        let mut shield_blocked_max = 0.0f64;
         let mut modifiers = Vec::new();
         let mut has_pending_lazy = false;
 
         let prev_dmg_ctx = self.current_damage_ctx.replace(item.clone());
         let prev_action_ctx = self.current_action.replace(action_context);
         let prev_active_skill = self.active_skill_for_action.replace(active_skill);
+        let pierced_shield = if item.ignore_shield > 0
+            && self
+                .pet(item.target_pid)
+                .map(|p| p.buffs.iter().any(|b| !b.removed && b.shield > 0))
+                .unwrap_or(false)
+        {
+            1
+        } else {
+            0
+        };
 
         for stage in PREVIEW_STAGES {
             if stage == "split"
@@ -758,6 +776,7 @@ impl BattleEngine {
             {
                 continue;
             }
+            let stage_before_max = cur_max;
             let ev_dmg = crate::model::EventDamageData {
                 source_pid: item.source_pid,
                 target_pid: item.target_pid,
@@ -767,6 +786,9 @@ impl BattleEngine {
                 pet_types: item.pet_types.clone(),
                 critical: item.critical,
                 ignore_shield: item.ignore_shield,
+                pierced_shield,
+                type_rate: item.type_rate,
+                shield_blocked: shield_blocked_max.floor().max(0.0) as i32,
                 reflected: item.reflected,
                 split: item.split,
                 side_effect: item.side_effect,
@@ -1052,6 +1074,9 @@ impl BattleEngine {
                     };
                 }
             } else {
+                if stage == "shield" {
+                    shield_blocked_max += (stage_before_max - cur_max).max(0.0);
+                }
                 if cur_min <= 0.0 {
                     cur_min = 0.0;
                 }
@@ -1106,37 +1131,49 @@ impl BattleEngine {
         let type1 = attrs.get("type1").map(|a| a.value).unwrap_or(sk_cfg.type1);
         let power_info = attrs.get("power");
         let combo_info = attrs.get("combo");
+        let g_combo_info = attrs.get("guaranteedCombo");
         let power_min = power_info
             .map(|a| a.min_value.unwrap_or(a.value))
             .unwrap_or(0);
         let power_max = power_info
             .map(|a| a.max_value.unwrap_or(a.value))
             .unwrap_or(0);
-        let combo_min = combo_info
+        let base_combo_min = combo_info
             .map(|a| a.min_value.unwrap_or(a.value))
             .unwrap_or(1)
             .max(1);
-        let combo_max = combo_info
+        let base_combo_max = combo_info
             .map(|a| a.max_value.unwrap_or(a.value))
             .unwrap_or(1)
             .max(1);
+        let g_combo_min = g_combo_info
+            .map(|a| a.min_value.unwrap_or(a.value))
+            .unwrap_or(0)
+            .max(0);
+        let g_combo_max = g_combo_info
+            .map(|a| a.max_value.unwrap_or(a.value))
+            .unwrap_or(0)
+            .max(0);
 
         let acc_info = attrs.get("accuracy");
         let acc_rate_info = attrs.get("accuracyRate");
+        let oppo_eva_info = attrs.get("oppoEvasionRate");
         let acc = acc_info.map(|a| a.value).unwrap_or(0);
         let acc_rate = acc_rate_info.map(|a| a.value).unwrap_or(100);
-        let oppo_eva_rate = self.read_pet_attr(oppo_pid, "evasionRate").value;
+        let oppo_eva_rate = oppo_eva_info
+            .map(|a| a.value)
+            .unwrap_or_else(|| self.read_pet_attr(oppo_pid, "evasionRate").value);
 
-        let (pet_acc_stage, pet_type1, pet_type2) = self
+        let (pet_acc_stage, pet_atk_stage_cur, pet_spk_stage_cur, pet_type1, pet_type2) = self
             .pet(pid)
-            .map(|p| (p.accuracy_stage, p.type1, p.type2))
-            .unwrap_or((0, 1, 0));
+            .map(|p| (p.accuracy_stage, p.atk_stage, p.spk_stage, p.type1, p.type2))
+            .unwrap_or((0, 0, 0, 1, 0));
         let (oppo_eva_stage, oppo_def_stage_cur, oppo_spf_stage_cur, oppo_type1, oppo_type2) = self
             .pet(oppo_pid)
             .map(|p| (p.evasion_stage, p.def_stage, p.spf_stage, p.type1, p.type2))
             .unwrap_or((0, 0, 0, 1, 0));
 
-        let (hit_rate, hit_mode) = if acc > 0 {
+        let (hit_rate, hit_mode) = if acc > 0 || (acc < 0 && g_combo_max > 0) {
             (NumVal::Int(100), "guaranteed".to_string())
         } else if acc < 0 {
             (NumVal::Int(0), "miss".to_string())
@@ -1147,11 +1184,17 @@ impl BattleEngine {
             let raw_hit = stage_acc * ((100 - oppo_eva_rate) as f64) / 100.0;
             (num_one_decimal(raw_hit), "normal".to_string())
         };
+        let (combo_min, combo_max) = if acc < 0 && g_combo_max > 0 {
+            (g_combo_min.max(1), g_combo_max.max(1))
+        } else {
+            (base_combo_min + g_combo_min, base_combo_max + g_combo_max)
+        };
         let hit = RatePreviewView {
             rate: hit_rate,
             mode: hit_mode,
             has_lazy: acc_info.map(|a| a.has_pending_lazy).unwrap_or(false)
-                || acc_rate_info.map(|a| a.has_pending_lazy).unwrap_or(false),
+                || acc_rate_info.map(|a| a.has_pending_lazy).unwrap_or(false)
+                || oppo_eva_info.map(|a| a.has_pending_lazy).unwrap_or(false),
         };
 
         let crit_info = attrs.get("critical");
@@ -1159,6 +1202,14 @@ impl BattleEngine {
         let crit = crit_info.map(|a| a.value).unwrap_or(0);
         let crit_rate = crit_rate_info.map(|a| a.value).unwrap_or(0);
         let ignore_shield = attrs.get("ignoreShield").map(|a| a.value).unwrap_or(0);
+        let self_atk_stage = attrs
+            .get("selfAtkStage")
+            .map(|a| a.value)
+            .unwrap_or(pet_atk_stage_cur);
+        let self_spk_stage = attrs
+            .get("selfSpkStage")
+            .map(|a| a.value)
+            .unwrap_or(pet_spk_stage_cur);
         let oppo_def_stage = attrs
             .get("oppoDefStage")
             .map(|a| a.value)
@@ -1167,6 +1218,7 @@ impl BattleEngine {
             .get("oppoSpfStage")
             .map(|a| a.value)
             .unwrap_or(oppo_spf_stage_cur);
+        let attack_mode = attrs.get("attackMode").map(|a| a.value).unwrap_or(0);
 
         let is_attack = matches!(category, 1 | 2 | 80 | 81);
         let crit_preview = if is_attack {
@@ -1202,8 +1254,24 @@ impl BattleEngine {
         };
 
         let attack = if is_attack {
-            let self_atk = self.read_pet_attr(pid, "atk").value as f64;
-            let self_spk = self.read_pet_attr(pid, "spk").value as f64;
+            let mut eff_atk = self.read_pet_attr(pid, "atk").value as f64;
+            if self_atk_stage != pet_atk_stage_cur {
+                eff_atk = (eff_atk
+                    * (2.0 - pet_atk_stage_cur.min(0) as f64)
+                    * (2.0 + self_atk_stage.max(0) as f64)
+                    / (2.0 + pet_atk_stage_cur.max(0) as f64)
+                    / (2.0 - self_atk_stage.min(0) as f64))
+                    .max(1.0);
+            }
+            let mut eff_spk = self.read_pet_attr(pid, "spk").value as f64;
+            if self_spk_stage != pet_spk_stage_cur {
+                eff_spk = (eff_spk
+                    * (2.0 - pet_spk_stage_cur.min(0) as f64)
+                    * (2.0 + self_spk_stage.max(0) as f64)
+                    / (2.0 + pet_spk_stage_cur.max(0) as f64)
+                    / (2.0 - self_spk_stage.min(0) as f64))
+                    .max(1.0);
+            }
             let self_level = self.read_pet_attr(pid, "level").value as f64;
             let mut eff_def = self.read_pet_attr(oppo_pid, "def").value as f64;
             if oppo_def_stage != oppo_def_stage_cur {
@@ -1223,14 +1291,16 @@ impl BattleEngine {
                     / (2.0 - oppo_spf_stage.min(0) as f64))
                     .max(1.0);
             }
-            let (atk_val, def_val) = if category == 2 {
-                (self_spk, eff_spf)
+            let (atk_val, def_val) = if attack_mode == 1 {
+                (eff_atk.max(eff_spk), eff_def.min(eff_spf))
+            } else if category == 2 {
+                (eff_spk, eff_spf)
             } else if category == 1 {
-                (self_atk, eff_def)
-            } else if self_spk - eff_spf > self_atk - eff_def {
-                (self_spk, eff_spf)
+                (eff_atk, eff_def)
+            } else if eff_spk - eff_spf > eff_atk - eff_def {
+                (eff_spk, eff_spf)
             } else {
-                (self_atk, eff_def)
+                (eff_atk, eff_def)
             };
 
             let type_rate_info = attrs.get("typeRate");
@@ -1272,11 +1342,22 @@ impl BattleEngine {
                     v
                 }
             };
+            let crit_dmg_info = attrs.get("criticalDamageRate");
+            let crit_dmg_min = crit_dmg_info
+                .map(|a| a.min_value.unwrap_or(a.value) as f64)
+                .unwrap_or(200.0);
+            let crit_dmg_max = crit_dmg_info
+                .map(|a| a.max_value.unwrap_or(a.value) as f64)
+                .unwrap_or(200.0);
             let raw_min = per_hit(base_min, 217.0 / 255.0, type_rate_min) * (combo_min as f64);
             let raw_max = per_hit(base_max, 1.0, type_rate_max) * (combo_max as f64);
-            let crit_raw_min =
-                per_hit(base_min, (217.0 / 255.0) * 2.0, type_rate_min) * (combo_min as f64);
-            let crit_raw_max = per_hit(base_max, 2.0, type_rate_max) * (combo_max as f64);
+            let crit_raw_min = per_hit(
+                base_min,
+                (217.0 / 255.0) * crit_dmg_min / 100.0,
+                type_rate_min,
+            ) * (combo_min as f64);
+            let crit_raw_max =
+                per_hit(base_max, crit_dmg_max / 100.0, type_rate_max) * (combo_max as f64);
 
             let hurt_cat = if category == 80 || category == 81 {
                 3
@@ -1293,6 +1374,7 @@ impl BattleEngine {
                 pet_types: vec![type1],
                 critical: crit_count,
                 ignore_shield,
+                type_rate: type_rate.round() as i32,
                 reflected: 0,
                 split: 0,
                 side_effect: 0,
@@ -1349,7 +1431,9 @@ impl BattleEngine {
                 type_rate: num_clean_f64(type_rate),
                 has_attr_lazy: power_info.map(|a| a.has_pending_lazy).unwrap_or(false)
                     || combo_info.map(|a| a.has_pending_lazy).unwrap_or(false)
-                    || type_rate_info.map(|a| a.has_pending_lazy).unwrap_or(false),
+                    || g_combo_info.map(|a| a.has_pending_lazy).unwrap_or(false)
+                    || type_rate_info.map(|a| a.has_pending_lazy).unwrap_or(false)
+                    || crit_dmg_info.map(|a| a.has_pending_lazy).unwrap_or(false),
                 has_damage_lazy,
                 modifiers,
             })
@@ -1391,6 +1475,7 @@ impl BattleEngine {
                 pet_types: vec![],
                 critical: 0,
                 ignore_shield: 0,
+                type_rate: 100,
                 reflected: 0,
                 split: 0,
                 side_effect: 0,
@@ -1489,6 +1574,7 @@ impl BattleEngine {
                     polarity: b.polarity,
                     dispellable: b.dispellable,
                     copyable: b.copyable,
+                    shield: b.shield,
                     elapse: b.elapse,
                     vars,
                 }
@@ -1524,14 +1610,24 @@ impl BattleEngine {
                 .get(&sid)
                 .map(|m| m.iter().map(|(k, &v)| (k.clone(), v)).collect())
                 .unwrap_or_default();
+            let category = attrs
+                .as_ref()
+                .and_then(|a| a.get("category"))
+                .map(|a| a.value)
+                .unwrap_or(cfg.category);
+            let type1 = attrs
+                .as_ref()
+                .and_then(|a| a.get("type1"))
+                .map(|a| a.value)
+                .unwrap_or(cfg.type1);
             skills.push(SkillViewState {
                 id: cfg.id,
                 name: cfg.name,
                 flavor: cfg.flavor,
                 tips: cfg.tips,
-                category: cfg.category,
-                is_ultimate: cfg.category == 80 || cfg.category == 81,
-                type1: cfg.type1,
+                category,
+                is_ultimate: category == 80 || category == 81,
+                type1,
                 vars,
                 attrs,
                 damage_preview,
