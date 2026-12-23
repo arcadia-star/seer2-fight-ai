@@ -36954,6 +36954,46 @@
           "code": "if(self.alive>0&&self.hp>0){self.hp=1;}"
         }
       ]
+    },
+    {
+      "key": "cfg500_v21_wither_until_half",
+      "name": "每回合失去N点体力",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.hp>=self.mhp/2){dealHurt(self,self,$N,buff);}if(self.hp<self.mhp/2){self.removeBuff(buff.id);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "hp",
+            "op": "sub",
+            "phase": "after"
+          },
+          "code": "if(self.hp<self.mhp/2){self.removeBuff(buff.id);}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "start",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "if(self.hp<self.mhp/2){self.removeBuff(buff.id);}"
+        }
+      ]
     }
   ],
   "emblemEffects": [
@@ -40066,6 +40106,78 @@
       ],
       "conditions": [
         "获得X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v21_partner_spfStage",
+      "name": "下一只指定精灵强化特防N级",
+      "group": "pet-change",
+      "params": [
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "out",
+            "reason": "any"
+          },
+          "code": "const next=eventPetChange.next;if(next!=null&&next.monsterId==$A&&next.spfStage<$M){next.spfStage=min(next.spfStage+$N,$M);}"
+        }
+      ],
+      "conditions": [
+        "下只精灵编号A且最高M级"
+      ]
+    },
+    {
+      "key": "cfg500_v21_partner_defStage",
+      "name": "下一只指定精灵强化物防N级",
+      "group": "pet-change",
+      "params": [
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "out",
+            "reason": "any"
+          },
+          "code": "const next=eventPetChange.next;if(next!=null&&next.monsterId==$A&&next.defStage<$M){next.defStage=min(next.defStage+$N,$M);}"
+        }
+      ],
+      "conditions": [
+        "下只精灵编号A且最高M级"
       ]
     }
   ],
@@ -71815,8 +71927,10 @@
       "tips": "【95】使对手凋零",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:01009"
+          }
         }
       ],
       "reviewed": false
@@ -79766,8 +79880,16 @@
       "tips": "强化自身物防1级并获得弱化免疫",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_physical_defense_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03031"
+          }
         }
       ],
       "reviewed": false
@@ -80244,8 +80366,10 @@
       "tips": "使自身获得弱化免疫",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03031"
+          }
         }
       ],
       "reviewed": false
@@ -83203,8 +83327,10 @@
       "tips": "使自身获得弱化免疫",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03031"
+          }
         }
       ],
       "reviewed": false
@@ -100397,6 +100523,20 @@
         }
       ],
       "reviewed": false
+    },
+    {
+      "key": "buff:01009",
+      "name": "凋零",
+      "tips": "每回合失去35点体力 体力＜50%时无效",
+      "effects": [
+        {
+          "effect": "cfg500_v21_wither_until_half",
+          "args": {
+            "N": "35"
+          }
+        }
+      ],
+      "reviewed": false
     }
   ],
   "emblems": [
@@ -103795,8 +103935,12 @@
       "tips": "强化下只上场精灵毛怪特防1级 最多2级",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v21_partner_spfStage",
+          "args": {
+            "A": "458",
+            "N": "1",
+            "M": "2"
+          }
         }
       ],
       "reviewed": false
@@ -103807,8 +103951,12 @@
       "tips": "强化下只上场精灵大眼仔物防1级 最多2级",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v21_partner_defStage",
+          "args": {
+            "A": "457",
+            "N": "1",
+            "M": "2"
+          }
         }
       ],
       "reviewed": false

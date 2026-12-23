@@ -55964,6 +55964,18 @@
       "countMerge": "set",
       "pointMerge": "set",
       "valueMerge": "set"
+    },
+    {
+      "id": 1009,
+      "name": "凋零",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     }
   ],
   "characters": [
