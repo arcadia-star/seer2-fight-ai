@@ -133,6 +133,7 @@ fn is_round_scoped_skill_attr(attr: &str) -> bool {
 
 #[derive(Debug, Clone)]
 pub struct PetSetupSpec {
+    pub potential: i32,
     pub monster_id: i32,
     pub name: Option<String>,
     pub level: i32,
@@ -614,6 +615,7 @@ impl BattleEngine {
                 selected_skill_id: 0,
                 selected_target_pid: 0,
                 init: PetInit {
+                    potential: spec.potential.clamp(0, 31),
                     hp: spec.hp.max(0),
                     mhp: spec.mhp.max(0),
                     level: spec.level.clamp(1, 100),

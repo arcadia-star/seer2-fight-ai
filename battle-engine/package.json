@@ -7,6 +7,6 @@
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
     "dev": "node server/server.mjs",
-    "test": "node tests/engine.test.mjs && node tests/config-158-500.test.mjs && node tests/faint-events.test.mjs && node tests/type-rate.test.mjs && node tests/move-events.test.mjs && node tests/shared-weather.test.mjs && node tests/mode-families.test.mjs && node tests/cyclic-modes.test.mjs && node tests/hp-cost-immunity.test.mjs && node tests/typhoon-shell.test.mjs && node tests/hp-rage-thresholds.test.mjs && node tests/stored-rage-transfer.test.mjs && node tests/wither-partners.test.mjs && node tests/zodiac-field.test.mjs && node tests/timed-resources.test.mjs"
+    "test": "node tests/engine.test.mjs && node tests/config-158-500.test.mjs && node tests/faint-events.test.mjs && node tests/type-rate.test.mjs && node tests/move-events.test.mjs && node tests/shared-weather.test.mjs && node tests/mode-families.test.mjs && node tests/cyclic-modes.test.mjs && node tests/hp-cost-immunity.test.mjs && node tests/typhoon-shell.test.mjs && node tests/hp-rage-thresholds.test.mjs && node tests/stored-rage-transfer.test.mjs && node tests/wither-partners.test.mjs && node tests/zodiac-field.test.mjs && node tests/timed-resources.test.mjs && node tests/legacy-potential.test.mjs"
   }
 }

@@ -94,3 +94,7 @@ flowchart TD
 - 所有渠道伤害（`attack`、`fixed`、`percent`、`pure`、`buff`、`recoil`、`reflect`）统一按 8 阶段顺序结算：`calculate` → `split` → `immune` → `nullify` → `absorb` → `shield` → `survive` → `apply`（各阶段操作符约束与通道语义见 [damage-dsl.md](damage-dsl.md)）。
 - `calculate` 结束后固化 `eventDamage.rawDamage`；`survive` 结束后固化 `eventDamage.damage`；`apply` 阶段由 `system:301` 执行 `self.hp -= eventDamage.damage`，走完整 `onStateChange(hp, sub)` 链路。
 - 归属于本次伤害的实际掉血按 `max(max(before, 0) - max(after, 0), 0)` 计算，仅取 `system:301` 发起的那一次体力变化结果（不混入嵌套治疗或额外扣血），并写入 `HurtEvent` 及 `currentTurnRecord`（`damage` / `attackDamage`）。
+
+### Legacy individual value (旧个体值)
+
+Battle setup optionally accepts `potential: 0–31` for a pet, independently of the six modern `iv` entries (each 0–120). The original AS3 `PetInfo.readPetInfo` reads the legacy scalar and six potential/stat fields separately from the wire format; the legacy value is **not** derived from or added to modern IVs. `self.init.potential` is read-only in effect code. Missing legacy values (including existing replay v1 inputs) deliberately resolve to 0 for backward compatibility, not to an inferred official value; set an actual known value for parity experiments. The setup editor exposes this independent field, and replay serialization preserves supplied values while leaving older absent fields valid. Input is clamped to 0–31 according to the documented original game range.

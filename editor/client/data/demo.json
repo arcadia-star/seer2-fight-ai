@@ -30865,6 +30865,28 @@
           "code": "if(self.hasBuff(buff:03301)||self.hasBuff(buff:03302)||self.hasBuff(buff:03303)){oppo.hp-=75;if(!self.hasEmblem(emblem:300121)){self.hp-=75;}}"
         }
       ]
+    },
+    {
+      "key": "cfg500_v26_legacy_potential_heal",
+      "name": "恢复自身旧个体值N倍的体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.hp+=self.init.potential*$N;"
+        }
+      ]
     }
   ],
   "buffEffects": [
@@ -41058,6 +41080,19 @@
       "conditions": [
         "使用X技能"
       ]
+    },
+    {
+      "key": "cfg500_v26_legacy_potential_round_rage",
+      "name": "每回合恢复自身旧个体值的50%怒气",
+      "group": "round-start",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onRoundStart",
+          "args": {},
+          "code": "if(self.alive>0){self.anger+=self.init.potential/2;}"
+        }
+      ]
     }
   ],
   "featureEffects": [
@@ -46366,6 +46401,19 @@
             "reason": "any"
           },
           "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v26_legacy_potential_round_heal",
+      "name": "每回合恢复自身旧个体值的体力",
+      "group": "round-end",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0){self.hp+=self.init.potential;}"
         }
       ]
     }
@@ -95901,8 +95949,22 @@
       "tips": "必中 解除自身弱化 不良 恢复自身个体值4倍的体力",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "clear_self_debuffs",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v17_clear_negative",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v26_legacy_potential_heal",
+          "args": {
+            "N": "4"
+          }
         }
       ],
       "reviewed": false
@@ -105429,7 +105491,7 @@
       "tips": "【实际效果】 每回合恢复自身个体值50%的怒气 【设计效果】 每回合恢复自身资质值1/48的怒气",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
+          "effect": "cfg500_v26_legacy_potential_round_rage",
           "args": {}
         }
       ],
@@ -109082,7 +109144,7 @@
       "tips": "【实际效果】 回合结束时恢复自身个体值的体力 【设计效果】 回合结束时恢复自身资质值5%的体力",
       "effects": [
         {
-          "effect": "feature_not_implemented",
+          "effect": "cfg500_v26_legacy_potential_round_heal",
           "args": {}
         }
       ],

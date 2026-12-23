@@ -56,7 +56,8 @@ export const PET_INIT_FIELDS = [
   { key: 'height', description: '初始身高', type: 'i32' },
   { key: 'weight', description: '初始体重', type: 'i32' },
   { key: 'character', description: '性格配置 ID', type: 'i32' },
-  { key: 'iv', description: '个体值（资质）', type: 'PetStat' },
+  { key: 'potential', description: '旧个体值（0–31，未提供时为0），独立于六项资质', type: 'i32' },
+  { key: 'iv', description: '六项资质（0–120）', type: 'PetStat' },
   { key: 'ev', description: '学习力（努力值）', type: 'PetStat' },
 ];
 

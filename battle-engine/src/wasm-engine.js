@@ -220,6 +220,7 @@ function normalizeTeamForRust(team) {
       if (p.sex !== undefined) out.sex = Number(p.sex);
       if (p.hp !== undefined) out.hp = Number(p.hp);
       if (p.mhp !== undefined) out.mhp = Number(p.mhp);
+      if (p.potential !== undefined) out.potential = Number(p.potential);
       if (p.iv !== undefined) out.iv = p.iv;
       if (p.ev !== undefined) out.ev = p.ev;
       if (Array.isArray(p.skillIds)) out.skillIds = p.skillIds.map(Number);

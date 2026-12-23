@@ -55,6 +55,9 @@ fn default_item_count() -> i32 {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PetSetupInput {
+    /// Optional legacy individual value, separate from six modern IVs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub potential: Option<i32>,
     pub monster_id: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -132,6 +135,7 @@ impl PetSetupInput {
         };
 
         PetSetupSpec {
+            potential: self.potential.unwrap_or(0),
             monster_id: self.monster_id,
             name: self.name.clone(),
             level: self.level.unwrap_or(100),
