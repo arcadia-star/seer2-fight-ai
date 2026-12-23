@@ -135,6 +135,7 @@ export interface Monster {
   id: number;
   numbersId: number;
   emblemId: number;
+  emblem2Id?: number;
   defName: string;
   featureId: number;
   features: string;

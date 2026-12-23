@@ -18,6 +18,7 @@ const SKILL_DISPLAY_ATTRS: &[&str] = &[
     "power",
     "anger",
     "combo",
+    "moveCount",
     "priority",
     "critical",
     "criticalRate",
@@ -116,6 +117,7 @@ fn format_attr_value(attr_key: &str, value: i32, suffix: &str) -> String {
             }
         }
         "sex" => pet_sex_name(value).to_string(),
+        "canSwitch" => (if value > 0 { "允许" } else { "禁止" }).to_string(),
         _ => format!("{}{}", value, suffix),
     }
 }
@@ -141,7 +143,7 @@ fn format_op_value(m: &AttrModifierRecord, attr_key: &str) -> String {
                     chance_suffix
                 );
             }
-            if matches!(attr_key, "category" | "type1" | "type2" | "sex")
+            if matches!(attr_key, "category" | "type1" | "type2" | "sex" | "canSwitch")
                 && matches!(m.op.as_str(), "set" | "final")
             {
                 let iv = match m.value {
@@ -572,7 +574,7 @@ pub fn build_pet_info_badge(pet: &PetViewState) -> CompactBadgeItem {
     }
 
     if let Some(st_map) = stats {
-        for &key in &["level", "sex", "type1", "type2"] {
+        for &key in &["level", "sex", "type1", "type2", "canSwitch"] {
             let Some(st) = st_map.get(key) else { continue };
             let mods = get_visible_modifiers(&st.modifiers);
             if !mods.is_empty() || st.value != st.base {

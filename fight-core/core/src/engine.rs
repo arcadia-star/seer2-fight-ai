@@ -9,8 +9,9 @@ use crate::model::{
     BattleTimelineEvent, BlockEnv, BuffCtxData, BuffInst, BuffProtocolSnapshot, Candidate,
     ClosureData, ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData,
     EventPetChangeData, EventSkillData, EventStateChangeData, ExtraHpRecord, HurtRecord, ItemInst,
-    LogEntry, NumVal, PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState, PreviewEvalResult,
-    SettledLazyRecord, StatBlock, StateSyncSnapshot, TurnRecord, TurnSnapshot, Value,
+    LogEntry, MoveRecord, NumVal, PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState,
+    PreviewEvalResult, SettledLazyRecord, StatBlock, StateSyncSnapshot, TurnRecord, TurnSnapshot,
+    Value,
     EXTRA_HP_KIND_BUFF, EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL,
     EXTRA_HP_KIND_PERCENT, EXTRA_HP_KIND_PURE, EXTRA_HP_KIND_RECOIL, EXTRA_HP_KIND_REFLECT,
     EXTRA_HP_KIND_SPLIT, SYNC_REASON_ROUND_END, SYNC_REASON_ROUND_START, SYNC_REASON_SWITCH,
@@ -129,6 +130,10 @@ fn format_buff_summary_parts(
 
 fn is_round_scoped_skill_attr(attr: &str) -> bool {
     matches!(attr, "enable" | "priority" | "anger")
+}
+
+fn is_turn_scoped_skill_attr(attr: &str) -> bool {
+    matches!(attr, "moveCount")
 }
 
 #[derive(Debug, Clone)]
@@ -268,6 +273,8 @@ impl BattleEngine {
                 appeared_records: Vec::new(),
                 turn_records: Vec::new(),
                 current_turn_record: None,
+                move_records: Vec::new(),
+                current_move_record: None,
                 event_records: Vec::new(),
                 source_stack: Vec::new(),
             },
@@ -526,11 +533,14 @@ impl BattleEngine {
             let emblems = match &spec.emblems {
                 Some(list) => list.iter().copied().filter(|&x| x > 0).collect(),
                 None => {
+                    let mut list = Vec::new();
                     if monster.emblem_id > 0 {
-                        vec![monster.emblem_id]
-                    } else {
-                        vec![]
+                        list.push(monster.emblem_id);
                     }
+                    if monster.emblem2_id > 0 && !list.contains(&monster.emblem2_id) {
+                        list.push(monster.emblem2_id);
+                    }
+                    list
                 }
             };
             let items: Vec<ItemInst> = spec
@@ -580,6 +590,7 @@ impl BattleEngine {
                 items,
                 skill_ids,
                 skill_vars: HashMap::new(),
+                vars: HashMap::new(),
                 buffs: Vec::new(),
                 alive: 1,
                 hp: 0,
@@ -1191,7 +1202,7 @@ impl BattleEngine {
                 self.active_skill_for_action = Some(ActiveSkillAction {
                     pid: actor_pid,
                     skill_id: action_skill_id,
-                    log_name: skill_log_name,
+                    log_name: skill_log_name.clone(),
                 });
                 self.invalidate_attr_cache();
                 if self.record_ui_timeline {
@@ -1209,7 +1220,102 @@ impl BattleEngine {
                     });
                 }
 
-                self.execute_skill_default(actor_pid, target_pid, action_skill_id);
+                let move_count = self
+                    .read_or_settle_skill_attr(actor_pid, action_skill_id, "moveCount")
+                    .max(1);
+                if move_count > 1 {
+                    self.push_log(
+                        "action",
+                        format!(
+                            "{} 的「{}」将连续行动 {} 次",
+                            actor_name, skill_log_name, move_count
+                        ),
+                    );
+                }
+
+                for move_idx in 1..=move_count {
+                    if self.is_game_ended() {
+                        break;
+                    }
+                    let actor_alive = self.pet(actor_pid).map(|p| p.alive > 0).unwrap_or(false);
+                    let target_alive = self.pet(target_pid).map(|p| p.alive > 0).unwrap_or(false);
+                    if !actor_alive || !target_alive {
+                        break;
+                    }
+                    if move_count > 1 {
+                        self.push_log(
+                            "action",
+                            format!(
+                                "— 第 {}/{} 次行动：{} 使用「{}」",
+                                move_idx, move_count, actor_name, skill_log_name
+                            ),
+                        );
+                    }
+
+                    self.arena.current_move_record = Some(MoveRecord {
+                        round: self.arena.round,
+                        turn: self.arena.turn,
+                        move_index: move_idx,
+                        move_count,
+                        move_pid: actor_pid,
+                        enemy_pid: target_pid,
+                        skill: action_skill_id,
+                        selected_skill: selected_skill_id,
+                        category: final_skill_cfg.category,
+                        attack_damage: -1,
+                        damage: -1,
+                        hit: -1,
+                        combo: -1,
+                        critical: -1,
+                        type_rate: 100,
+                    });
+                    self.current_action_event = Some(ActionEventData {
+                        target_pid,
+                        skill_id: action_skill_id,
+                        blocked: 0,
+                    });
+                    self.current_action = Some(self.make_action_context(actor_pid, action_skill_id));
+                    self.clear_move_lazy();
+
+                    // Move 1. onMoveStart
+                    self.fire_turn_hook("onMoveStart", actor_pid, Some(target_pid), true);
+
+                    let move_ae = self.current_action_event.clone().unwrap_or(ActionEventData {
+                        target_pid,
+                        skill_id: action_skill_id,
+                        blocked: 0,
+                    });
+                    let move_target = if move_ae.target_pid > 0 {
+                        move_ae.target_pid
+                    } else {
+                        target_pid
+                    };
+                    let move_skill = if move_ae.skill_id > 0 {
+                        move_ae.skill_id
+                    } else {
+                        action_skill_id
+                    };
+                    if move_skill != action_skill_id {
+                        self.current_action = Some(self.make_action_context(actor_pid, move_skill));
+                    }
+
+                    // Move 2. onSkillDefault
+                    if !self.is_game_ended() {
+                        if move_ae.blocked != 0 {
+                            self.push_log("action", format!("{} 本次行动被拦截", actor_name));
+                        } else {
+                            self.execute_skill_default(actor_pid, move_target, move_skill);
+                        }
+                    }
+
+                    // Move 3. onMoveEnd
+                    if !self.is_game_ended() {
+                        self.fire_turn_hook("onMoveEnd", actor_pid, Some(move_target), false);
+                    }
+
+                    self.archive_move_record();
+                    self.clear_move_lazy();
+                }
 
                 self.active_skill_for_action = None;
                 self.invalidate_attr_cache();
@@ -1293,7 +1399,14 @@ impl BattleEngine {
         })
     }
 
+    fn archive_move_record(&mut self) {
+        if let Some(rec) = self.arena.current_move_record.take() {
+            self.arena.move_records.push(rec);
+        }
+    }
+
     fn archive_turn_record(&mut self) {
+        self.archive_move_record();
         if let Some(rec) = self.arena.current_turn_record.take() {
             self.arena.turn_records.push(rec);
         }
@@ -1317,9 +1430,15 @@ impl BattleEngine {
 
         let (did_hit, combo) = self
             .arena
-            .current_turn_record
+            .current_move_record
             .as_ref()
             .map(|r| (r.hit > 0, r.combo.max(1)))
+            .or_else(|| {
+                self.arena
+                    .current_turn_record
+                    .as_ref()
+                    .map(|r| (r.hit > 0, r.combo.max(1)))
+            })
             .unwrap_or((false, 1));
         let actor_name = self
             .pet(actor_pid)
@@ -1330,10 +1449,14 @@ impl BattleEngine {
         if !did_hit {
             self.push_log("action", format!("{} 的「{}」未命中！", actor_name, skill_name));
         } else {
-            self.push_log(
-                "action",
-                format!("{} 的「{}」命中（连击 {}）", actor_name, skill_name, combo),
-            );
+            if combo > 1 {
+                self.push_log(
+                    "action",
+                    format!("{} 的「{}」命中（连击 {}）", actor_name, skill_name, combo),
+                );
+            } else {
+                self.push_log("action", format!("{} 的「{}」命中", actor_name, skill_name));
+            }
             // Phase B1: system:704 (attack damage)
             let sys704 = self.collect_system_blocks("onSkillDefault", |b| b.source_id == 704);
             for b in sys704 {
@@ -1409,9 +1532,15 @@ impl BattleEngine {
         // Phase C: External onSkillDefault blocks matching `when`
         let is_crit = self
             .arena
-            .current_turn_record
+            .current_move_record
             .as_ref()
             .map(|r| r.critical > 0)
+            .or_else(|| {
+                self.arena
+                    .current_turn_record
+                    .as_ref()
+                    .map(|r| r.critical > 0)
+            })
             .unwrap_or(false);
         let mut allowed_whens: Vec<&str> = vec!["any", if did_hit { "hit" } else { "miss" }];
         if did_hit && is_crit {
@@ -1541,11 +1670,28 @@ impl BattleEngine {
         self.attr_cache.clear();
     }
 
+    pub fn clear_move_lazy(&mut self) {
+        let move_scopes: Vec<String> = self
+            .settled_by_scope
+            .keys()
+            .filter(|k| k.starts_with("move:"))
+            .cloned()
+            .collect();
+        for scope in move_scopes {
+            if let Some(entries) = self.settled_by_scope.remove(&scope) {
+                for ek in entries {
+                    self.settled_lazy.remove(&ek);
+                }
+            }
+        }
+        self.invalidate_attr_cache();
+    }
+
     pub fn clear_turn_lazy(&mut self) {
         let turn_scopes: Vec<String> = self
             .settled_by_scope
             .keys()
-            .filter(|k| k.starts_with("turn:"))
+            .filter(|k| k.starts_with("turn:") || k.starts_with("move:"))
             .cloned()
             .collect();
         for scope in turn_scopes {
@@ -1567,10 +1713,21 @@ impl BattleEngine {
     fn scope_key_for(&self, pid: i32, skill_id: i32, attr: &str) -> String {
         if is_round_scoped_skill_attr(attr) {
             format!("round:{}:pet:{}:skill:{}:{}", self.arena.round, pid, skill_id, attr)
-        } else {
+        } else if is_turn_scoped_skill_attr(attr) {
             format!(
                 "turn:{}:{}:pet:{}:skill:{}:{}",
                 self.arena.round, self.arena.turn, pid, skill_id, attr
+            )
+        } else {
+            let move_idx = self
+                .arena
+                .current_move_record
+                .as_ref()
+                .map(|m| m.move_index)
+                .unwrap_or(0);
+            format!(
+                "move:{}:{}:{}:pet:{}:skill:{}:{}",
+                self.arena.round, self.arena.turn, move_idx, pid, skill_id, attr
             )
         }
     }
@@ -2096,6 +2253,7 @@ impl BattleEngine {
             initial = match attr {
                 "category" => cfg.category as f64,
                 "type1" => cfg.type1 as f64,
+                "moveCount" => 1.0,
                 _ => 0.0,
             };
         }
@@ -4773,6 +4931,17 @@ impl BattleEngine {
                         }
                     }
                 }
+                if let Some(mrec) = &mut self.arena.current_move_record {
+                    if item.target_pid == mrec.enemy_pid
+                        && item.channel != "recoil"
+                        && item.channel != "reflect"
+                    {
+                        mrec.damage = mrec.damage.max(0) + actual_lost;
+                        if item.channel == "attack" {
+                            mrec.attack_damage = mrec.attack_damage.max(0) + actual_lost;
+                        }
+                    }
+                }
 
                 // Unified single-line damage log: damage + source + HP delta + hurt-anger gain
                 let mut meta_parts = Vec::new();
@@ -6376,13 +6545,16 @@ impl BattleEngine {
             }
         }
 
-        let fighting_pids: Vec<i32> = self
-            .pets
-            .iter()
-            .filter(|p| p.position > 0)
-            .map(|p| p.pid)
-            .collect();
-        for pid in fighting_pids {
+        let target_pids: Vec<i32> = if hook == "onGameStart" || hook == "onGameEnd" {
+            self.pets.iter().map(|p| p.pid).collect()
+        } else {
+            self.pets
+                .iter()
+                .filter(|p| p.position > 0)
+                .map(|p| p.pid)
+                .collect()
+        };
+        for pid in target_pids {
             let opp = self.opponent_pid(pid);
             for entry in self.collect_pet_owned_sources(pid) {
                 for b in &entry.src.blocks {
@@ -6638,6 +6810,24 @@ impl BattleEngine {
         }
     }
 
+    pub fn get_pet_var(&self, pid: i32, key: &str) -> i32 {
+        self.pet(pid)
+            .and_then(|p| p.vars.get(key))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub fn set_pet_var(&mut self, pid: i32, key: &str, val: f64) {
+        if self.is_read_only() {
+            self.mark_read_only_abort();
+            return;
+        }
+        if let Some(p) = self.pet_mut(pid) {
+            p.vars.insert(key.to_string(), val.floor() as i32);
+        }
+        self.invalidate_attr_cache();
+    }
+
     pub fn get_skill_var(&self, pid: i32, skill_id: i32, key: &str) -> i32 {
         self.pet(pid)
             .and_then(|p| p.skill_vars.get(&skill_id))
@@ -6745,6 +6935,50 @@ impl BattleEngine {
         }
     }
 
+    pub fn set_current_move_record_field(&mut self, prop: &str, val: f64) {
+        let iv = val.floor() as i32;
+        if let Some(rec) = &mut self.arena.current_move_record {
+            match prop {
+                "hit" => rec.hit = iv,
+                "combo" => rec.combo = iv,
+                "critical" => rec.critical = iv,
+                "typeRate" => rec.type_rate = iv,
+                "damage" => rec.damage = iv,
+                "attackDamage" => rec.attack_damage = iv,
+                "skill" => rec.skill = iv,
+                "category" => rec.category = iv,
+                "enemyPid" => rec.enemy_pid = iv,
+                _ => {}
+            }
+        }
+        // Mirror / aggregate move updates onto current_turn_record so turn-level checks stay aligned
+        if let Some(trec) = &mut self.arena.current_turn_record {
+            match prop {
+                "hit" => {
+                    if iv > 0 {
+                        trec.hit = trec.hit.max(0) + 1;
+                    } else if iv == 0 && trec.hit < 0 {
+                        trec.hit = 0;
+                    }
+                }
+                "combo" => {
+                    trec.combo = iv;
+                }
+                "critical" => {
+                    if iv > 0 {
+                        trec.critical = trec.critical.max(0) + iv;
+                    } else if iv == 0 && trec.critical < 0 {
+                        trec.critical = 0;
+                    }
+                }
+                "typeRate" => {
+                    trec.type_rate = iv;
+                }
+                _ => {}
+            }
+        }
+    }
+
     pub fn set_current_turn_record_field(&mut self, prop: &str, val: f64) {
         if let Some(rec) = &mut self.arena.current_turn_record {
             let iv = val.floor() as i32;
@@ -6770,7 +7004,9 @@ impl BattleEngine {
         if let Some(ae) = &mut self.current_action_event {
             ae.target_pid = pid;
         }
-        if let Some(rec) = &mut self.arena.current_turn_record {
+        if let Some(mrec) = &mut self.arena.current_move_record {
+            mrec.enemy_pid = pid;
+        } else if let Some(rec) = &mut self.arena.current_turn_record {
             rec.enemy_pid = pid;
         }
         self.invalidate_attr_cache();
@@ -6781,7 +7017,10 @@ impl BattleEngine {
         if let Some(ae) = &mut self.current_action_event {
             ae.skill_id = skill_id;
         }
-        if let Some(rec) = &mut self.arena.current_turn_record {
+        if let Some(mrec) = &mut self.arena.current_move_record {
+            mrec.skill = skill_id;
+            mrec.category = cfg.category;
+        } else if let Some(rec) = &mut self.arena.current_turn_record {
             rec.skill = skill_id;
             rec.category = cfg.category;
         }

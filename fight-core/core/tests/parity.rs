@@ -25,9 +25,9 @@ fn load_real_workspace() -> (Arc<DslConfigStore>, Arc<CompiledWorkspace>) {
 fn compiles_all_real_demo_json_and_runs_core_scenarios() {
     let (store, compiled) = load_real_workspace();
     assert!(compiled.total_blocks > 1900, "blocks={}", compiled.total_blocks);
-    assert_eq!(compiled.extended_functions.len(), 22);
-    assert_eq!(compiled.skills.len(), 1063);
-    assert_eq!(compiled.buffs.len(), 228);
+    assert_eq!(compiled.extended_functions.len(), 23);
+    assert_eq!(compiled.skills.len(), 1100);
+    assert_eq!(compiled.buffs.len(), 238);
     assert_eq!(compiled.systems.len(), 22);
 
     // 1. Deterministic match + replay
@@ -1039,4 +1039,385 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
             "刷新已有印记时应以 when=change 重算 maxCount 并将超限层数同步截断为 2"
         );
     }
+}
+
+#[test]
+fn yuesefu_king_999_full_design_effects_runtime() {
+    use seer2_fight_core::fight_ui::build_skill_tips_html;
+
+    let (store, compiled) = load_real_workspace();
+    let m999 = store.monster(999, None);
+    assert_eq!(m999.name, "约瑟王");
+    assert_eq!(m999.type1, 19);
+    assert_eq!(m999.feature_id, 1355);
+    assert_eq!(m999.emblem_id, 300355);
+    assert_eq!(m999.emblem2_id, 700191);
+    assert_eq!(m999.move_ids.len(), 21);
+
+    // 1. Benched 约瑟王: onGameStart grants 王权 (11474) -> boosts active ally all 5 stats +40;
+    //    Switch-in raises 约瑟王 anger to 35 (设计效果); killing enemy stacks 王权 to 2 (+80) & grants 沙魄 (3666).
+    {
+        let setup = BattleSetup {
+            seed: 99901,
+            weather_id: 20001,
+            left_team: SideSetupInput {
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 3,
+                        normal_skill_ids: Some(vec![10001]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 999,
+                        normal_skill_ids: Some(vec![14327, 17167, 17165, 14332]),
+                        ultimate_skill_id: Some(17168),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 999,
+                        mhp: Some(100),
+                        hp: Some(100),
+                        normal_skill_ids: Some(vec![14324]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 6,
+                        mhp: Some(5000),
+                        hp: Some(5000),
+                        normal_skill_ids: Some(vec![10023]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                ],
+            },
+            record_timeline: false,
+        };
+        // Baseline ally 101 atk without 约瑟王
+        let mut base_eng = BattleEngine::from_setup(
+            Arc::clone(&store),
+            Arc::clone(&compiled),
+            None,
+            BattleSetup {
+                seed: 99901,
+                weather_id: 0,
+                left_team: SideSetupInput {
+                    pets: vec![PetSetupInput {
+                        monster_id: 3,
+                        normal_skill_ids: Some(vec![10001]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    }],
+                },
+                right_team: SideSetupInput {
+                    pets: vec![PetSetupInput {
+                        monster_id: 6,
+                        normal_skill_ids: Some(vec![10023]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    }],
+                },
+                record_timeline: false,
+            },
+        )
+        .unwrap();
+        let base_atk = base_eng.read_pet_attr(101, "atk").value;
+        let base_spd = base_eng.read_pet_attr(101, "spd").value;
+
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        // Auto-equipped both emblems [300355, 700191]
+        assert_eq!(eng.pet(102).unwrap().emblems, vec![300355, 700191]);
+        // Benched 102 holds 王权 (11474, count=1) from onGameStart -> active ally 101 gets +40 all stats
+        assert_eq!(eng.pet(102).unwrap().buffs.iter().find(|b| b.id == 11474).unwrap().count, 1);
+        assert_eq!(eng.read_pet_attr(101, "atk").value, base_atk + 40);
+        assert_eq!(eng.read_pet_attr(101, "spd").value, base_spd + 40);
+
+        // Switch 约瑟王 (102) in -> feature:1355 raises anger to 35 (设计效果)
+        eng.submit_round_actions(BattleAction::Switch { to_pid: 102 }, BattleAction::Pass).unwrap();
+        assert!(eng.pet(102).unwrap().anger >= 35, "约瑟王上场怒气不低于 35 点");
+
+        // Preview 王灵羽蔑宙 (17168) against 精灵王 (type 19 -> base 75% floored to 175%)
+        let vs = eng.get_view_state();
+        let ult = vs.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 17168).unwrap();
+        assert_eq!(ult.attrs.as_ref().unwrap().get("typeRate").unwrap().base, 75);
+        assert_eq!(ult.attrs.as_ref().unwrap().get("typeRate").unwrap().value, 175);
+        assert!(build_skill_tips_html(ult).contains("克制系数：175%（75%）"));
+
+        // Use 捕获灵魂 (14327) to KO 201 -> 王权 stacks to 2 (+80), 沙魄 (3666) gained and NOT consumed same turn
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14327, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(201).unwrap().alive, 0);
+        assert_eq!(eng.pet(102).unwrap().buffs.iter().find(|b| b.id == 11474).unwrap().count, 2);
+        assert!(eng.pet(102).unwrap().buffs.iter().any(|b| b.id == 3666 && !b.removed), "击败对手应获得沙魄且本回合不消耗");
+        assert!(eng.pet(102).unwrap().anger >= 35, "施放技能后怒气仍不低于 35");
+
+        eng.submit_faint_switch(2, 202).unwrap();
+        // Next skill (王灵羽蔑宙 17168) consumes 沙魄 on turn end, clears weather (20001 -> 0), anger stays >= 35
+        eng.pet_mut(102).unwrap().anger = 100;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 17168, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.arena.weather_id, 0, "王灵羽蔑宙应清除环境");
+        assert!(eng.pet(102).unwrap().buffs.iter().all(|b| b.id != 3666 || b.removed), "下一次出招后沙魄应消耗");
+        assert!(eng.pet(102).unwrap().anger >= 35, "释放 100 怒气必杀后怒气仍不低于 35");
+
+        // Switch 约瑟王 out -> ally 101 still gets +80 from 王权 (count=2) while 约瑟王 is alive
+        eng.submit_round_actions(BattleAction::Switch { to_pid: 101 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.read_pet_attr(101, "atk").value, base_atk + 80);
+
+        // Once 约瑟王 faints (alive=0), 王权 stops buffing teammates
+        eng.pet_mut(102).unwrap().alive = 0;
+        eng.invalidate_attr_cache();
+        assert_eq!(eng.read_pet_attr(101, "atk").value, base_atk, "约瑟王阵亡后王权不再提供全队加成");
+    }
+
+    // 2. Feature 1355 (blocks opponent buffs), 王者血衣 (3468), 王者血逆 (14322), 王者沦陷/地陷 (3620),
+    //    银月印记 (3688), 灵翼空步/空步 (3679), 逆世星阵+王者纹章 (14332), 普世度天 (11472), 圣撼天阵 (11473), 殊世惊宇 (11471)
+    {
+        let setup = BattleSetup {
+            seed: 99902,
+            weather_id: 0,
+            left_team: SideSetupInput {
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 999,
+                        mhp: Some(1000),
+                        hp: Some(600),
+                        normal_skill_ids: Some(vec![14319, 14321, 14322, 14326, 14329, 14330, 14332, 17164, 17165, 17167]),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 3,
+                        normal_skill_ids: Some(vec![10001]),
+                        emblems: Some(vec![]),
+                        feature_id: Some(0),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10023, 10026]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        assert_eq!(eng.pet(101).unwrap().anger, 35, "开局在场约瑟王怒气为 35 点（设计效果）");
+
+        // Opponent cannot attach buff to 约瑟王 (feature:1355)
+        eng.attach_buff(101, 1003, AttachBuffOpts { round: Some(3), ..Default::default() }, Some(201));
+        assert!(eng.pet(101).unwrap().buffs.iter().all(|b| b.id != 1003 || b.removed), "对手施加状态被特性 1355 拦截");
+
+        // 王者血衣 (14321): 1st use grants 血衣 point=600; 2nd use removes 血衣 and drops HP to 1
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14321, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().buffs.iter().find(|b| b.id == 3468 && !b.removed).unwrap().point, 600);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14321, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng.pet(101).unwrap().buffs.iter().all(|b| b.id != 3468 || b.removed));
+        assert_eq!(eng.pet(101).unwrap().hp, 1, "血衣结束时体力降至 1 点");
+
+        // Restore HP and test 王者血逆 (14322): refills anger to 100 and deducts missing HP
+        eng.pet_mut(101).unwrap().hp = 500;
+        eng.pet_mut(101).unwrap().anger = 35;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14322, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().anger, 100);
+        assert_eq!(eng.pet(101).unwrap().hp, 450, "35+15(攻击命中回怒)=50 -> 补 50 怒气，扣除 50 体力 (500->450)");
+
+        // 王者沦陷 (14326 设计效果): applies 地陷 (3620), blocks opponent attack on NEXT round; consecutive use fails
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14326, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng.pet(201).unwrap().buffs.iter().any(|b| b.id == 3620 && !b.removed));
+        let hp_before_blocked = eng.pet(101).unwrap().hp;
+        eng.pet_mut(201).unwrap().anger = 100;
+        eng.submit_round_actions(
+            BattleAction::Skill { skill_id: 14326, target_pid: 0 },
+            BattleAction::Skill { skill_id: 10023, target_pid: 0 },
+        )
+        .unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, hp_before_blocked, "地陷下回合应使对手攻击技能无效");
+        // Consecutive use on R5 must NOT refresh 3620 -> expired after R5 round end
+        assert!(eng.pet(201).unwrap().buffs.iter().all(|b| b.id != 3620 || b.removed), "王者沦陷连续使用无效");
+
+        // 普世度天 (17165 -> 11472 设计效果): no boost, no regen, -25% dealt attack damage
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 17165, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng.pet(201).unwrap().buffs.iter().any(|b| b.id == 11472 && !b.removed));
+        eng.pet_mut(201).unwrap().hp = 3000;
+        eng.change_pet_state(201, "atk", "add", 2.0, 0);
+        eng.change_pet_state(201, "hp", "add", 500.0, 0);
+        assert_eq!(eng.pet(201).unwrap().atk_stage, 0, "普世度天禁止强化");
+        assert_eq!(eng.pet(201).unwrap().hp, 3000, "普世度天禁止恢复体力");
+        eng.pet_mut(101).unwrap().hp = 800;
+        let lost_ps = eng.deal_hurt(Some(201), Some(101), 200.0, "attack", 0, None, 0, 0, 0, 0, 0, 0);
+        assert_eq!(lost_ps, 150, "普世度天（设计效果）应使对手造成攻击伤害降低 25% (200 -> 150)");
+        eng.remove_buff(201, 11472);
+
+        // 圣撼天阵 (17167 -> 11473): heals 30 HP at round end, caps taken attack damage at 260
+        eng.pet_mut(101).unwrap().hp = 500;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 17167, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 530, "圣撼天阵回合结束恢复 30 点体力");
+        let lost = eng.deal_hurt(Some(201), Some(101), 500.0, "attack", 0, None, 0, 0, 0, 0, 0, 0);
+        assert_eq!(lost, 260, "圣撼天阵受到攻击伤害不超过 260 点");
+
+        // 灵翼空步 (14330 -> 3679 空步): stage=absorb blocks & reflects 35% of taken damage
+        eng.remove_buff(101, 11473);
+        eng.pet_mut(101).unwrap().hp = 800;
+        eng.pet_mut(201).unwrap().hp = 4000;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14330, target_pid: 0 }, BattleAction::Pass).unwrap();
+        // Attach fresh 3679 to test absorb+reflect directly before round end
+        eng.attach_buff(101, 3679, AttachBuffOpts { round: Some(1), ..Default::default() }, Some(101));
+        let lost_kb = eng.deal_hurt(Some(201), Some(101), 200.0, "attack", 0, None, 0, 0, 0, 0, 0, 0);
+        assert_eq!(lost_kb, 130, "空步在 absorb 阶段抵挡 35% (200 -> 130)");
+        assert_eq!(eng.pet(201).unwrap().hp, 3930, "空步反弹 35% (70 点) 伤害给攻击方");
+
+        // 逆世星阵 (14332) + 王者纹章 (300355): two hits inflict 2 distinct negative buffs
+        eng.pet_mut(201).unwrap().buffs.clear();
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14332, target_pid: 0 }, BattleAction::Pass).unwrap();
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14332, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let neg_ids: Vec<i32> = eng
+            .pet(201)
+            .unwrap()
+            .buffs
+            .iter()
+            .filter(|b| !b.removed && (1000..=1999).contains(&b.id))
+            .map(|b| b.id)
+            .collect();
+        assert_eq!(neg_ids.len(), 2, "王者纹章下两次逆世星阵应施加 2 种不同不良: {:?}", neg_ids);
+        assert_ne!(neg_ids[0], neg_ids[1]);
+
+        // 生命通道 (14319): fixed damage and heal must use the exact same post-attack oppo.hp snapshot
+        eng.pet_mut(201).unwrap().buffs.clear();
+        eng.pet_mut(101).unwrap().hp = 400;
+        eng.pet_mut(201).unwrap().hp = 1000;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14319, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let fixed_dmg = eng
+            .arena
+            .event_records
+            .iter()
+            .rev()
+            .find(|r| r.channel == "fixed" && r.target_pid == 201)
+            .map(|r| r.damage)
+            .unwrap_or(0);
+        assert!(fixed_dmg > 0, "生命通道应造成附加固定伤害");
+        assert_eq!(eng.pet(101).unwrap().hp, 400 + fixed_dmg, "生命通道回血量应严格等于附加固定伤害 ({})", fixed_dmg);
+
+        // 沙魄 (3666): blocked turn (did not act, hit=-1) must NOT consume 沙魄; normal turn consumes it
+        eng.pet_mut(201).unwrap().hp = 3000;
+        eng.attach_buff(101, 3666, AttachBuffOpts::default(), Some(101));
+        eng.attach_buff(101, 4, AttachBuffOpts { round: Some(1), ..Default::default() }, Some(101));
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14322, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng.pet(101).unwrap().buffs.iter().any(|b| b.id == 3666 && !b.removed), "行动被拦截（未出招）不应消耗沙魄");
+        eng.remove_buff(101, 4);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14322, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng.pet(101).unwrap().buffs.iter().all(|b| b.id != 3666 || b.removed), "实际出招后应消耗沙魄");
+
+        // 银月印记 (14329 -> 3688): heals 25% mhp, passes 70% evasion to next switched-in ally for 1 round
+        eng.pet_mut(101).unwrap().hp = 500;
+        eng.pet_mut(101).unwrap().accuracy_stage = 6;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14329, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 750, "银月印记恢复 25% 最大体力 (500 -> 750)");
+        assert_eq!(eng.read_pet_attr(101, "evasionRate").value, 0, "未换场前不给自身闪避");
+        eng.submit_round_actions(BattleAction::Switch { to_pid: 102 }, BattleAction::Pass).unwrap();
+        // Switch ran at start of round and round ended -> 3688 granted +70 during that round and expired on round end!
+        assert!(eng.pet(102).unwrap().buffs.iter().all(|b| b.id != 3688 || b.removed), "银月印记第一回合结束后应自动移除");
+    }
+}
+
+#[test]
+fn kados_248_multi_move_side_effects_revive_and_emblem() {
+    let (store, compiled) = load_real_workspace();
+    let setup = BattleSetup {
+        seed: 24801,
+        weather_id: 0,
+        left_team: SideSetupInput {
+            pets: vec![PetSetupInput {
+                monster_id: 248,
+                mhp: Some(1000),
+                hp: Some(1000),
+                normal_skill_ids: Some(vec![11538, 11530, 11531, 11533, 11535, 11541, 11529, 11537]),
+                ..Default::default()
+            }],
+        },
+        right_team: SideSetupInput {
+            pets: vec![PetSetupInput {
+                monster_id: 6,
+                mhp: Some(10000),
+                hp: Some(10000),
+                normal_skill_ids: Some(vec![10023]),
+                emblems: Some(vec![]),
+                feature_id: Some(0),
+                ..Default::default()
+            }],
+        },
+        record_timeline: true,
+    };
+    let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+    assert_eq!(eng.pet(101).unwrap().emblems, vec![300122], "卡多斯默认佩戴 劲风 (300122)");
+
+    // R1: Use 预知未来 (11538) -> attaches permanent buff 3300 (elapse=0)
+    eng.pet_mut(101).unwrap().anger = 100;
+    eng.submit_round_actions(BattleAction::Skill { skill_id: 11538, target_pid: 0 }, BattleAction::Pass).unwrap();
+    assert!(eng.pet(101).unwrap().buffs.iter().any(|b| b.id == 3300 && !b.removed), "预知未来使用后永久保留直至下一次攻击");
+
+    // Preview 风切 (11530) under 预知未来: moveCount=2, accuracy=1
+    let vs = eng.get_view_state();
+    let fengqie = vs.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 11530).unwrap();
+    assert_eq!(fengqie.attrs.as_ref().unwrap().get("moveCount").unwrap().value, 2);
+    assert_eq!(fengqie.attrs.as_ref().unwrap().get("accuracy").unwrap().value, 1);
+
+    // R2: Use 风切 (11530) under 预知未来:
+    // - Executes 2 Moves inside 1 Turn
+    // - Move 1 does NOT weaken def; Move 2 immediately triggers "连续使用2次弱化对手物防1级"!
+    // - Anger hit reward (+15) granted AT MOST ONCE per turn (80 - 20 cost + 15 hit + 15 roundEnd = 90, NOT 100!)
+    // - FightUI produces ONLY ONE Move frame with 2 damages [d1, d2]
+    // - Buff 3300 is consumed on TurnEnd after the attack!
+    eng.pet_mut(101).unwrap().anger = 60;
+    let timeline_before = eng.ui_timeline.len();
+    eng.submit_round_actions(BattleAction::Skill { skill_id: 11530, target_pid: 0 }, BattleAction::Pass).unwrap();
+    assert_eq!(eng.pet(201).unwrap().def_stage, -1, "预知未来下风切第 2 次 Move 应立即触发连续使用 2 次弱化对手物防 1 级");
+    assert_eq!(eng.pet(101).unwrap().anger, 70, "60 - 20(技能) + 15(每Turn至多一次命中回怒) + 15(回合结束) = 70");
+    assert!(eng.pet(101).unwrap().buffs.iter().all(|b| b.id != 3300 || b.removed), "攻击后预知未来应被消耗");
+    assert_eq!(eng.get_pet_var(101, "emblemDmgCount"), 2, "劲风纹章记录了 2 次造成攻击伤害");
+    let new_move_frames: Vec<_> = eng.ui_timeline[timeline_before..]
+        .iter()
+        .filter_map(|ev| match ev {
+            seer2_fight_core::view::UiTimelineEvent::Move { damages, .. } => Some(damages.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(new_move_frames.len(), 1, "1 个 Turn 连续 2 次 Move 只应生成 1 帧 FightUI 动画");
+    assert_eq!(new_move_frames[0].len(), 2, "单帧 FightUI 动画应携带 2 次 Move 各自的伤害数字");
+    assert!(eng.logs.iter().any(|l| l.text.contains("第 1/2 次行动") || l.text.contains("连续行动 2 次")), "日志应说明多次行动");
+    assert!(!eng.logs.iter().any(|l| l.text.contains("（连击 1）")), "连击为 1 时日志不应冗余标注连击 1");
+
+    // R3: Use 强劲风刃 (11541): 1st use power=150; R4 consecutive without 预知未来: power=75 (sideEffect=1)
+    assert_eq!(eng.read_skill_attr(101, 11541, "power", true).value, 150);
+    eng.pet_mut(101).unwrap().accuracy_stage = 6;
+    eng.submit_round_actions(BattleAction::Skill { skill_id: 11541, target_pid: 0 }, BattleAction::Pass).unwrap();
+    assert_eq!(eng.read_skill_attr(101, 11541, "power", true).value, 75, "无预知未来时连续使用强劲风刃触发 -75 威力负作用 (150->75)");
+    assert_eq!(eng.read_skill_attr(101, 11533, "combo", true).value, 2);
+
+    // R4: Use 预知未来 again -> 强劲风刃 ignores -75 penalty, AND test feature:1122 预知 revive once!
+    eng.submit_round_actions(BattleAction::Skill { skill_id: 11538, target_pid: 0 }, BattleAction::Pass).unwrap();
+    // 1st lethal hit while holding 3300 -> revives to 25% mhp (250), keeps alive=1, sets vars.revived=1
+    let lost1 = eng.deal_hurt(Some(201), Some(101), 9999.0, "attack", 0, None, 0, 0, 0, 0, 0, 0);
+    assert_eq!(lost1, 0, "特性 1122 在 survive 阶段截断致死打击");
+    assert_eq!(eng.pet(101).unwrap().alive, 1);
+    assert_eq!(eng.pet(101).unwrap().hp, 250, "复活恢复最大体力 25% (1000 -> 250)");
+    assert_eq!(eng.get_pet_var(101, "revived"), 1);
+    // 2nd lethal hit -> cannot revive twice -> faints!
+    let lost2 = eng.deal_hurt(Some(201), Some(101), 9999.0, "attack", 0, None, 0, 0, 0, 0, 0, 0);
+    assert_eq!(lost2, 250);
+    assert_eq!(eng.pet(101).unwrap().alive, 0, "特性 1122 整场战斗只能复活 1 次");
 }

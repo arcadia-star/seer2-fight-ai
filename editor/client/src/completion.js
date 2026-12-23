@@ -143,7 +143,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
     for (const src of sources) {
       for (const m of maskNonCode(src).matchAll(/\bvars\s*\.\s*([A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*)/g)) keys.add(m[1]);
     }
-    const detail = type === 'SkillVars' ? '技能自定义变量，默认 0' : '印记自定义变量，默认 0';
+    const detail = type === 'SkillVars' ? '技能自定义变量，默认 0' : type === 'PetVars' ? '精灵自定义变量，默认 0' : '印记自定义变量，默认 0';
     return [...keys].sort().map(key => ({ key, description: detail }));
   };
   const fields = (isBuffVarsType(memberType) ? runtimeVarsFields(memberType) : variableFields(memberType)).filter(field => !field.legacy);
@@ -153,9 +153,10 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
         : memberType === 'Pet' && key === 'changeState' ? '状态修改'
           : memberType === 'Pet' && key === 'skill' ? '技能状态' : memberType === 'Pet' && key === 'item' ? '道具状态' : memberType === 'Pet' && key === 'hasEmblem' ? '纹章状态'
         : memberType === 'SkillVars' ? '技能自定义变量'
-          : isBuffVarsType(memberType) ? '印记自定义变量'
-            : memberType.endsWith('EffectSource') ? '效果来源'
-              : { Arena: '战场属性', Pet: '精灵属性', PetStat: '精灵六维数值', PetInit: '精灵初始配置', Skill: '技能状态', Buff: '印记状态', Item: '道具状态', BuffVars: '印记自定义变量', SkillVars: '技能自定义变量', Config: '静态配置', BuffConfig: '印记配置', SkillConfig: '技能配置', MonsterConfig: '精灵配置', CharacterConfig: '性格配置', ItemConfig: '道具配置', SkillContext: '当前技能', EventSkillContext: '待查询技能', EventDamageContext: '当前伤害上下文', EventStateChangeContext: '状态变更上下文', EventBuffContext: '印记上下文', EventPetChangeContext: '换场上下文', HurtEvent: '伤害事件记录', AppearedRecord: '出场记录', TurnRecord: '行动记录', CurrentTurnRecord: '当前行动记录' }[memberType];
+          : memberType === 'PetVars' ? '精灵自定义变量'
+            : isBuffVarsType(memberType) ? '印记自定义变量'
+              : memberType.endsWith('EffectSource') ? '效果来源'
+                : { Arena: '战场属性', Pet: '精灵属性', PetStat: '精灵六维数值', PetInit: '精灵初始配置', Skill: '技能状态', Buff: '印记状态', Item: '道具状态', BuffVars: '印记自定义变量', SkillVars: '技能自定义变量', PetVars: '精灵自定义变量', Config: '静态配置', BuffConfig: '印记配置', SkillConfig: '技能配置', MonsterConfig: '精灵配置', CharacterConfig: '性格配置', ItemConfig: '道具配置', SkillContext: '当前技能', EventSkillContext: '待查询技能', EventDamageContext: '当前伤害上下文', EventStateChangeContext: '状态变更上下文', EventBuffContext: '印记上下文', EventPetChangeContext: '换场上下文', HurtEvent: '伤害事件记录', AppearedRecord: '出场记录', TurnRecord: '行动记录', CurrentTurnRecord: '当前行动记录', MoveRecord: '单次行动记录', CurrentMoveRecord: '当前单次行动记录' }[memberType];
       if (params) push({ label: key, insert: key + '(', kind: 'function', group, detail: description,
         signature: methodSignature || `${key}(${params.map(param => param.key).join(',')})`,
         blocked: blocked?.includes(hookCode) || (mutates && attrHook && !lazy) });

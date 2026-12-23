@@ -35,7 +35,7 @@ import {
   HOOK_PARAM_DEFAULTS, HOOK_OPTIONS, PET_ATTR_HOOK, PET_CHANGE_HOOK, buffChangeOptions, resolveHookArgs,
   SKILL_DAMAGE_CALC_CHANNELS, SKILL_DAMAGE_STAGES,
   SKILL_DEFAULT_HOOK, SKILL_DEFAULT_PARAMS, STATE_CHANGE_HOOK,
-  TURN_END_HOOK, TURN_START_HOOK, hasBuffContext,
+  TURN_END_HOOK, TURN_START_HOOK, MOVE_START_HOOK, MOVE_END_HOOK, hasBuffContext,
   isThisBuffTarget, skillEventTargets,
 } from './event-types.js';
 import { pruneEffectCode, hasExecutableCode } from './code-prune.js';
@@ -1185,7 +1185,7 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
     out.push({ severity: 'error', scope: 'hookArgs', message: `${block.hookCode} 的 this 目标需要印记来源` });
   }
   const checksSkillTarget = !hookless && block.hookCode !== BUFF_CHANGE_HOOK && (isAttributeRegistrationHook(block.hookCode)
-    || ((block.hookCode === SKILL_DEFAULT_HOOK || block.hookCode === TURN_START_HOOK || block.hookCode === TURN_END_HOOK || block.hookCode === PET_CHANGE_HOOK) && hook?.params.some(param => param.key === 'target')));
+    || ((block.hookCode === SKILL_DEFAULT_HOOK || block.hookCode === TURN_START_HOOK || block.hookCode === TURN_END_HOOK || block.hookCode === MOVE_START_HOOK || block.hookCode === MOVE_END_HOOK || block.hookCode === PET_CHANGE_HOOK) && hook?.params.some(param => param.key === 'target')));
   const eventTargets = checksSkillTarget ? skillEventTargets(kind, block.hookCode) : [];
   if (checksSkillTarget && block.hookArgs.target && !eventTargets.includes(block.hookArgs.target)) {
     out.push({ severity: 'error', scope: 'hookArgs', message: kind === 'skill' && eventTargets[0] === 'this'

@@ -12,6 +12,7 @@ const SKILL_DISPLAY_ATTRS = [
   'power',
   'anger',
   'combo',
+  'moveCount',
   'priority',
   'critical',
   'criticalRate',
@@ -41,6 +42,7 @@ function formatAttrValue(attrKey, value, suffix = '') {
   if (attrKey === 'category') return skillCategoryName(value);
   if (attrKey === 'type1' || attrKey === 'type2') return value > 0 ? petTypeName(value) : '无';
   if (attrKey === 'sex') return petSexName(value);
+  if (attrKey === 'canSwitch') return value > 0 ? '允许' : '禁止';
   return `${value}${suffix}`;
 }
 
@@ -273,8 +275,8 @@ export function buildPetInfoItem(pet) {
     sections.push(combatRows.join('<br>'));
   }
 
-  // HUD-already-shown or secondary attrs (`level`, `sex`, `type1`, `type2`): expand only when modified by effects
-  for (const key of ['level', 'sex', 'type1', 'type2']) {
+  // HUD-already-shown or secondary attrs (`level`, `sex`, `type1`, `type2`, `canSwitch`): expand only when modified by effects
+  for (const key of ['level', 'sex', 'type1', 'type2', 'canSwitch']) {
     const st = stats[key];
     if (!st) continue;
     const mods = getVisibleModifiers(st);

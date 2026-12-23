@@ -53,9 +53,9 @@ for (const target of ['self', 'oppo']) {
 assert.deepEqual(Object.keys(PET_STATE_FIELDS).sort(), ['hp', 'anger', 'atk', 'def', 'spk', 'spf', 'spd', 'hit', 'eva'].sort());
 assert.deepEqual(PET_FIELDS.filter(field => field.operators).map(field => field.key).sort(), [...Object.values(PET_STATE_FIELDS), 'mhp', 'alive'].sort());
 const monsterIdIndex = PET_FIELDS.findIndex(field => field.key === 'monsterId');
-assert.deepEqual(PET_FIELDS.slice(monsterIdIndex + 1, monsterIdIndex + 12).map(field => field.key), ['selectedSkillId', 'selectedTargetPid', 'init', 'skills', 'buffs', 'items', 'emblems', 'alive', 'hp', 'mhp', 'anger']);
+assert.deepEqual(PET_FIELDS.slice(monsterIdIndex + 1, monsterIdIndex + 13).map(field => field.key), ['selectedSkillId', 'selectedTargetPid', 'init', 'skills', 'buffs', 'items', 'emblems', 'vars', 'alive', 'hp', 'mhp', 'anger']);
 const petSchema=VARIABLES_TS.match(/export interface Pet \{([\s\S]*?)\n\}/)[1];
-assert.match(petSchema, /readonly monsterId: i32;[^\n]*\n    readonly selectedSkillId: i32;[^\n]*\n    readonly selectedTargetPid: i32;[^\n]*\n    readonly init: PetInit;[^\n]*\n    readonly skills: Skill\[\];[^\n]*\n    readonly skill\(skillId: i32\): Skill;[^\n]*\n    readonly buffs: Buff\[\];[^\n]*\n(?:    \/\/[^\n]*\n)*    readonly buff\(buffId: i32\): Buff;[^\n]*\n    readonly hasBuff\(buffId: i32\): boolean;[^\n]*\n    readonly items: Item\[\];[^\n]*\n    readonly item\(itemId: i32\): Item;[^\n]*\n    readonly emblems: i32\[\];[^\n]*\n    readonly hasEmblem\(emblemId: i32\): boolean;[^\n]*\n\n    #\[op\(set\)\]\n    alive: i32;/);
+assert.match(petSchema, /readonly monsterId: i32;[^\n]*\n    readonly selectedSkillId: i32;[^\n]*\n    readonly selectedTargetPid: i32;[^\n]*\n    readonly init: PetInit;[^\n]*\n    readonly skills: Skill\[\];[^\n]*\n    readonly skill\(skillId: i32\): Skill;[^\n]*\n    readonly buffs: Buff\[\];[^\n]*\n(?:    \/\/[^\n]*\n)*    readonly buff\(buffId: i32\): Buff;[^\n]*\n    readonly hasBuff\(buffId: i32\): boolean;[^\n]*\n    readonly items: Item\[\];[^\n]*\n    readonly item\(itemId: i32\): Item;[^\n]*\n    readonly emblems: i32\[\];[^\n]*\n    readonly hasEmblem\(emblemId: i32\): boolean;[^\n]*\n\n    readonly vars: PetVars;[^\n]*\n\n    #\[op\(set\)\]\n    alive: i32;/);
 assert.deepEqual(petSchema.split('\n').filter(line => /^    (?:readonly (?:skill|buff|hasBuff|item|hasEmblem)|attachBuff|consumeBuff|removeBuff|changeState)\(/.test(line)), [
   '    readonly skill(skillId: i32): Skill; // 查询技能',
   '    readonly buff(buffId: i32): Buff; // 查询印记',
@@ -73,6 +73,12 @@ assert.match(VARIABLES_TS, /export type StateOp = 'add' \| 'sub' \| 'set';/);
 assert.match(VARIABLES_TS, /readonly immuneSideEffect: i32;/);
 assert.match(VARIABLES_TS, /readonly canSwitch: i32;/);
 assert.match(VARIABLES_TS, /readonly typeRate: i32;/);
+assert.match(VARIABLES_TS, /readonly moveCount: i32;/);
+assert.match(VARIABLES_TS, /export interface PetVars \{/);
+assert.deepEqual(check('self.vars.revived = 1; self.vars.emblemDmgCount += 1;'), []);
+assert.ok(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: { target: 'self', attr: 'atk' }, code: 'self.vars.x = 1;' })).some(item => item.severity === 'error'));
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onMoveStart', args: { target: 'self' }, code: 'actionEvent.blocked = 1;' })), []);
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onMoveEnd', args: { target: 'self' }, code: 'self.vars.done = 1;' })), []);
 assert.match(VARIABLES_TS, /declare const eventTarget: Pet;/);
 assert.match(CONFIG_TS, /readonly polarity: i32 \| null;/);
 assert.match(CONFIG_TS, /readonly dispellable: i32 \| null;/);

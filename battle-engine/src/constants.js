@@ -40,6 +40,7 @@ export const PET_ATTR_META = Object.freeze([
   { key: 'sex', label: '性别' },
   { key: 'type1', label: '主属性' },
   { key: 'type2', label: '副属性' },
+  { key: 'canSwitch', label: '主动换场' },
 ]);
 
 export const SKILL_ATTR_META = Object.freeze([
@@ -50,6 +51,7 @@ export const SKILL_ATTR_META = Object.freeze([
   { key: 'anger', label: '怒气' },
   { key: 'priority', label: '先制' },
   { key: 'combo', label: '连击' },
+  { key: 'moveCount', label: '行动次数' },
   { key: 'accuracyRate', label: '命中率', suffix: '%' },
   { key: 'accuracy', label: '必中' },
   { key: 'criticalRate', label: '暴击率', suffix: '%' },

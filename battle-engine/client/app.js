@@ -42,7 +42,7 @@ const EV_PRESETS = [
 ];
 
 const CORE_SKILL_ATTRS = ['power', 'anger', 'priority', 'combo', 'accuracyRate', 'criticalRate'];
-const EXTRA_SKILL_ATTRS = ['enable', 'accuracy', 'critical', 'ignoreShield', 'oppoDefStage', 'oppoSpfStage'];
+const EXTRA_SKILL_ATTRS = ['enable', 'moveCount', 'accuracy', 'critical', 'ignoreShield', 'typeRate', 'oppoDefStage', 'oppoSpfStage'];
 const DISPLAY_PET_STATS = ['atk', 'def', 'spk', 'spf', 'spd', 'evasionRate'];
 
 const esc = (s) => String(s ?? '')
@@ -146,7 +146,7 @@ function normalizePetSpec(raw) {
   const ev = { hp: 0, atk: 0, def: 0, spk: 0, spf: 0, spd: 0, ...(raw.ev || {}) };
   const emblems = Array.isArray(raw.emblems)
     ? raw.emblems.map(Number).filter(Boolean).slice(0, 2)
-    : (m.emblemId ? [m.emblemId] : []);
+    : [m.emblemId, m.emblem2Id].map(Number).filter((id, i, arr) => id > 0 && arr.indexOf(id) === i);
 
   return {
     monsterId: m.id,
@@ -1515,17 +1515,28 @@ function renderSidePanel(teamState, state) {
         ` : ''}
       </div>
 
-      ${teamState.pets.length > 1 ? `
+      ${teamState.pets.length > 1 ? (() => {
+        const canSwitchStat = pet.stats?.canSwitch;
+        const canSwitch = pet.alive <= 0 || !canSwitchStat || canSwitchStat.value > 0;
+        const switchLockReason = !canSwitch
+          ? (canSwitchStat?.modifiers?.find(m => m.active && m.source)?.source || '禁止主动换场')
+          : '';
+        return `
         <div>
-          <div class="section-title"><span>队伍成员（点击替补可选择本回合换场）</span></div>
+          <div class="section-title">
+            <span>队伍成员（${canSwitch ? '点击替补可选择本回合换场' : '当前无法主动换场'}）</span>
+            ${!canSwitch ? `<span class="badge red" title="${esc(switchLockReason)}">禁止换场</span>` : ''}
+          </div>
           <div class="bench-strip">
             ${teamState.pets.map(p => {
               const isAct = p.position === 1;
               const isDead = p.alive <= 0;
               const isSwitchSel = curAction?.type === 'switch' && curAction.toPid === p.pid;
+              const clickable = !isAct && !isDead && canSwitch && state.phase === 'waiting_input';
               return `
-                <span class="bench-pill ${isAct ? 'active-pet' : ''} ${isDead ? 'dead' : ''} ${isSwitchSel ? 'selected-switch' : ''}"
-                      ${!isAct && !isDead && state.phase === 'waiting_input' ? `data-select-switch="${team}:${p.pid}"` : ''}>
+                <span class="bench-pill ${isAct ? 'active-pet' : ''} ${isDead ? 'dead' : ''} ${!isAct && !isDead && !canSwitch ? 'dead' : ''} ${isSwitchSel ? 'selected-switch' : ''}"
+                      ${clickable ? `data-select-switch="${team}:${p.pid}"` : ''}
+                      ${!isAct && !isDead && !canSwitch ? `title="无法主动换场（${esc(switchLockReason)}）"` : ''}>
                   <span>${esc(p.name)}</span>
                   <span style="font-family:var(--mono);color:var(--text-dim)">${p.hp}/${p.mhp}</span>
                   ${isAct ? '<span class="badge green" style="padding:0 4px">出战</span>' : isSwitchSel ? '<span class="badge amber" style="padding:0 4px">换入</span>' : ''}
@@ -1534,7 +1545,8 @@ function renderSidePanel(teamState, state) {
             }).join('')}
           </div>
         </div>
-      ` : ''}
+      `;
+      })() : ''}
 
       <div>
         <div class="section-title">
@@ -2080,6 +2092,13 @@ document.body.addEventListener('click', (e) => {
   if (el.dataset.selectSwitch) {
     const [team, toPid] = el.dataset.selectSwitch.split(':').map(Number);
     if (engine.phase === 'waiting_input') {
+      const state = engine.getViewState();
+      const side = team === 1 ? state.left : state.right;
+      const canSwitch = side?.active?.alive <= 0 || (side?.active?.stats?.canSwitch?.value ?? 1) > 0;
+      if (!canSwitch) {
+        showToast(`${side?.active?.name || '当前精灵'} 无法主动换场`);
+        return;
+      }
       ui.selectedActions[team] = { type: 'switch', toPid };
       render();
     }

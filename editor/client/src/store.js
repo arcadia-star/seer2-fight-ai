@@ -101,6 +101,7 @@ function compactWorkspace(ws) {
       id: monster.id,
       numbersId: monster.numbersId,
       emblemId: monster.emblemId,
+      ...(monster.emblem2Id ? { emblem2Id: monster.emblem2Id } : {}),
       defName: monster.defName,
       featureId: monster.featureId,
       features: monster.features,

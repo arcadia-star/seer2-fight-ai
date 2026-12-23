@@ -628,6 +628,16 @@ fn eval_assign(
                     engine.set_skill_var(pid, skill_id, prop, next);
                     Value::Num(next.floor())
                 }
+                Value::PetVarsRef { pid } => {
+                    if engine.is_read_only() {
+                        engine.mark_read_only_abort();
+                        return Value::Null;
+                    }
+                    let cur = engine.get_pet_var(pid, prop) as f64;
+                    let next = apply_compound_num(cur, op, rhs.as_f64());
+                    engine.set_pet_var(pid, prop, next);
+                    Value::Num(next.floor())
+                }
                 Value::BuffVarsInstRef { pid, inst_id } => {
                     if engine.is_read_only() {
                         engine.mark_read_only_abort();
@@ -666,6 +676,16 @@ fn eval_assign(
                     let cur = get_member(engine, &Value::CurrentTurnRecord, prop).as_f64();
                     let next = apply_compound_num(cur, op, rhs.as_f64());
                     engine.set_current_turn_record_field(prop, next);
+                    Value::Num(next.floor())
+                }
+                Value::CurrentMoveRecord => {
+                    if engine.is_read_only() {
+                        engine.mark_read_only_abort();
+                        return Value::Null;
+                    }
+                    let cur = get_member(engine, &Value::CurrentMoveRecord, prop).as_f64();
+                    let next = apply_compound_num(cur, op, rhs.as_f64());
+                    engine.set_current_move_record_field(prop, next);
                     Value::Num(next.floor())
                 }
                 Value::ActionEvent => {
@@ -754,9 +774,9 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             match prop {
                 "id" => Value::Num(cfg.id as f64),
                 "name" => Value::Str(cfg.name),
-                "category" | "type1" | "enable" | "power" | "anger" | "combo" | "priority"
-                | "critical" | "criticalRate" | "accuracy" | "accuracyRate" | "ignoreShield"
-                | "oppoDefStage" | "oppoSpfStage" | "typeRate" => {
+                "category" | "type1" | "enable" | "power" | "anger" | "combo" | "moveCount"
+                | "priority" | "critical" | "criticalRate" | "accuracy" | "accuracyRate"
+                | "ignoreShield" | "oppoDefStage" | "oppoSpfStage" | "typeRate" => {
                     let val = engine.read_or_settle_skill_attr(*pid, *skill_id, prop);
                     Value::Num(val as f64)
                 }
@@ -816,6 +836,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
         Value::SkillVarsRef { pid, skill_id } => {
             Value::Num(engine.get_skill_var(*pid, *skill_id, prop) as f64)
         }
+        Value::PetVarsRef { pid } => Value::Num(engine.get_pet_var(*pid, prop) as f64),
         Value::BuffVarsInstRef { pid, inst_id } => {
             Value::Num(engine.get_buff_inst_var(*pid, *inst_id, prop) as f64)
         }
@@ -1010,10 +1031,18 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                 "combo" => {
                     let c = engine
                         .arena
-                        .current_turn_record
+                        .current_move_record
                         .as_ref()
                         .filter(|r| r.combo > 0)
                         .map(|r| r.combo)
+                        .or_else(|| {
+                            engine
+                                .arena
+                                .current_turn_record
+                                .as_ref()
+                                .filter(|r| r.combo > 0)
+                                .map(|r| r.combo)
+                        })
                         .unwrap_or(ac.default_combo);
                     Value::Num(c as f64)
                 }
@@ -1080,6 +1109,22 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                     .map(Value::TurnRecord)
                     .collect(),
             ),
+            "currentMoveRecord" => {
+                if engine.arena.current_move_record.is_some() {
+                    Value::CurrentMoveRecord
+                } else {
+                    Value::Null
+                }
+            }
+            "moveRecords" => Value::Arr(
+                engine
+                    .arena
+                    .move_records
+                    .iter()
+                    .cloned()
+                    .map(Value::MoveRecord)
+                    .collect(),
+            ),
             "eventRecords" => Value::Arr(
                 engine
                     .arena
@@ -1105,6 +1150,11 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             None => Value::Null,
         },
         Value::TurnRecord(r) => get_turn_record_field(r, prop),
+        Value::CurrentMoveRecord => match &engine.arena.current_move_record {
+            Some(r) => get_move_record_field(r, prop),
+            None => Value::Null,
+        },
+        Value::MoveRecord(r) => get_move_record_field(r, prop),
         Value::AppearedRecord(r) => match prop {
             "round" => Value::Num(r.round as f64),
             "pid" => Value::Num(r.pid as f64),
@@ -1280,6 +1330,27 @@ fn get_turn_record_field(r: &crate::model::TurnRecord, prop: &str) -> Value {
     }
 }
 
+fn get_move_record_field(r: &crate::model::MoveRecord, prop: &str) -> Value {
+    match prop {
+        "round" => Value::Num(r.round as f64),
+        "turn" => Value::Num(r.turn as f64),
+        "moveIndex" => Value::Num(r.move_index as f64),
+        "moveCount" => Value::Num(r.move_count as f64),
+        "movePid" => Value::Num(r.move_pid as f64),
+        "enemyPid" => Value::Num(r.enemy_pid as f64),
+        "skill" => Value::Num(r.skill as f64),
+        "selectedSkill" => Value::Num(r.selected_skill as f64),
+        "category" => Value::Num(r.category as f64),
+        "attackDamage" => Value::Num(r.attack_damage as f64),
+        "damage" => Value::Num(r.damage as f64),
+        "hit" => Value::Num(r.hit as f64),
+        "combo" => Value::Num(r.combo as f64),
+        "critical" => Value::Num(r.critical as f64),
+        "typeRate" => Value::Num(r.type_rate as f64),
+        _ => Value::Null,
+    }
+}
+
 fn get_pet_member(engine: &mut BattleEngine, pid: i32, prop: &str) -> Value {
     match prop {
         "atk" | "def" | "spk" | "spf" | "spd" | "evasionRate" | "immuneSideEffect"
@@ -1303,6 +1374,7 @@ fn get_pet_member(engine: &mut BattleEngine, pid: i32, prop: &str) -> Value {
         "selectedTargetPid" => Value::Num(p.selected_target_pid as f64),
         "init" => Value::PetInitRef(pid),
         "emblems" => Value::Arr(p.emblems.iter().map(|e| Value::Num(*e as f64)).collect()),
+        "vars" => Value::PetVarsRef { pid },
         "skills" => Value::Arr(
             p.skill_ids
                 .iter()

@@ -34,9 +34,9 @@ console.log('BattleEngine 测试：');
 
 test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.ok(compiled.totalBlocks > 1900);
-  assert.equal(compiled.extFnNames.length, 22);
-  assert.equal(compiled.sources.skill.size, 1063);
-  assert.equal(compiled.sources.buff.size, 228);
+  assert.equal(compiled.extFnNames.length, 23);
+  assert.equal(compiled.sources.skill.size, 1100);
+  assert.equal(compiled.sources.buff.size, 238);
   assert.equal(compiled.sources.system.size, 22);
 });
 
@@ -235,7 +235,7 @@ test('主动换场触发 system:401 怒气归零，阵亡触发替补补位，�
 });
 
 test('护盾吸收（buff_absorb_value）按 stage=shield 抵挡伤害并扣减护盾点数', () => {
-  const shieldBuff = demo.buffs.find(b => (b.effects || []).some(e => e.effect === 'buff_absorb_value'));
+  const shieldBuff = demo.buffs.find(b => (b.effects || []).length === 1 && b.effects[0].effect === 'buff_absorb_value');
   assert.ok(shieldBuff);
   const shieldId = Number(shieldBuff.key.split(':')[1]);
 
@@ -1136,8 +1136,8 @@ test('system:402 换场清除异常与不良状态，以及 78 个官方特性�
   assert.ok(!firstLeft.buffs.some(b => b.id === 1003), '换场离场后不良状态（中毒）应被移除');
   assert.ok(firstLeft.buffs.some(b => b.id === 3000), '普通印记（弱点记号）不受异常/不良换场清除影响');
 
-  // 全部 78 个官方特性名称完整无占位符，feature:1001 恢复 💠
-  assert.equal(store.features.length, 78);
+  // 全部官方特性名称完整无占位符（含约瑟王 feature:1355），feature:1001 恢复 💠
+  assert.equal(store.features.length, 80);
   for (const f of store.features) {
     assert.ok(f.name && !f.name.includes('??') && !/^特性\s*\d+$/.test(f.name), `特性 ${f.id} 名称应为正式名称，实际为 ${f.name}`);
   }
@@ -1701,6 +1701,89 @@ test('约瑟王/碧珞新机制 WASM 端到端：typeRate 预览同步、canSwit
   eng.submitRoundActions({ type: 'skill', skillId: 99103 }, { type: 'pass' });
   assert.equal(eng.getActivePet(1).hp, 1);
   assert.equal(eng.getActivePet(1).alive, 1);
+});
+
+test('约瑟王 (999) 实装端到端：双纹章、特性 1355（35 怒气/外部状态免疫）、王权全队光环、王灵羽蔑宙与普世度天', () => {
+  const eng = new BattleEngine({
+    configStore: store,
+    compiled,
+    seed: 999,
+    weatherId: 20001,
+    leftTeam: {
+      pets: [
+        { monsterId: 999, level: 100, normalSkillIds: [14321, 14332, 17165, 17167], ultimateSkillId: 17168 },
+        { monsterId: 3, level: 100, normalSkillIds: [10001], emblems: [], featureId: 0 },
+      ],
+    },
+    rightTeam: {
+      pets: [
+        { monsterId: 999, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [14324], emblems: [], featureId: 0 },
+      ],
+    },
+  });
+  const vs0 = eng.getViewState();
+  const ysw = vs0.teams[0].active;
+  assert.equal(ysw.anger, 35, '约瑟王开局怒气不低于 35 点（设计效果）');
+  assert.deepEqual(ysw.emblems.map(e => e.id), [300355, 700191]);
+  assert.ok(ysw.buffs.some(b => b.id === 11474 && b.count === 1), '王权纹章开局赋予 1 层王权');
+  const ult = ysw.skills.find(s => s.id === 17168);
+  assert.equal(ult.attrs.typeRate.base, 75);
+  assert.equal(ult.attrs.typeRate.value, 175);
+  assert.match(buildSkillTipsHtml(ult), /克制系数：175%（75%）/);
+
+  // 普世度天 (17165): 3 回合无法强化、无法恢复体力、造成伤害降低 25%
+  eng.submitRoundActions({ type: 'skill', skillId: 17165 }, { type: 'pass' });
+  const right = eng.getActivePet(2);
+  assert.ok(eng.makePetView(right).hasBuff(11472));
+  assert.ok(eng.getActivePet(1).anger >= 35, '使用技能后怒气仍不低于 35 点');
+
+  // 王灵羽蔑宙 (17168): 清除环境 + 必杀后怒气仍 >= 35
+  eng.getActivePet(1).anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 17168 }, { type: 'pass' });
+  assert.equal(eng.getViewState().weather, null, '王灵羽蔑宙应清除环境');
+  assert.ok(eng.getActivePet(1).anger >= 35);
+});
+
+test('卡多斯 (248) 端到端：预知未来多 Move 行动、单帧动画、劲风前 4 次增伤与 25% 复活 1 次', () => {
+  const eng = new BattleEngine({
+    configStore: store,
+    compiled,
+    seed: 248,
+    leftTeam: {
+      pets: [{
+        monsterId: 248,
+        level: 100,
+        mhp: 1000,
+        hp: 1000,
+        normalSkillIds: [11538, 11530, 11533, 11541],
+        ultimateSkillId: 11537,
+      }],
+    },
+    rightTeam: {
+      pets: [{
+        monsterId: 6,
+        level: 100,
+        mhp: 10000,
+        hp: 10000,
+        normalSkillIds: [10023],
+        emblems: [],
+        featureId: 0,
+      }],
+    },
+  });
+  eng.getActivePet(1).anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 11538 }, { type: 'pass' });
+  const vs1 = eng.getViewState();
+  const sk11530 = vs1.teams[0].active.skills.find(s => s.id === 11530);
+  assert.equal(sk11530.attrs.moveCount.value, 2, '预知未来使攻击技能 moveCount +1');
+  assert.match(buildSkillTipsHtml(sk11530), /行动次数：2（1）/);
+
+  // 1 Turn 执行 2 次 Move：风切立刻触发连续使用 2 次弱化对手物防，且只消耗 1 次怒气、只给 1 次命中回怒
+  eng.getActivePet(1).anger = 60;
+  eng.submitRoundActions({ type: 'skill', skillId: 11530 }, { type: 'pass' });
+  assert.equal(eng.getActivePet(2).defStage, -1);
+  assert.equal(eng.getActivePet(1).anger, 70);
+  assert.ok(!eng.makePetView(eng.getActivePet(1)).hasBuff(3300), '攻击后预知未来移除');
 });
 
 console.log(`\n✓ 全部 ${passed} 项 BattleEngine 核心测试通过 ✅`);

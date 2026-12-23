@@ -6,7 +6,9 @@ export const ROUND_START_HOOK = 'onRoundStart';
 export const ROUND_END_HOOK = 'onRoundEnd';
 export const TURN_SELECT_HOOK = 'onTurnSelect';
 export const TURN_START_HOOK = 'onTurnStart';
+export const MOVE_START_HOOK = 'onMoveStart';
 export const SKILL_DEFAULT_HOOK = 'onSkillDefault';
+export const MOVE_END_HOOK = 'onMoveEnd';
 export const TURN_END_HOOK = 'onTurnEnd';
 
 export const PET_ATTR_HOOK = 'onPetAttr';
@@ -286,9 +288,9 @@ export const ACTION_FIELDS = [
 ];
 
 export const ACTION_EVENT_FIELDS = [
-  { ...writable('target', 'Pet', '实际行动目标，可用于混乱等目标替换', [TURN_START_HOOK]), operators: ['='] },
-  { ...writable('skillId', 'number', '实际执行的技能 ID，使用 skill: 标记', [TURN_START_HOOK]), operators: ['='], enumType: 'skill' },
-  { ...writable('blocked', 'number', '设为 1 阻止本次行动，不取消已确定的行动顺序', [TURN_START_HOOK]), operators: ['='] },
+  { ...writable('target', 'Pet', '实际行动目标，可用于混乱等目标替换', [TURN_START_HOOK, MOVE_START_HOOK]), operators: ['='] },
+  { ...writable('skillId', 'number', '实际执行的技能 ID，使用 skill: 标记', [TURN_START_HOOK, MOVE_START_HOOK]), operators: ['='], enumType: 'skill' },
+  { ...writable('blocked', 'number', '设为 1 阻止本次行动，不取消已确定的行动顺序', [TURN_START_HOOK, MOVE_START_HOOK]), operators: ['='] },
 ];
 
 export const EVENT_PET_CHANGE_FIELDS = [
@@ -305,9 +307,9 @@ export const EXTRA_EVENT_TYPES = {
   ActionEvent: ACTION_EVENT_FIELDS,
 };
 
-const actionHooks = [TURN_START_HOOK, SKILL_DEFAULT_HOOK, TURN_END_HOOK, PET_ATTR_HOOK, SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK];
+const actionHooks = [TURN_START_HOOK, MOVE_START_HOOK, SKILL_DEFAULT_HOOK, MOVE_END_HOOK, TURN_END_HOOK, PET_ATTR_HOOK, SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK];
 
-const targetedEventHooks = [PET_ATTR_HOOK, SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, SKILL_DEFAULT_HOOK, TURN_START_HOOK, TURN_END_HOOK];
+const targetedEventHooks = [PET_ATTR_HOOK, SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, SKILL_DEFAULT_HOOK, TURN_START_HOOK, MOVE_START_HOOK, MOVE_END_HOOK, TURN_END_HOOK];
 
 export const EVENT_GLOBALS = [
   { key: 'buff', type: 'BuffContext', description: '当前效果的印记来源；印记消失时读取移除前快照', buffOnly: true },
@@ -318,7 +320,7 @@ export const EVENT_GLOBALS = [
   { key: 'eventDamage', type: 'EventDamageContext', description: '正在结算的伤害只读上下文；仅 onDamageAttr 可用', hooks: [DAMAGE_ATTR_HOOK] },
   { key: 'eventStateChange', type: 'EventStateChangeContext', description: '正在变更的精灵状态只读上下文；仅 onStateChange 可用', hooks: [STATE_CHANGE_HOOK] },
   { key: 'currentAction', type: 'ActionContext', description: '当前技能行动；不要求技能来源', hooks: actionHooks },
-  { key: 'actionEvent', type: 'ActionEvent', description: '轮次行动开始前可修改的行动请求；仅 onTurnStart 可用', hooks: [TURN_START_HOOK] },
+  { key: 'actionEvent', type: 'ActionEvent', description: '轮次/单次行动开始前可修改的行动请求；仅 onTurnStart / onMoveStart 可用', hooks: [TURN_START_HOOK, MOVE_START_HOOK] },
 ];
 
 export const hasBuffContext = ({ effectKind, object, hookless = false } = {}) =>

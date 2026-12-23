@@ -177,6 +177,7 @@ pub struct PetState {
     pub items: Vec<ItemInst>,
     pub skill_ids: Vec<i32>,
     pub skill_vars: HashMap<i32, HashMap<String, i32>>,
+    pub vars: HashMap<String, i32>,
     pub buffs: Vec<BuffInst>,
     pub alive: i32,
     pub hp: i32,
@@ -205,6 +206,26 @@ pub struct AppearedRecord {
 pub struct TurnRecord {
     pub round: i32,
     pub turn: i32,
+    pub move_pid: i32,
+    pub enemy_pid: i32,
+    pub skill: i32,
+    pub selected_skill: i32,
+    pub category: i32,
+    pub attack_damage: i32,
+    pub damage: i32,
+    pub hit: i32,
+    pub combo: i32,
+    pub critical: i32,
+    pub type_rate: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveRecord {
+    pub round: i32,
+    pub turn: i32,
+    pub move_index: i32,
+    pub move_count: i32,
     pub move_pid: i32,
     pub enemy_pid: i32,
     pub skill: i32,
@@ -248,6 +269,8 @@ pub struct ArenaState {
     pub appeared_records: Vec<AppearedRecord>,
     pub turn_records: Vec<TurnRecord>,
     pub current_turn_record: Option<TurnRecord>,
+    pub move_records: Vec<MoveRecord>,
+    pub current_move_record: Option<MoveRecord>,
     pub event_records: Vec<HurtRecord>,
     pub source_stack: Vec<EffectSource>,
 }
@@ -799,6 +822,7 @@ pub enum Value {
     BuffViewRef { pid: i32, buff_id: i32 },
     ItemViewRef { pid: i32, item_id: i32 },
     SkillVarsRef { pid: i32, skill_id: i32 },
+    PetVarsRef { pid: i32 },
     BuffVarsInstRef { pid: i32, inst_id: u64 },
     BuffVarsByIdRef { pid: i32, buff_id: i32 },
     BuffVarsSnapshot(HashMap<String, i32>),
@@ -814,6 +838,8 @@ pub enum Value {
     Arena,
     CurrentTurnRecord,
     TurnRecord(TurnRecord),
+    CurrentMoveRecord,
+    MoveRecord(MoveRecord),
     AppearedRecord(AppearedRecord),
     HurtRecord(HurtRecord),
     SourceEntry(EffectSource),

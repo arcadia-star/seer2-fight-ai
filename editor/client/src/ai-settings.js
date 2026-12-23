@@ -29,7 +29,7 @@ skill 和 buff 分别指当前技能、印记效果自身的来源。onSkillAttr
 技能动作使用 onSkillDefault(target,when)。技能来源的 target 为 this，印记/纹章/特性/天气来源监听持有者出招用 self，监听对手出招用 oppo。when 的普通命中用 hit，命中与 miss 均生效用 any，只在 miss 时用 miss，只在暴击时用 critical。
 技能属性操作 nlt 表示不低于指定值，ngt 表示不高于指定值。属性回调与条件支持无参 () => … 或单只读参数 (cur) => …。
 
-内置变量（字段按 #[op(...)] 注解写入：set 对应 =、add 对应 +=、sub 对应 -=、mul 对应 *=；alive、arena.weatherId、arena.end、arena.nextMovePid 仅支持 =；Buff.round/count/point/value 支持四种操作，但 onPetAttr 中禁止写入，且写入不会创建印记；buff.vars / skill.vars 支持 =、+=、-=，onPetAttr 中禁止写入；readonly 或无注解字段只读）：
+内置变量（字段按 #[op(...)] 注解写入：set 对应 =、add 对应 +=、sub 对应 -=、mul 对应 *=；alive、arena.weatherId、arena.end、arena.nextMovePid 仅支持 =；Buff.round/count/point/value 支持四种操作，但 onPetAttr 中禁止写入，且写入不会创建印记；buff.vars / skill.vars / pet.vars 支持 =、+=、-=，onPetAttr 中禁止写入；readonly 或无注解字段只读）：
 {{variables}}
 
 可引用的对象（技能、印记、天气、道具、系统效果）：

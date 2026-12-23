@@ -33,7 +33,7 @@ export function mount(container, ctx) {
     const rows = (store.ws.monsters || []).map((pet) => h('tr', {}, [
       h('td', { text: String(pet.id) }),
       h('td', { text: String(pet.numbersId ?? '') }),
-      h('td', { text: String(pet.emblemId ?? '') }),
+      h('td', { text: pet.emblem2Id ? `${pet.emblemId} / ${pet.emblem2Id}` : String(pet.emblemId ?? '') }),
       h('td', { text: String(pet.featureId ?? '') }),
       h('td', { text: pet.defName || '' }),
       h('td', { text: pet.features || '' }),

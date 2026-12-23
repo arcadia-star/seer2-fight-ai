@@ -41,6 +41,8 @@ pub struct MonsterCfg {
     pub move_ids: Vec<i32>,
     pub feature_id: i32,
     pub emblem_id: i32,
+    #[serde(default)]
+    pub emblem2_id: i32,
     pub feature_tips: String,
 }
 
@@ -345,6 +347,8 @@ pub struct RawDemoMonster {
     #[serde(default)]
     pub emblem_id: i32,
     #[serde(default)]
+    pub emblem2_id: i32,
+    #[serde(default)]
     pub features: String,
 }
 
@@ -502,6 +506,7 @@ impl DslConfigStore {
                     move_ids,
                     feature_id: dm.map(|d| d.feature_id).unwrap_or(0),
                     emblem_id: dm.map(|d| d.emblem_id).unwrap_or(0),
+                    emblem2_id: dm.map(|d| d.emblem2_id).unwrap_or(0),
                     feature_tips: dm.map(|d| d.features.clone()).unwrap_or_default(),
                 },
             );
@@ -877,6 +882,7 @@ impl DslConfigStore {
             move_ids: vec![],
             feature_id: 0,
             emblem_id: 0,
+            emblem2_id: 0,
             feature_tips: String::new(),
         }
     }

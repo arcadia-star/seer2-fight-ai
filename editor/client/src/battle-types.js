@@ -1,4 +1,4 @@
-import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
+import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, MOVE_END_HOOK, MOVE_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
 import { BUFF_NAMED_OPTIONS, CHANGE_STATE_NAMED_OPTIONS } from './buff-arguments.js';
 import { HURT_CATEGORIES } from './hurt-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
@@ -9,7 +9,7 @@ export const PET_STATE_FIELDS = Object.freeze({
   spf: 'spfStage', spd: 'spdStage', hit: 'accuracyStage', eva: 'evasionStage',
 });
 const writablePetFields = new Set([...Object.values(PET_STATE_FIELDS), 'mhp', 'alive']);
-const petWriteHooks = [GAME_START_HOOK, GAME_END_HOOK, ROUND_START_HOOK, ROUND_END_HOOK, TURN_START_HOOK, SKILL_DEFAULT_HOOK, TURN_END_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK];
+const petWriteHooks = [GAME_START_HOOK, GAME_END_HOOK, ROUND_START_HOOK, ROUND_END_HOOK, TURN_START_HOOK, MOVE_START_HOOK, SKILL_DEFAULT_HOOK, MOVE_END_HOOK, TURN_END_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK];
 
 export const PET_FIELDS = [
   ['pid', '对战精灵标识'],
@@ -32,6 +32,7 @@ export const PET_FIELDS = [
   ['buffs', '当前印记列表', 'Buff[]'],
   ['items', '当前精灵携带的道具列表', 'Item[]'],
   ['emblems', '当前精灵佩戴的纹章 ID 列表，使用 emblem: 标记', 'i32[]', 'emblem'],
+  ['vars', '精灵运行时自定义变量，随整场对战保存，未写入字段默认 0', 'PetVars'],
   ['alive', '存活状态'], ['hp', '当前体力'], ['mhp', '最大体力'], ['anger', '怒气'],
   ['accuracyStage', '命中能力等级'], ['evasionStage', '闪避能力等级'],
   ['atkStage', '物攻能力等级'], ['defStage', '物防能力等级'], ['spkStage', '特攻能力等级'],
@@ -70,6 +71,8 @@ export const ARENA_FIELDS = [
   { key: 'appearedRecords', description: '出场记录，按出场顺序保存', type: 'AppearedRecord[]' },
   { key: 'currentTurnRecord', description: '当前轮次的行动记录，尚无记录时为 null', type: 'CurrentTurnRecord', nullable: true },
   { key: 'turnRecords', description: '行动记录，按 round、turn 严格递增', type: 'TurnRecord[]' },
+  { key: 'currentMoveRecord', description: '当前单次施放（Move）记录，尚无记录时为 null', type: 'CurrentMoveRecord', nullable: true },
+  { key: 'moveRecords', description: '单次施放（Move）记录，按 round、turn、moveIndex 严格递增', type: 'MoveRecord[]' },
   { key: 'eventRecords', description: '结算事件记录；any 暂代其他事件类型', type: '(HurtEvent | any)[]' },
   { key: 'sourceStack', description: '当前触发链的效果来源栈（栈顶为直接触发本次事件的来源）', type: 'EffectSource[]' },
   { key: 'weatherId', description: '当前天气 ID，只支持 = 赋值；weather:20001 表示数字 20001', type: 'number',
@@ -103,6 +106,27 @@ export const CURRENT_TURN_RECORD_FIELDS = [
 }));
 
 export const TURN_RECORD_FIELDS = CURRENT_TURN_RECORD_FIELDS.map(({ operators, allowed, ...field }) => ({
+  ...field, description: field.description.replace('（仅 onSkillDefault 支持 = 赋值）', ''),
+}));
+
+export const CURRENT_MOVE_RECORD_FIELDS = [
+  ['round', '回合'], ['turn', '轮次'], ['moveIndex', '本轮次内第几次行动（从 1 开始）'], ['moveCount', '本轮次计划行动总次数'],
+  ['movePid', '行动方'], ['enemyPid', '目标方'], ['skill', '实际执行的技能', 'skill'],
+  ['selectedSkill', '原本选择的技能', 'skill'],
+  ['category', '技能类型，使用 skillCategory: 枚举', 'skillCategory'],
+  ['attackDamage', '本次行动攻击伤害通道的实际掉血；-1 未判定，>=0 伤害值'],
+  ['damage', '本次行动全部通道合计的实际掉血；-1 未判定，>=0 伤害值'],
+  ['hit', '命中；-1 未判定，0 false，>=1 true（仅 onSkillDefault 支持 = 赋值）'],
+  ['combo', '连击；-1 未判定，>=0 为数量（仅 onSkillDefault 支持 = 赋值）'],
+  ['critical', '暴击；-1 未判定，0 false，>=1 true（仅 onSkillDefault 支持 = 赋值）'],
+  ['typeRate', '克制系数，百分比（仅 onSkillDefault 支持 = 赋值）'],
+].map(([key, description, enumType]) => ({
+  key, description, type: 'i32',
+  ...(enumType ? { enumType } : {}),
+  ...(writableTurnRecordFields.has(key) ? { operators: ['='], allowed: [SKILL_DEFAULT_HOOK] } : {}),
+}));
+
+export const MOVE_RECORD_FIELDS = CURRENT_MOVE_RECORD_FIELDS.map(({ operators, allowed, ...field }) => ({
   ...field, description: field.description.replace('（仅 onSkillDefault 支持 = 赋值）', ''),
 }));
 
@@ -142,7 +166,8 @@ export const EFFECT_SOURCE_FIELDS = [
 
 export const BUFF_VARS_TYPE = 'BuffVars';
 export const SKILL_VARS_TYPE = 'SkillVars';
-export const isBuffVarsType = type => type === BUFF_VARS_TYPE || type === SKILL_VARS_TYPE;
+export const PET_VARS_TYPE = 'PetVars';
+export const isBuffVarsType = type => type === BUFF_VARS_TYPE || type === SKILL_VARS_TYPE || type === PET_VARS_TYPE;
 
 const BUFF_RUNTIME_META_DESC = {
   polarity: '印记性质（1 增益，-1 减益，0 中性；已按系统默认与 onBuffChange 结算）',
@@ -168,6 +193,7 @@ const SKILL_ATTR_RUNTIME_FIELDS = [
   { key: 'power', description: '威力；读取时触发 onSkillAttr(power)', type: 'i32' },
   { key: 'anger', description: '怒气消耗；读取时触发 onSkillAttr(anger)', type: 'i32' },
   { key: 'combo', description: '连击数；读取时触发 onSkillAttr(combo)', type: 'i32' },
+  { key: 'moveCount', description: '本轮次行动次数（默认 1，大于 1 时连续执行多次 Move）；读取时触发 onSkillAttr(moveCount)', type: 'i32' },
   { key: 'priority', description: '先制优先级；读取时触发 onSkillAttr(priority)', type: 'i32' },
   { key: 'critical', description: '必暴判定；读取时触发 onSkillAttr(critical)', type: 'i32' },
   { key: 'criticalRate', description: '暴击率；读取时触发 onSkillAttr(criticalRate)', type: 'i32' },
@@ -297,7 +323,7 @@ const skillContextFields = [
 export const VARIABLE_TYPES = {
   Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, HAS_BUFF_METHOD, ITEM_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS,
   Skill: SKILL_FIELDS, Buff: BUFF_FIELDS, Item: ITEM_FIELDS, Arena: ARENA_FIELDS,
-  AppearedRecord: APPEARED_RECORD_FIELDS, TurnRecord: TURN_RECORD_FIELDS, CurrentTurnRecord: CURRENT_TURN_RECORD_FIELDS, EffectSource: EFFECT_SOURCE_FIELDS,
+  AppearedRecord: APPEARED_RECORD_FIELDS, TurnRecord: TURN_RECORD_FIELDS, CurrentTurnRecord: CURRENT_TURN_RECORD_FIELDS, MoveRecord: MOVE_RECORD_FIELDS, CurrentMoveRecord: CURRENT_MOVE_RECORD_FIELDS, EffectSource: EFFECT_SOURCE_FIELDS,
   ...EFFECT_SOURCE_TYPES,
   HurtEvent: HURT_EVENT_FIELDS,
   BuffContext: [{ key: 'id', type: 'number', enumType: 'buff', description: '当前印记 ID，使用 buff: 标记' },

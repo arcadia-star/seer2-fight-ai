@@ -22,8 +22,8 @@ assert.deepEqual(APPEARED_RECORD_FIELDS.map(field=>[field.key,field.type]),[['ro
 assert.ok(APPEARED_RECORD_FIELDS.every(field=>!field.operators));
 assert.ok(TURN_RECORD_FIELDS.every(field=>field.type==='i32'));
 assert.equal(TURN_RECORD_FIELDS.some(field=>field.operators),false);
-assert.deepEqual(ARENA_FIELDS.filter(f => !f.operators).slice(-3).map(field=>[field.key,field.type]),[
-  ['turnRecords','TurnRecord[]'],['eventRecords','(HurtEvent | any)[]'],['sourceStack','EffectSource[]'],
+assert.deepEqual(ARENA_FIELDS.filter(f => !f.operators).slice(-5).map(field=>[field.key,field.type]),[
+  ['turnRecords','TurnRecord[]'],['currentMoveRecord','CurrentMoveRecord'],['moveRecords','MoveRecord[]'],['eventRecords','(HurtEvent | any)[]'],['sourceStack','EffectSource[]'],
 ]);
 assert.deepEqual(ARENA_FIELDS.slice(-3).map(field=>[field.key,field.type]),[
   ['weatherId','number'],['end','i32'],['nextMovePid','i32'],
@@ -33,6 +33,8 @@ assert.match(BUILTIN_FUNCTIONS_TS,/declare function max\(a: i32, b: i32\): i32;/
 assert.match(BUILTIN_FUNCTIONS_TS,/declare function rand100\(rate: i32\): boolean;/);
 assert.match(VARIABLES_TS,/readonly turnRecords: TurnRecord\[\];/);
 assert.match(VARIABLES_TS,/readonly currentTurnRecord: CurrentTurnRecord \| null;/);
+assert.match(VARIABLES_TS,/readonly moveRecords: MoveRecord\[\];/);
+assert.match(VARIABLES_TS,/readonly currentMoveRecord: CurrentMoveRecord \| null;/);
 assert.match(VARIABLES_TS,/readonly appearedRecords: AppearedRecord\[\];/);
 assert.match(VARIABLES_TS,/export interface AppearedRecord \{\n    readonly round: i32;[^\n]*\n    readonly pid: i32;/);
 assert.match(VARIABLES_TS,/readonly eventRecords: \(HurtEvent \| any\)\[\];/);

@@ -7,9 +7,9 @@ const raw = JSON.parse(rawText);
 
 const store = createStaticStore(raw);
 const stats = store.stats();
-assert.equal(stats.monsters, 157);
-assert.equal(stats.skills, 1063);
-assert.equal(stats.buffs, 228);
+assert.equal(stats.monsters, 160);
+assert.equal(stats.skills, 1100);
+assert.equal(stats.buffs, 238);
 assert.equal(stats.characters, 25);
 assert.equal(stats.items, 193);
 assert.equal(store.config.items[0].id, 700001);
@@ -120,6 +120,14 @@ assert.equal(normalizedMonsters[1].evolveFrom, 1);
 assert.equal(normalizedMonsters[2].evolveFrom, 0);
 assert.equal(store.config.monsters.find((m) => m.id === 3)?.evolveFrom, 2);
 assert.equal(store.config.monsters.find((m) => m.id === 157)?.evolveFrom, 156);
+const yuesefu = store.config.monsters.find((m) => m.id === 999);
+assert.equal(yuesefu?.name, '约瑟王');
+assert.equal(yuesefu?.type1, 19);
+assert.equal(yuesefu?.moveIds.length, 21);
+const wangquan = store.config.buffs.find((b) => b.id === 11474);
+assert.deepEqual([wangquan?.polarity, wangquan?.dispellable, wangquan?.copyable], [1, 0, 0]);
+assert.equal(store.config.typeRates.find((r) => r.atkType === 19 && r.defType === 3)?.rate, 125);
+assert.equal(store.config.typeRates.find((r) => r.atkType === 3 && r.defType === 19)?.rate, 75);
 
 store2.clearLocalStorage();
 console.log('✓ 静态配置独立存储、XML 提取数据、本地持久化与独立导入导出通过');

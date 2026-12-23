@@ -520,6 +520,7 @@ const SKILL_ATTR_META: &[(&str, &str, &str)] = &[
     ("anger", "怒气", ""),
     ("priority", "先制", ""),
     ("combo", "连击", ""),
+    ("moveCount", "行动次数", ""),
     ("accuracyRate", "命中率", "%"),
     ("accuracy", "必中", ""),
     ("criticalRate", "暴击率", "%"),

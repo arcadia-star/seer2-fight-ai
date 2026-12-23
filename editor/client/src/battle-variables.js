@@ -2,7 +2,7 @@ import { maskNonCode, codeCalls } from './code-syntax.js';
 import { buffMethodArguments, changeStateMethodArguments } from './buff-arguments.js';
 import { BUILTIN_FUNCTIONS_TS } from './builtin-functions.js';
 import { variableContext } from './code-variables.js';
-import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
+import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, MOVE_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
 import { EVENT_GLOBALS, EXTRA_EVENT_TYPES, STATE_CHANGE_OPTIONS, eventGlobalAvailable } from './event-types.js';
 export { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_STATE_FIELDS, ARENA_FIELDS, SKILL_FIELDS, SKILL_METHOD, BUFF_FIELDS, BUFF_METHOD, ITEM_FIELDS, ITEM_METHOD, HURT_EVENT_FIELDS } from './battle-types.js';
 export function variableFunction(name, context, index) {
@@ -43,6 +43,11 @@ export interface BuffVars {
 export interface SkillVars {
     #[op(set, add, sub)]
     [key: string]: i32; // 技能自定义变量，支持 +=、-=、= 赋值；未写入字段默认 0
+}
+
+export interface PetVars {
+    #[op(set, add, sub)]
+    [key: string]: i32; // 精灵自定义变量，支持 +=、-=、= 赋值；未写入字段默认 0
 }
 
 export interface Skill {
@@ -99,6 +104,14 @@ ${fieldDefinitions(variableFields('CurrentTurnRecord'))}
 
 export interface TurnRecord {
 ${fieldDefinitions(TURN_RECORD_FIELDS)}
+}
+
+export interface CurrentMoveRecord {
+${fieldDefinitions(variableFields('CurrentMoveRecord'))}
+}
+
+export interface MoveRecord {
+${fieldDefinitions(MOVE_RECORD_FIELDS)}
 }
 
 ${Object.entries(EFFECT_SOURCE_TYPES).map(([type, fields]) => `export interface ${type} {\n${fieldDefinitions(fields)}\n}`).join('\n\n')}

@@ -41,6 +41,23 @@
       ]
     },
     {
+      "key": "onMoveStart",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        }
+      ]
+    },
+    {
       "key": "onTurnEnd",
       "params": [
         {
@@ -79,6 +96,23 @@
             "hit",
             "miss",
             "critical"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "onMoveEnd",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
           ]
         }
       ]
@@ -150,6 +184,7 @@
             "critical",
             "criticalRate",
             "combo",
+            "moveCount",
             "power",
             "accuracy",
             "accuracyRate",
@@ -651,12 +686,12 @@
     {
       "key": "currentTurnCombo",
       "params": [],
-      "implementation": "const record = arena.currentTurnRecord;\nif (record == null) {\n    return -1;\n}\nreturn record.combo;"
+      "implementation": "const mrec = arena.currentMoveRecord;\nif (mrec != null && mrec.combo >= 0) {\n    return mrec.combo;\n}\nconst record = arena.currentTurnRecord;\nif (record == null) {\n    return -1;\n}\nreturn record.combo;"
     },
     {
       "key": "currentTurnDamage",
       "params": [],
-      "implementation": "const record = arena.currentTurnRecord;\nif (record == null) {\n    return -1;\n}\nreturn record.damage;"
+      "implementation": "const mrec = arena.currentMoveRecord;\nif (mrec != null && mrec.damage >= 0) {\n    return mrec.damage;\n}\nconst record = arena.currentTurnRecord;\nif (record == null) {\n    return -1;\n}\nreturn record.damage;"
     },
     {
       "key": "dealRecoil",
@@ -878,6 +913,22 @@
         "onSkillDefault"
       ],
       "implementation": "for (let i = $source.buffs.length - 1; i >= 0; i -= 1) {\n    const b = $source.buffs[i];\n    if (isAbnormalBuff(b.id)) {\n        $target.attachBuff(b.id, round = b.round, count = b.count, point = b.point, value = b.value);\n        $source.removeBuff(b.id);\n    }\n}"
+    },
+    {
+      "key": "countConsecutiveMoves",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "let startRound = 1;\nfor (const a of arena.appearedRecords) {\n    if (a.pid == $pid) {\n        startRound = a.round;\n    }\n}\nlet count = 0;\nlet maxRound = arena.round;\nfor (let i = arena.moveRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.moveRecords[i];\n    if (record.movePid != $pid) {\n        continue;\n    }\n    if (record.round < startRound || record.round < maxRound - 1 || record.skill != $skillId || record.hit < 0) {\n        return count;\n    }\n    count += 1;\n    maxRound = record.round;\n}\nreturn count;"
     }
   ],
   "skillEffects": [
@@ -17372,6 +17423,335 @@
           "code": "changeAttr(add, 1);"
         }
       ]
+    },
+    {
+      "key": "buff_set_hp_on_end",
+      "name": "结束时体力降至N点",
+      "group": "buff-disappear-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "end",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "if (self.alive > 0 && self.hp > $N) {\n    self.hp = $N;\n}"
+        }
+      ]
+    },
+    {
+      "key": "buff_next_round_block_attack",
+      "name": "下回合攻击技能无效",
+      "group": "turn-start",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "start",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "buff.vars.applyRound = arena.round;"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "change",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "if (eventBuff.round >= eventBuff.beforeRound) {\n    buff.vars.applyRound = arena.round;\n}"
+        },
+        {
+          "hook": "onTurnStart",
+          "args": {
+            "target": "self"
+          },
+          "code": "if (arena.round > buff.vars.applyRound && actionEvent.skillId > 0 && isAttackCategory(config.skill(actionEvent.skillId).category)) {\n    actionEvent.blocked = 1;\n}"
+        }
+      ]
+    },
+    {
+      "key": "buff_next_skill_hit_and_crit",
+      "name": "下一个技能必中且攻击技必定暴击",
+      "group": "skill-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "start",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "buff.vars.gainRound = arena.round;\nbuff.vars.gainTurn = arena.turn;"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "change",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "buff.vars.gainRound = arena.round;\nbuff.vars.gainTurn = arena.turn;"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "accuracy",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "critical",
+            "phase": "modify"
+          },
+          "code": "if (eventSkill.category != skillCategory:4) {\n    changeAttr(add, 1);\n}"
+        },
+        {
+          "hook": "onTurnEnd",
+          "args": {
+            "target": "self"
+          },
+          "code": "if ((arena.round != buff.vars.gainRound || arena.turn != buff.vars.gainTurn) && arena.currentTurnRecord != null && arena.currentTurnRecord.movePid == self.pid && arena.currentTurnRecord.skill > 0 && arena.currentTurnRecord.hit >= 0) {\n    self.removeBuff(buff.id);\n}"
+        }
+      ]
+    },
+    {
+      "key": "buff_absorb_reflect_pct",
+      "name": "吸收并反弹伤害的N%",
+      "group": "shield",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "any",
+            "stage": "absorb"
+          },
+          "code": "changeAttr(sub, lazy = (cur) => {\n    const amount = cur * $N / 100;\n    if (amount <= 0) return { ok: false };\n    if (eventDamage.sourcePid > 0) {\n        reflectHurt(amount);\n    }\n    return { ok: true, value: amount };\n}, preview = (cur) => {\n    const amount = cur * $N / 100;\n    return amount > 0 ? { ok: true, value: amount } : { ok: false };\n});"
+        }
+      ]
+    },
+    {
+      "key": "buff_next_pet_first_round_evasion",
+      "name": "下一只上场精灵首回合闪避率增加N%",
+      "group": "pet-change",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "out",
+            "reason": "any"
+          },
+          "code": "if (buff.value == 0 && eventPetChange.next != null) {\n    eventPetChange.next.attachBuff(buff.id, value = 1);\n}\nself.removeBuff(buff.id);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "evasionRate",
+            "phase": "modify"
+          },
+          "code": "if (buff.value > 0) {\n    changeAttr(add, $N);\n}"
+        },
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if (buff.value > 0) {\n    self.removeBuff(buff.id);\n}"
+        }
+      ]
+    },
+    {
+      "key": "buff_random_negative_on_end",
+      "name": "结束时随机获得1种不良",
+      "group": "buff-disappear-this",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "end",
+            "phase": "after",
+            "attr": "none",
+            "reason": "round"
+          },
+          "code": "attachRandomNegativeBuff(self);"
+        }
+      ]
+    },
+    {
+      "key": "buff_all_damage_down",
+      "name": "自身造成伤害减少N%",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(subPct, $N);"
+        }
+      ]
+    },
+    {
+      "key": "buff_team_all_stats_per_kill",
+      "name": "全队每层全能力加N点，击败对手叠加1层",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "selfTeam",
+            "attr": "atk",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, value = () => buff.count * $N, condition = () => self.alive > 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "selfTeam",
+            "attr": "def",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, value = () => buff.count * $N, condition = () => self.alive > 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "selfTeam",
+            "attr": "spk",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, value = () => buff.count * $N, condition = () => self.alive > 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "selfTeam",
+            "attr": "spf",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, value = () => buff.count * $N, condition = () => self.alive > 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "selfTeam",
+            "attr": "spd",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, value = () => buff.count * $N, condition = () => self.alive > 0);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppoTeam",
+            "attr": "alive",
+            "op": "set",
+            "phase": "after"
+          },
+          "code": "if (eventTarget.alive == 0 && self.alive > 0 && self.position > 0) {\n    self.attachBuff(buff.id, count = 1, countOp = add);\n}"
+        }
+      ]
+    },
+    {
+      "key": "buff_next_attack_move_and_sure_hit",
+      "name": "攻击技能行动次数加N且必中，使用后移除",
+      "group": "skill-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "moveCount",
+            "phase": "modify"
+          },
+          "code": "if (isAttackCategory(eventSkill.category)) {\n    changeAttr(add, $N);\n}"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "accuracy",
+            "phase": "modify"
+          },
+          "code": "if (isAttackCategory(eventSkill.category)) {\n    changeAttr(add, 1);\n}"
+        },
+        {
+          "hook": "onTurnEnd",
+          "args": {
+            "target": "self"
+          },
+          "code": "if (arena.currentTurnRecord != null && arena.currentTurnRecord.movePid == self.pid && arena.currentTurnRecord.skill > 0 && arena.currentTurnRecord.hit >= 0 && isAttackCategory(arena.currentTurnRecord.category)) {\n    self.removeBuff(buff.id);\n}"
+        }
+      ]
     }
   ],
   "emblemEffects": [
@@ -18652,6 +19032,48 @@
       "group": "emblem-empty-effect",
       "params": [],
       "blocks": []
+    },
+    {
+      "key": "emblem_first_n_dealt_damage_up",
+      "name": "自身造成伤害增加N%",
+      "conditions": [
+        "前A次造成伤害"
+      ],
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct, $N, condition = () => self.vars.emblemDmgCount < $A);"
+        },
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "after"
+          },
+          "code": "if (eventDamage.actualDamage > 0 && self.vars.emblemDmgCount < $A) {\n    self.vars.emblemDmgCount += 1;\n}"
+        }
+      ]
     }
   ],
   "featureEffects": [
@@ -20619,6 +21041,99 @@
             "stage": "calculate"
           },
           "code": "changeAttr(addPct, $N, condition = () => self.hp * 100 < self.mhp * $A && currentAction.id == $X);"
+        }
+      ]
+    },
+    {
+      "key": "feature_min_anger",
+      "name": "自身怒气不低于N点",
+      "group": "state-change-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "anger",
+            "op": "set",
+            "phase": "before"
+          },
+          "code": "if (self.position > 0 && !isFromSystem(system:401)) {\n    changeAttr(nlt, $N);\n}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "anger",
+            "op": "sub",
+            "phase": "before"
+          },
+          "code": "if (self.position > 0 && !isFromSystem(system:401)) {\n    changeAttr(ngt, value = () => max(eventStateChange.before - $N, 0));\n}"
+        },
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "in",
+            "reason": "any"
+          },
+          "code": "if (self.anger < $N) {\n    self.anger = $N;\n}"
+        }
+      ]
+    },
+    {
+      "key": "feature_immune_external_buff",
+      "name": "自身不会被对手增加任何状态",
+      "group": "buff-attribute-target",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "blocked"
+          },
+          "code": "if (eventBuff.sourcePid > 0 && eventBuff.sourcePid != self.pid) {\n    changeAttr(final, 1);\n}"
+        }
+      ]
+    },
+    {
+      "key": "feature_buff_revive_once",
+      "name": "受到致死打击恢复最大体力N%（限1次）",
+      "conditions": [
+        "具有X印记"
+      ],
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "any",
+            "stage": "survive"
+          },
+          "code": "changeAttr(ngt, lazy = (cur) => {\n    if (self.vars.revived > 0 || !self.hasBuff($X) || eventDamage.channel == 'buff' || cur < self.hp) {\n        return { ok: false };\n    }\n    self.vars.revived = 1;\n    self.hp = max(1, self.mhp * $N / 100);\n    return { ok: true, value: 0 };\n});"
         }
       ]
     }
@@ -36285,6 +36800,270 @@
       "reviewed": true
     },
     {
+      "key": "skill:11482",
+      "name": "强风",
+      "tips": "强化自身特攻1级",
+      "effects": [
+        {
+          "effect": "self_special_attack_up",
+          "args": {
+            "N": "1"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:11527",
+      "name": "风刃",
+      "tips": "5%弱化对手特攻1级",
+      "effects": [
+        {
+          "effect": "chance_opponent_special_attack_down",
+          "args": {
+            "N": "1",
+            "R": "5"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:11528",
+      "name": "限速风压",
+      "tips": "连续使用2次弱化对手速度1级",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (countConsecutiveMoves(self.pid, skill.id) >= 1) {\n    oppo.spdStage -= 1;\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:11529",
+      "name": "高速风刃",
+      "tips": "先制+1 【☠️再次使用后制-2】",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "priority",
+            "phase": "modify"
+          },
+          "code": "changeAttr(set, -2, condition = () => countConsecutiveMoves(self.pid, skill.id) >= 1, sideEffect = 1);"
+        }
+      ]
+    },
+    {
+      "key": "skill:11530",
+      "name": "风切",
+      "tips": "连续使用2次弱化对手物防1级",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (countConsecutiveMoves(self.pid, skill.id) >= 1) {\n    oppo.defStage -= 1;\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:11531",
+      "name": "穿刺风切",
+      "tips": "附加40点伤害 【☠️再次使用降低80点伤害】",
+      "effects": [
+        {
+          "effect": "bonus_damage",
+          "args": {
+            "N": "40"
+          }
+        },
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(sub, 80, condition = () => countConsecutiveMoves(self.pid, skill.id) >= 1, sideEffect = 1);"
+        }
+      ]
+    },
+    {
+      "key": "skill:11532",
+      "name": "旋转风压",
+      "tips": "连续使用2次弱化对手特防1级",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (countConsecutiveMoves(self.pid, skill.id) >= 1) {\n    oppo.spfStage -= 1;\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:11533",
+      "name": "二段风刃",
+      "tips": "连击2次 【☠️再次使用连击数-1】",
+      "effects": [
+        {
+          "effect": "multi_hit",
+          "args": {
+            "N": "2"
+          }
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo",
+            "phase": "modify"
+          },
+          "code": "changeAttr(sub, 1, condition = () => countConsecutiveMoves(self.pid, skill.id) >= 1, sideEffect = 1);"
+        }
+      ]
+    },
+    {
+      "key": "skill:11534",
+      "name": "破攻风切",
+      "tips": "连续使用2次弱化对手物攻1级",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (countConsecutiveMoves(self.pid, skill.id) >= 1) {\n    oppo.atkStage -= 1;\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:11535",
+      "name": "强攻风切",
+      "tips": "伤害增加50% 【☠️再次使用伤害减少50%】",
+      "effects": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct, 50);\nchangeAttr(subPct, 50, condition = () => countConsecutiveMoves(self.pid, skill.id) >= 1, sideEffect = 1);"
+        }
+      ]
+    },
+    {
+      "key": "skill:11536",
+      "name": "疾风",
+      "tips": "强化自身速度1级",
+      "effects": [
+        {
+          "effect": "self_speed_up",
+          "args": {
+            "N": "1"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:11537",
+      "name": "裂空破碎阵",
+      "tips": "必中 使对手获得50点流血",
+      "effects": [
+        {
+          "effect": "sure_hit",
+          "args": {}
+        },
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "oppo.attachBuff(buff:01004, value = 50);"
+        }
+      ]
+    },
+    {
+      "key": "skill:11538",
+      "name": "预知未来",
+      "tips": "必中 使自身获得预知未来",
+      "effects": [
+        {
+          "effect": "sure_hit",
+          "args": {}
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03300"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:11539",
+      "name": "狂风",
+      "tips": "强化自身双攻1级",
+      "effects": [
+        {
+          "effect": "self_attack_up",
+          "args": {
+            "N": "1"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:11540",
+      "name": "瓦解风刃",
+      "tips": "连续使用2次弱化对手特攻1级",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (countConsecutiveMoves(self.pid, skill.id) >= 1) {\n    oppo.spkStage -= 1;\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:11541",
+      "name": "强劲风刃",
+      "tips": "威力增加50点 【☠️再次使用减少75点威力】",
+      "effects": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, 50);\nchangeAttr(sub, 75, condition = () => countConsecutiveMoves(self.pid, skill.id) >= 1, sideEffect = 1);"
+        }
+      ]
+    },
+    {
       "key": "skill:11619",
       "name": "雷鸣炎破斩",
       "tips": "必中 与凯萨合体成凯伊",
@@ -37267,6 +38046,278 @@
       "reviewed": true
     },
     {
+      "key": "skill:14319",
+      "name": "生命通道",
+      "tips": "恢复自身并附加对手当前体力13%的体力 最多100点",
+      "effects": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "fixed",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(add, lazy = () => {\n    const amount = min(max(oppo.hp, 0) * 13 / 100, 100);\n    skill.vars.drain = amount;\n    return amount > 0 ? { ok: true, value: amount } : { ok: false };\n}, preview = () => {\n    const amount = min(max(oppo.hp, 0) * 13 / 100, 100);\n    return amount > 0 ? { ok: true, value: amount } : { ok: false };\n});"
+        },
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "const heal = skill.vars.drain;\nskill.vars.drain = 0;\nif (heal > 0) {\n    self.hp += heal;\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:14320",
+      "name": "回归原点",
+      "tips": "恢复双方最大体力的50%",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.hp += self.mhp / 2;\noppo.hp += oppo.mhp / 2;"
+        }
+      ]
+    },
+    {
+      "key": "skill:14321",
+      "name": "王者血衣",
+      "tips": "先制+1 使自身获得自身当前体力点数的血衣 再次使用清空血衣",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (self.hasBuff(buff:03468)) {\n    self.removeBuff(buff:03468);\n} else if (self.hp > 0) {\n    self.attachBuff(buff:03468, point = self.hp);\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:14322",
+      "name": "王者血逆",
+      "tips": "回满怒气并消耗对应体力",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "const missing = max(100 - self.anger, 0);\nif (missing > 0) {\n    self.anger += missing;\n    self.hp -= missing;\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:14323",
+      "name": "幻空圣斩",
+      "tips": "怒气＞50时增加50点威力",
+      "effects": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, 50, condition = () => self.anger > 50);"
+        }
+      ]
+    },
+    {
+      "key": "skill:14324",
+      "name": "焚灵天躯",
+      "tips": "无效果",
+      "effects": []
+    },
+    {
+      "key": "skill:14325",
+      "name": "王者地震",
+      "tips": "对手具有弱化时伤害提升50%",
+      "effects": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct, 50, condition = () => oppo.atkStage < 0 || oppo.defStage < 0 || oppo.spkStage < 0 || oppo.spfStage < 0 || oppo.spdStage < 0 || oppo.accuracyStage < 0 || oppo.evasionStage < 0);"
+        }
+      ]
+    },
+    {
+      "key": "skill:14326",
+      "name": "王者沦陷",
+      "tips": "使对手获得地陷 连续使用无效",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (countConsecutiveUses(self.pid, skill.id) == 0) {\n    oppo.attachBuff(buff:03620);\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:14327",
+      "name": "捕获灵魂",
+      "tips": "击败对手使自身获得沙魄",
+      "effects": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "after"
+          },
+          "code": "if (oppo.alive == 0) {\n    self.attachBuff(buff:03666);\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:14328",
+      "name": "暴戾皇拳",
+      "tips": "对手每级强化增加20%暴击率",
+      "effects": [
+        {
+          "effect": "opponent_boosts_critical_rate",
+          "args": {
+            "A": "20"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:14329",
+      "name": "银月印记",
+      "tips": "恢复自身最大体力的25%并获得银月印记",
+      "effects": [
+        {
+          "effect": "self_max_hp_restore_ratio",
+          "args": {
+            "N": "1",
+            "M": "4"
+          }
+        },
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff(buff:03688, value = 0);"
+        }
+      ]
+    },
+    {
+      "key": "skill:14330",
+      "name": "灵翼空步",
+      "tips": "使自身获得空步 连续使用无效",
+      "effects": [
+        {
+          "effect": "nonconsecutive_self_buff",
+          "args": {
+            "N": "buff:03679"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:14332",
+      "name": "逆世星阵",
+      "tips": "先制+4 使对手随机获得1种不良",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "4"
+          }
+        },
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if (self.hasEmblem(emblem:300355)) {\n    attachRandomNegativeBuff(oppo);\n} else {\n    let total = 0;\n    for (const b of config.buffs) {\n        if (isNegativeBuff(b.id)) {\n            total += 1;\n        }\n    }\n    if (total > 0) {\n        const pick = randRange(0, total - 1);\n        let idx = 0;\n        for (const b of config.buffs) {\n            if (isNegativeBuff(b.id)) {\n                if (idx == pick) {\n                    oppo.attachBuff(b.id);\n                    break;\n                }\n                idx += 1;\n            }\n        }\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:14333",
+      "name": "擎天修罗",
+      "tips": "先制+4 清除对手强化",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "4"
+          }
+        },
+        {
+          "effect": "clear_opponent_boosts",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "skill:14334",
+      "name": "圣灵瀎世",
+      "tips": "先制+4 必定暴击",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "4"
+          }
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "critical",
+            "phase": "modify"
+          },
+          "code": "changeAttr(add, 1);"
+        }
+      ]
+    },
+    {
+      "key": "skill:14335",
+      "name": "精灵王之怒",
+      "tips": "造成伤害不低于威力",
+      "effects": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(nlt, value = () => self.skill(skill.id).power);"
+        }
+      ]
+    },
+    {
       "key": "skill:14424",
       "name": "荆棘斩",
       "tips": "40%使对手中毒",
@@ -37813,6 +38864,129 @@
         }
       ],
       "reviewed": true
+    },
+    {
+      "key": "skill:17164",
+      "name": "殊世惊宇",
+      "tips": "先制+1 造成伤害不低于150点 使对手获得殊世惊宇",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "damage_minimum",
+          "args": {
+            "N": "150"
+          }
+        },
+        {
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:11471"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:17165",
+      "name": "普世度天",
+      "tips": "先制+1 使对手获得普世度天",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:11472"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:17166",
+      "name": "王力浩瀚",
+      "tips": "连击5~10次 连击数＜8次时弱化对手双防1级",
+      "effects": [
+        {
+          "effect": "multi_hit_range",
+          "args": {
+            "N": "5",
+            "M": "10"
+          }
+        },
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "const combo = currentTurnCombo();\nif (combo > 0 && combo < 8) {\n    oppo.defStage -= 1;\n    oppo.spfStage -= 1;\n}"
+        }
+      ]
+    },
+    {
+      "key": "skill:17167",
+      "name": "圣撼天阵",
+      "tips": "先制+1 使自身获得圣撼天阵",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:11473"
+          }
+        }
+      ]
+    },
+    {
+      "key": "skill:17168",
+      "name": "王灵羽蔑宙",
+      "tips": "先制+2 无视对手护盾 双防强化 清除环境 克制系数不低于1.75",
+      "effects": [
+        {
+          "effect": "priority_up",
+          "args": {
+            "N": "2"
+          }
+        },
+        {
+          "effect": "ignore_opponent_shield",
+          "args": {}
+        },
+        {
+          "effect": "ignore_defense_boosts",
+          "args": {}
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "typeRate",
+            "phase": "modify"
+          },
+          "code": "changeAttr(nlt, 175);"
+        },
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "arena.weatherId = 0;"
+        }
+      ]
     }
   ],
   "buffs": [
@@ -40414,6 +41588,23 @@
       ]
     },
     {
+      "key": "buff:03300",
+      "name": "预知未来",
+      "tips": "使攻击技能连击数+1且必中并无视【☠️负作用】",
+      "effects": [
+        {
+          "effect": "buff_next_attack_move_and_sure_hit",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_immune_side_effect",
+          "args": {}
+        }
+      ]
+    },
+    {
       "key": "buff:03351",
       "name": "强力流血",
       "tips": "每回合失去50点体力",
@@ -40422,6 +41613,23 @@
           "effect": "buff_hp_loss",
           "args": {
             "N": "50"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03468",
+      "name": "血衣",
+      "tips": "结束时体力降至1点 抵挡y点伤害",
+      "effects": [
+        {
+          "effect": "buff_absorb_value",
+          "args": {}
+        },
+        {
+          "effect": "buff_set_hp_on_end",
+          "args": {
+            "N": "1"
           }
         }
       ]
@@ -40559,6 +41767,54 @@
           "effect": "buff_opponent_critical_down",
           "args": {
             "N": "10"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03620",
+      "name": "地陷",
+      "tips": "下回合攻击技能无效",
+      "effects": [
+        {
+          "effect": "buff_next_round_block_attack",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "buff:03666",
+      "name": "沙魄",
+      "tips": "下一个技能必中且攻击技必定造成暴击",
+      "effects": [
+        {
+          "effect": "buff_next_skill_hit_and_crit",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "buff:03679",
+      "name": "空步",
+      "tips": "抵挡并反弹伤害的35% 无上限",
+      "effects": [
+        {
+          "effect": "buff_absorb_reflect_pct",
+          "args": {
+            "N": "35"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03688",
+      "name": "银月印记",
+      "tips": "使下一只上场的精灵第一回合获得70%的闪避率",
+      "effects": [
+        {
+          "effect": "buff_next_pet_first_round_evasion",
+          "args": {
+            "N": "70"
           }
         }
       ]
@@ -41053,6 +42309,70 @@
           "effect": "buff_taken_down",
           "args": {
             "N": "50"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:11471",
+      "name": "殊世惊宇",
+      "tips": "结束时随机获得1种不良",
+      "effects": [
+        {
+          "effect": "buff_random_negative_on_end",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "buff:11472",
+      "name": "普世度天",
+      "tips": "无法强化 无法恢复体力 造成伤害降低25%",
+      "effects": [
+        {
+          "effect": "buff_no_boost",
+          "args": {}
+        },
+        {
+          "effect": "buff_no_regen",
+          "args": {}
+        },
+        {
+          "effect": "buff_all_damage_down",
+          "args": {
+            "N": "25"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:11473",
+      "name": "圣撼天阵",
+      "tips": "每回合恢复30点体力 受到伤害不超过260点",
+      "effects": [
+        {
+          "effect": "buff_hp_restore",
+          "args": {
+            "N": "30"
+          }
+        },
+        {
+          "effect": "buff_hurt_cap",
+          "args": {
+            "N": "260"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:11474",
+      "name": "王权",
+      "tips": "全能力值增加40点 约瑟王击败对手累计1层 已累积y层",
+      "effects": [
+        {
+          "effect": "buff_team_all_stats_per_kill",
+          "args": {
+            "N": "40"
           }
         }
       ]
@@ -42322,6 +43642,44 @@
           }
         }
       ]
+    },
+    {
+      "key": "emblem:300122",
+      "name": "劲风",
+      "tips": "前4次造成伤害增加20%",
+      "effects": [
+        {
+          "effect": "emblem_first_n_dealt_damage_up",
+          "args": {
+            "N": "20",
+            "A": "4"
+          }
+        }
+      ]
+    },
+    {
+      "key": "emblem:300355",
+      "name": "王者",
+      "tips": "使逆世星阵不会重复获得",
+      "effects": [
+        {
+          "effect": "emblem_marker_only",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "emblem:700191",
+      "name": "王权",
+      "tips": "使自身获得王权",
+      "effects": [
+        {
+          "effect": "emblem_game_start_attach_buff",
+          "args": {
+            "N": "buff:11474"
+          }
+        }
+      ]
     }
   ],
   "features": [
@@ -43425,6 +44783,37 @@
             "X": "petType:7",
             "A": "2"
           }
+        }
+      ]
+    },
+    {
+      "key": "feature:1122",
+      "name": "预知",
+      "tips": "具有预知未来时被击败恢复自身最大体力的25% 只能复活1次",
+      "effects": [
+        {
+          "effect": "feature_buff_revive_once",
+          "args": {
+            "N": "25",
+            "X": "buff:03300"
+          }
+        }
+      ]
+    },
+    {
+      "key": "feature:1355",
+      "name": "精灵王",
+      "tips": "怒气不低于35点 自身不会被对手增加任何状态",
+      "effects": [
+        {
+          "effect": "feature_min_anger",
+          "args": {
+            "N": "35"
+          }
+        },
+        {
+          "effect": "feature_immune_external_buff",
+          "args": {}
         }
       ]
     }
@@ -46677,6 +48066,75 @@
         11015,
         11016
       ]
+    },
+    {
+      "id": 247,
+      "numbersId": 122,
+      "emblemId": 300122,
+      "defName": "卡多",
+      "featureId": 1122,
+      "features": "具有预知未来时被击败恢复自身最大体力的25% 只能复活1次",
+      "moveIds": [
+        10034,
+        11482,
+        11527,
+        11528,
+        11529,
+        11530
+      ]
+    },
+    {
+      "id": 248,
+      "numbersId": 122,
+      "emblemId": 300122,
+      "defName": "卡多斯",
+      "featureId": 1122,
+      "features": "具有预知未来时被击败恢复自身最大体力的25% 只能复活1次",
+      "moveIds": [
+        11531,
+        11532,
+        11533,
+        11534,
+        11535,
+        11536,
+        11537,
+        11538,
+        11539,
+        11540,
+        11541
+      ]
+    },
+    {
+      "id": 999,
+      "numbersId": 355,
+      "emblemId": 300355,
+      "emblem2Id": 700191,
+      "defName": "约瑟王",
+      "featureId": 1355,
+      "features": "怒气不低于35点 自身不会被对手增加任何状态",
+      "moveIds": [
+        14319,
+        14320,
+        14321,
+        14322,
+        14323,
+        14324,
+        14325,
+        14326,
+        14327,
+        14328,
+        14329,
+        14330,
+        14332,
+        14333,
+        14334,
+        14335,
+        17164,
+        17165,
+        17166,
+        17167,
+        17168
+      ]
     }
   ],
   "systemEffects": [
@@ -47339,6 +48797,15 @@
           "hook": "onSkillAttr",
           "args": {
             "target": "self",
+            "attr": "moveCount",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
             "attr": "priority",
             "phase": "init"
           },
@@ -47463,6 +48930,15 @@
           "hook": "onSkillAttr",
           "args": {
             "target": "self",
+            "attr": "moveCount",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
             "attr": "criticalRate",
             "phase": "clamp"
           },
@@ -47568,7 +49044,7 @@
             "target": "self",
             "when": "any"
           },
-          "code": "const record = arena.currentTurnRecord;\nif (record != null && record.hit < 0) {\n    const s = self.skill(currentAction.id);\n    if (record.combo < 0) {\n        record.combo = s.combo;\n    }\n    const acc = s.accuracy;\n    let isHit = 0;\n    if (acc > 0) {\n        isHit = 1;\n    } else if (acc == 0) {\n        const netStage = max(-6, min(6, self.accuracyStage - oppo.evasionStage));\n        const stageAcc = s.accuracyRate * (3 + max(netStage, 0)) / (3 - min(netStage, 0));\n        const rate = stageAcc * (100 - oppo.evasionRate) / 100;\n        if (rand100(rate)) {\n            isHit = 1;\n        }\n    }\n    record.hit = isHit;\n}"
+          "code": "const mrec = arena.currentMoveRecord;\nconst trec = arena.currentTurnRecord;\nif (mrec != null && mrec.hit < 0) {\n    const s = self.skill(currentAction.id);\n    if (mrec.combo < 0) {\n        mrec.combo = s.combo;\n    }\n    const acc = s.accuracy;\n    let isHit = 0;\n    if (acc > 0) {\n        isHit = 1;\n    } else if (acc == 0) {\n        const netStage = max(-6, min(6, self.accuracyStage - oppo.evasionStage));\n        const stageAcc = s.accuracyRate * (3 + max(netStage, 0)) / (3 - min(netStage, 0));\n        const rate = stageAcc * (100 - oppo.evasionRate) / 100;\n        if (rand100(rate)) {\n            isHit = 1;\n        }\n    }\n    mrec.hit = isHit;\n} else if (mrec == null && trec != null && trec.hit < 0) {\n    const s = self.skill(currentAction.id);\n    if (trec.combo < 0) {\n        trec.combo = s.combo;\n    }\n    const acc = s.accuracy;\n    let isHit = 0;\n    if (acc > 0) {\n        isHit = 1;\n    } else if (acc == 0) {\n        const netStage = max(-6, min(6, self.accuracyStage - oppo.evasionStage));\n        const stageAcc = s.accuracyRate * (3 + max(netStage, 0)) / (3 - min(netStage, 0));\n        const rate = stageAcc * (100 - oppo.evasionRate) / 100;\n        if (rand100(rate)) {\n            isHit = 1;\n        }\n    }\n    trec.hit = isHit;\n}"
         }
       ]
     },
@@ -47583,7 +49059,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = self.atk;\n    let defVal = effDef;\n    if (currentAction.category == skillCategory:2) {\n        atkVal = self.spk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (self.spk - effSpf > self.atk - effDef) {\n            atkVal = self.spk;\n            defVal = effSpf;\n        }\n    }\n    const typeRate = s.typeRate;\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const base = (atkVal * s.power / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n    const record = arena.currentTurnRecord;\n    const combo = record != null && record.combo > 0 ? record.combo : currentAction.combo;\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        let hit = base * randRange(217, 255) / 255;\n        if (crit > 0 || (crit == 0 && rand100(critRate))) {\n            hit = hit * 2;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (record != null) {\n        record.typeRate = typeRate;\n        record.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield);\n    }\n}"
+          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = self.atk;\n    let defVal = effDef;\n    if (currentAction.category == skillCategory:2) {\n        atkVal = self.spk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (self.spk - effSpf > self.atk - effDef) {\n            atkVal = self.spk;\n            defVal = effSpf;\n        }\n    }\n    const typeRate = s.typeRate;\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const base = (atkVal * s.power / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n    const mrec = arena.currentMoveRecord;\n    const trec = arena.currentTurnRecord;\n    const combo = mrec != null && mrec.combo > 0 ? mrec.combo : (trec != null && trec.combo > 0 ? trec.combo : currentAction.combo);\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        let hit = base * randRange(217, 255) / 255;\n        if (crit > 0 || (crit == 0 && rand100(critRate))) {\n            hit = hit * 2;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (mrec != null) {\n        mrec.typeRate = typeRate;\n        mrec.critical = critCount;\n    } else if (trec != null) {\n        trec.typeRate = typeRate;\n        trec.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield);\n    }\n}"
         }
       ]
     },
@@ -47598,7 +49074,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "if (isAttackCategory(currentAction.category)) {\n    self.anger += 15;\n}"
+          "code": "if (isAttackCategory(currentAction.category) && (arena.currentTurnRecord == null || arena.currentTurnRecord.hit == 1)) {\n    self.anger += 15;\n}"
         }
       ]
     }
