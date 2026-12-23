@@ -13,8 +13,8 @@ const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/da
 const ws = createWorkspace(data);
 const definitions = ws.buffEffects;
 const buffs = ws.objects.filter(object => object.kind === 'buff');
-assert.equal(buffs.length,335);
-assert.equal(definitions.length,254);
+assert.equal(buffs.length,343);
+assert.equal(definitions.length,263);
 assert.ok(!definitions.some(effect=>/^【☀/.test(effect.name)));
 const deferredEffect=definitions.find(effect=>effect.key==='buff_not_implemented');
 assert.equal(deferredEffect.name,'暂未实现');

@@ -55868,6 +55868,102 @@
       "countMerge": "add",
       "pointMerge": "add",
       "valueMerge": "set"
+    },
+    {
+      "id": 3517,
+      "name": "储存怒气",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3235,
+      "name": "闪避提升",
+      "elapse": 1,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3688,
+      "name": "银月印记",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3679,
+      "name": "空步",
+      "elapse": 1,
+      "defaultRound": 2,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3212,
+      "name": "钉拳",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3387,
+      "name": "幽灵",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3388,
+      "name": "狂欢时刻",
+      "elapse": 1,
+      "defaultRound": 2,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3468,
+      "name": "血衣",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "set",
+      "valueMerge": "set"
     }
   ],
   "characters": [

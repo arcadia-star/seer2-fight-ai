@@ -9,7 +9,7 @@ const store = createStaticStore(raw);
 const stats = store.stats();
 assert.equal(stats.monsters, 466);
 assert.equal(stats.skills, 3327);
-assert.equal(stats.buffs, 335);
+assert.equal(stats.buffs, 343);
 assert.equal(stats.characters, 25);
 assert.equal(stats.items, 193);
 assert.equal(store.config.items[0].id, 700001);
