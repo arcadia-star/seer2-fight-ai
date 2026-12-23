@@ -378,7 +378,7 @@ for (const [name, keys] of [
     'self_has_buff_damage_pct_up', 'chance_damage_pct_up', 'consecutive_hit_damage', 'last_damage_gt_150_damage_pct_up',
     'cfg500_self_def_gt_oppo_damage_pct_up', 'cfg500_self_atk_gt_oppo_damage_pct_up', 'cfg500_oppo_buff_present_damage_pct_up', 'cfg500_v5_v8_oppo_weak_pct_damage','cfg500_v5_v9_ice_ring_extra_pct','cfg500_v5_v9_shadow_pct','cfg500_v5_v9_water2_pct']],
   ['造成伤害减少N%', ['self_has_buff_damage_pct_down', 'consume_self_buff_value_fail_damage_down', 'consecutive_hit_unprotected_damage_down']],
-  ['造成伤害不低于N点', ['damage_minimum', 'self_has_buff_damage_minimum', 'cfg500_self_weight_gt_oppo_damage_minimum', 'cfg500_last_act_damage_minimum', 'cfg500_self_hp_gt_oppo_damage_minimum', 'cfg500_v5_v8_attack_weak_min', 'cfg500_v5_v8_character_min_hurt','cfg500_v5_v9_water1_min']],
+  ['造成伤害不低于N点', ['damage_minimum', 'self_has_buff_damage_minimum', 'cfg500_self_weight_gt_oppo_damage_minimum', 'cfg500_last_act_damage_minimum', 'cfg500_self_hp_gt_oppo_damage_minimum', 'cfg500_v5_v8_attack_weak_min', 'cfg500_v5_v8_character_min_hurt','cfg500_v5_v9_water1_min','cfg500_v15_both_mode_floor','cfg500_v15_mode3_floor']],
 ]) {
   const row = damageRows.find(row => row.name === name);
   assert.ok(row, name);
