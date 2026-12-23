@@ -113,3 +113,54 @@ e=match([12678],334);
 e.debugSetAnger(e.getActivePet(1).pid,45);
 power=attrs(e,12678).power;assert.equal(power.value,power.base+45);
 console.log('✓ 第四轮：单双数、体力差边界、实际首次使用、雨天先制、实际性别与怒气属性通过 WASM 测试');
+// Fifth round: exercise successive actions, exact fractional multiplier, team count, real secondary emblem, and nature.
+e=match([13050],495);
+e.debugSetAnger(e.getActivePet(1).pid,100);
+assert.equal(attrs(e,13050).combo.value,1);
+e.submitRoundActions({type:'skill',skillId:13050},{type:'pass'});
+assert.equal(attrs(e,13050).combo.value,3,'AS3 actual repeat combo, not design 2');
+e=match([11334],223);
+e.debugSetAnger(e.getActivePet(1).pid,0);
+e.submitRoundActions({type:'skill',skillId:11334},{type:'pass'});
+assert.equal(e.getActivePet(1).anger,60+15); // system:111 grants 15 at round end
+e.debugSetAnger(e.getActivePet(1).pid,0);
+e.submitRoundActions({type:'skill',skillId:11334},{type:'pass'});
+assert.equal(e.getActivePet(1).anger,30+15);
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:353,level:100,skillIds:[12143],emblems:[],featureId:0}]},
+ rightTeam:{pets:[{monsterId:225,level:100,skillIds:[11365],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);
+e.debugSetAnger(pet.pid,100);e.debugSetAnger(e.getActivePet(2).pid,100);
+e.submitRoundActions({type:'pass'},{type:'skill',skillId:11365});
+e.debugSetHp(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:12143},{type:'pass'});
+assert.equal(e.getActivePet(1).hp,100+Math.floor(pet.mhp*25*150/10000),'25% ×1.5 must retain exact multiplier');
+const teamSize=n=>new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:337,level:100,skillIds:[12736],emblems:[],featureId:0}]},
+ rightTeam:{pets:Array.from({length:n},()=>({monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}))}});
+assert.equal(attrs(teamSize(1),12736).combo.value,1);
+assert.equal(attrs(teamSize(3),12736).combo.value,3);
+const secondary=emblems=>new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:309,level:100,skillIds:[11951],emblems,featureId:0}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}]}});
+assert.equal(attrs(secondary([]),11951).accuracyRate.value,45);
+assert.equal(attrs(secondary([300672]),11951).accuracyRate.value,49,'actual 49, not design 55');
+for(const character of [1,23]){
+ const a=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:492,character,level:100,skillIds:[13345],emblems:[],featureId:0}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}]}});
+ const p=a.getActivePet(1);a.debugSetHp(p.pid,100);a.debugSetAnger(p.pid,100);
+ a.submitRoundActions({type:'skill',skillId:13345},{type:'pass'});
+ assert.equal(a.getActivePet(1).hp,100+Math.floor(p.mhp*(character===23?33:25)/100));
+}
+console.log('✓ 第五轮：连续使用真实结算、精确1.5倍恢复、队伍存活数量、二纹章实际49及真实性格分支');
+// Actual feature (AS3 design text incorrectly said physical attack instead of damage).
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:269,level:100,skillIds:[10001],emblems:[],featureId:1132}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}]}});
+e.debugSetHp(e.getActivePet(1).pid,200);e.debugSetHp(e.getActivePet(2).pid,190);
+let speed=e.getViewState().teams[0].active.stats.spd;
+assert.equal(speed.value,speed.base+50);
+e.debugSetHp(e.getActivePet(1).pid,180);
+speed=e.getViewState().teams[0].active.stats.spd;
+assert.equal(speed.value,speed.base);

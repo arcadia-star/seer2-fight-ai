@@ -413,10 +413,10 @@ const healBase = skillEffects.find(effect => effect.key === 'damage_hp_restore_r
 assert.equal(healBase.name, '恢复造成伤害N/M体力');
 const healRow = effectOutcomeRows(skillEffects).find(row => row.group === effectOutcomeKey(healBase));
 assert.deepEqual(healRow.variants.map(effect => effect.key),
-  ['damage_hp_restore_ratio', 'opponent_has_buff_damage_hp_restore_ratio', 'combo_3_damage_hp_restore_ratio', 'self_has_buff_damage_hp_restore_ratio', 'cfg500_weather_match_damage_hp_restore_ratio', 'cfg500_self_hp_lt_oppo_damage_hp_restore_ratio']);
+  ['damage_hp_restore_ratio', 'opponent_has_buff_damage_hp_restore_ratio', 'combo_3_damage_hp_restore_ratio', 'self_has_buff_damage_hp_restore_ratio', 'cfg500_weather_match_damage_hp_restore_ratio', 'cfg500_self_hp_lt_oppo_damage_hp_restore_ratio', 'cfg500_noncritical_damage_hp_restore_ratio']);
 const healCard = effectOutcomeCard(healRow, { selectedKey: healBase.key, onSelect: () => {} });
 assert.deepEqual([...healCard.querySelectorAll('.effect-condition-label')].map(label => label.textContent),
-  ['无额外条件', '对手具有X印记', '本轮次连击A次', '自身具有X印记', '天气环境为X', '自身体力小于对手']);
+  ['无额外条件', '对手具有X印记', '本轮次连击A次', '自身具有X印记', '天气环境为X', '自身体力小于对手', '本轮次未暴击']);
 for (const [key, conditions] of [
   ['opponent_has_buff_chance_buff_apply_opponent', ['对手具有X印记', '概率R%']],
   ['oppo_hp_lt_ratio_chance_buff_apply_opponent', ['对手体力小于A/B', '概率R%']],
