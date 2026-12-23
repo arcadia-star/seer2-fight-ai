@@ -734,6 +734,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                 "height" => Value::Num(p.init.height as f64),
                 "weight" => Value::Num(p.init.weight as f64),
                 "character" => Value::Num(p.init.character as f64),
+                "potential" => Value::Num(p.init.potential as f64),
                 "iv" => Value::PetInitIvRef(*pid),
                 "ev" => Value::PetInitEvRef(*pid),
                 _ => Value::Null,

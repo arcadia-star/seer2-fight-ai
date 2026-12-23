@@ -18,5 +18,6 @@ execFileSync(
 
 fs.mkdirSync(DST_DIR, { recursive: true });
 fs.copyFileSync(SRC_WASM, DST_WASM);
+fs.chmodSync(DST_WASM, 0o644);
 const kb = (fs.statSync(DST_WASM).size / 1024).toFixed(1);
 console.log(`Copied ${DST_WASM} (${kb} KB)`);

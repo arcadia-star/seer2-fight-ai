@@ -163,6 +163,7 @@ function normalizePetSpec(raw) {
     featureId: raw.featureId !== undefined ? Number(raw.featureId) : Number(m.featureId || 0),
     emblems,
     items: Array.isArray(raw.items) ? raw.items.map(it => ({ id: Number(it.id), count: Math.max(1, Math.floor(Number(it.count || 1))) })).filter(it => it.id > 0) : [],
+    potential: Math.min(31, Math.max(0, Math.floor(Number(raw.potential ?? 0) || 0))),
     iv,
     ev,
   };
@@ -840,6 +841,10 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
               <label class="field-inline">
                 <strong>性格</strong>
                 <select class="select" data-pet-field="character">${charOptions}</select>
+              </label>
+              <label class="field-inline" title="旧个体值独立于六项资质；未提供时按0处理，不推断官服值">
+                <strong>旧个体值</strong>
+                <input class="input" type="number" min="0" max="31" value="${spec.potential ?? 0}" data-pet-field="potential" />
               </label>
               <div class="ev-bar-wrap">
                 <span>学习力</span>
@@ -2269,6 +2274,8 @@ document.body.addEventListener('change', (e) => {
       const e0 = f === 'emblem0' ? Number(el.value) : (spec.emblems[0] || 0);
       const e1 = f === 'emblem1' ? Number(el.value) : (spec.emblems[1] || 0);
       spec.emblems = [e0, e1].filter(Boolean);
+    } else if (f === 'potential') {
+      spec.potential = Math.min(31, Math.max(0, Math.floor(Number(el.value) || 0)));
     } else if (f === 'level') {
       spec.level = Math.min(100, Math.max(1, Math.floor(Number(el.value) || 100)));
     } else {
