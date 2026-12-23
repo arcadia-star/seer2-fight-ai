@@ -25932,7 +25932,7 @@
     },
     {
       "key": "cfg500_shared_shadow_power_accuracy",
-      "name": "消耗X印记A个威力N倍且必中",
+      "name": "威力N倍且必中",
       "group": "skill-attribute-this",
       "params": [
         {
@@ -25968,6 +25968,9 @@
           },
           "code": "changeAttr(mul, lazy=()=>{const n=self.consumeBuffOnce($X,$A);return n==$A?{ok:true,value:$N}:{ok:false};});"
         }
+      ],
+      "conditions": [
+        "消耗自身X印记A个"
       ]
     },
     {
@@ -25999,7 +26002,7 @@
     },
     {
       "key": "cfg500_v14_mark_absent_gain_resource",
-      "name": "对手没有X印记时使其获得X并获得自身N印记A个",
+      "name": "使对手获得标记并使自身获得N印记M个",
       "group": "skill-default-this",
       "params": [
         {
@@ -26013,7 +26016,7 @@
           "options": []
         },
         {
-          "key": "A",
+          "key": "M",
           "type": "default",
           "options": []
         }
@@ -26025,13 +26028,16 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(!oppo.hasBuff($X)){oppo.attachBuff($X);self.attachBuff($N,count=$A);}"
+          "code": "if(!oppo.hasBuff($X)){oppo.attachBuff($X);self.attachBuff($N,count=$M);}"
         }
+      ],
+      "conditions": [
+        "对手没有X印记"
       ]
     },
     {
       "key": "cfg500_v14_mark_copy_one_boost",
-      "name": "对手具有X时消耗自身Y印记A个复制对手1项强化",
+      "name": "复制对手1项强化",
       "group": "skill-default-this",
       "params": [
         {
@@ -26059,6 +26065,10 @@
           },
           "code": "if(oppo.hasBuff($X)){\n    let n=0;\n    if(oppo.atkStage>0)n+=1;\n    if(oppo.defStage>0)n+=1;\n    if(oppo.spkStage>0)n+=1;\n    if(oppo.spfStage>0)n+=1;\n    if(oppo.spdStage>0)n+=1;\n    if(n>0&&self.consumeBuff($Y,count=$A)==$A){\n        let x=randRange(1,n);\n        if(oppo.atkStage>0){if(x==1)self.atkStage=oppo.atkStage;x-=1;}\n        if(oppo.defStage>0){if(x==1)self.defStage=oppo.defStage;x-=1;}\n        if(oppo.spkStage>0){if(x==1)self.spkStage=oppo.spkStage;x-=1;}\n        if(oppo.spfStage>0){if(x==1)self.spfStage=oppo.spfStage;x-=1;}\n        if(oppo.spdStage>0){if(x==1)self.spdStage=oppo.spdStage;x-=1;}\n    }\n}"
         }
+      ],
+      "conditions": [
+        "对手具有X印记",
+        "消耗自身Y印记A个"
       ]
     }
   ],
@@ -71474,7 +71484,7 @@
           "args": {
             "X": "buff:03458",
             "N": "buff:03457",
-            "A": "1"
+            "M": "1"
           }
         }
       ],
