@@ -39015,7 +39015,7 @@
     },
     {
       "key": "cfg500_on_weather_change_restore_hp_pct",
-      "name": "环境变成X时恢复N%最大体力",
+      "name": "恢复自身最大体力N%",
       "group": "weather-change",
       "params": [
         {
@@ -39035,6 +39035,9 @@
           "args": {},
           "code": "if(eventWeatherChange.after==$X){self.hp += self.mhp*$N/100;}"
         }
+      ],
+      "conditions": [
+        "环境变为X"
       ]
     }
   ],
