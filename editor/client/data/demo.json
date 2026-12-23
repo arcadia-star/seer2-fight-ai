@@ -30751,6 +30751,104 @@
       "conditions": [
         "对手具有X印记"
       ]
+    },
+    {
+      "key": "cfg500_v24_peacock_ignore_defense",
+      "name": "无视对手双防强化",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "oppoDefStage"
+          },
+          "code": "changeAttr(ngt,0,condition=()=>self.hasBuff($X));"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "oppoSpfStage"
+          },
+          "code": "changeAttr(ngt,0,condition=()=>self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v24_peacock_accuracy",
+      "name": "命中率增加N%",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "accuracyRate"
+          },
+          "code": "changeAttr(add,$N,condition=()=>self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v24_peacock_heal",
+      "name": "恢复自身最大体力N%，额外效果为M%",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.hp+=self.mhp*$N/100*(self.hasBuff($X)?$M/100:1);"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记时额外效果生效"
+      ]
     }
   ],
   "buffEffects": [
@@ -37512,6 +37610,70 @@
           "code": "changeAttr(addPct,$N,condition=()=>buff.round==1);"
         }
       ]
+    },
+    {
+      "key": "cfg500_v24_fire_shield",
+      "name": "自身受到火系攻击伤害减少50%",
+      "group": "damage-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(subPct,50,condition=()=>currentAction.petType==petType:4);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v24_no_attack_boost",
+      "name": "自身无法获得双攻强化",
+      "group": "state-change-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "atk",
+            "op": "add",
+            "phase": "before"
+          },
+          "code": "changeAttr(final,0);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "spk",
+            "op": "add",
+            "phase": "before"
+          },
+          "code": "changeAttr(final,0);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v24_peacock_damage",
+      "name": "自身受到伤害减少17.8%",
+      "group": "damage-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(subPct,17.8);"
+        }
+      ]
     }
   ],
   "emblemEffects": [
@@ -40696,6 +40858,33 @@
       ],
       "conditions": [
         "下只精灵编号A且最高M级"
+      ]
+    },
+    {
+      "key": "cfg500_v24_peacock_rage",
+      "name": "每回合减少对手N点怒气",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0&&self.hasBuff($X)){oppo.anger-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
       ]
     }
   ],
@@ -45868,6 +46057,143 @@
             "reason": "any"
           },
           "code": "if(eventBuff.id==buff:03387&&!self.hasBuff(buff:03388)&&self.buff(buff:03387).count>=11){if(self.attachBuff(buff:03388)>0){self.consumeBuff(buff:03387,count=11);}}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v24_peacock_trigger",
+      "name": "对手具有强化时获得N印记",
+      "group": "state-change-attribute",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "atk",
+            "op": "add",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "atk",
+            "op": "set",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "def",
+            "op": "add",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "def",
+            "op": "set",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "spk",
+            "op": "add",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "spk",
+            "op": "set",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "spf",
+            "op": "add",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "spf",
+            "op": "set",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "spd",
+            "op": "add",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "oppo",
+            "attr": "spd",
+            "op": "set",
+            "phase": "after"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onRoundStart",
+          "args": {},
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "in",
+            "reason": "any"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
+        },
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "oppo",
+            "when": "in",
+            "reason": "any"
+          },
+          "code": "if(self.alive>0&&!self.hasBuff($X)&&(oppo.atkStage>0||oppo.defStage>0||oppo.spkStage>0||oppo.spfStage>0||oppo.spdStage>0)){self.attachBuff($X);}"
         }
       ]
     }
@@ -69457,8 +69783,10 @@
       "tips": "使自身获得抑火屏障",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03269"
+          }
         }
       ],
       "reviewed": false
@@ -76811,8 +77139,10 @@
       "tips": "使对手获得厌战",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:03422"
+          }
         }
       ],
       "reviewed": false
@@ -76837,8 +77167,11 @@
       "tips": "具有开屏时恢复自身15点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_self_rage_restore",
+          "args": {
+            "X": "buff:03423",
+            "N": "15"
+          }
         }
       ],
       "reviewed": false
@@ -76849,8 +77182,17 @@
       "tips": "强化自身物防1级 具有开屏时额外强化自身特防1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_physical_defense_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "self_has_buff_self_special_defense_up",
+          "args": {
+            "X": "buff:03423",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -76861,8 +77203,14 @@
       "tips": "必中 具有开屏时无视对手双防强化",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "cfg500_v24_peacock_ignore_defense",
+          "args": {
+            "X": "buff:03423"
+          }
         }
       ],
       "reviewed": false
@@ -76873,8 +77221,17 @@
       "tips": "【30】使对手睡眠 具有开屏时命中率增加25%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:00006"
+          }
+        },
+        {
+          "effect": "cfg500_v24_peacock_accuracy",
+          "args": {
+            "X": "buff:03423",
+            "N": "25"
+          }
         }
       ],
       "reviewed": false
@@ -76897,8 +77254,12 @@
       "tips": "恢复自身最大体力的17% 具有开屏时效果1.75倍",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v24_peacock_heal",
+          "args": {
+            "X": "buff:03423",
+            "N": "17",
+            "M": "175"
+          }
         }
       ],
       "reviewed": false
@@ -76928,8 +77289,16 @@
       "tips": "使对手获得厌战 恢复自身5点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:03422"
+          }
+        },
+        {
+          "effect": "self_rage_restore",
+          "args": {
+            "N": "5"
+          }
         }
       ],
       "reviewed": false
@@ -76940,8 +77309,11 @@
       "tips": "具有开屏时连击4次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_multi_hit",
+          "args": {
+            "X": "buff:03423",
+            "N": "4"
+          }
         }
       ],
       "reviewed": false
@@ -77090,8 +77462,10 @@
       "tips": "使自身获得抑火屏障",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03269"
+          }
         }
       ],
       "reviewed": false
@@ -101289,6 +101663,42 @@
         }
       ],
       "reviewed": false
+    },
+    {
+      "key": "buff:03269",
+      "name": "抑火屏障",
+      "tips": "受到火系伤害减半",
+      "effects": [
+        {
+          "effect": "cfg500_v24_fire_shield",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03422",
+      "name": "厌战",
+      "tips": "无法获得双攻强化",
+      "effects": [
+        {
+          "effect": "cfg500_v24_no_attack_boost",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03423",
+      "name": "开屏",
+      "tips": "实际受到伤害降低17.8%",
+      "effects": [
+        {
+          "effect": "cfg500_v24_peacock_damage",
+          "args": {}
+        }
+      ],
+      "reviewed": false
     }
   ],
   "emblems": [
@@ -103472,8 +103882,11 @@
       "tips": "具有开屏时减少对手5点怒气",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v24_peacock_rage",
+          "args": {
+            "X": "buff:03423",
+            "N": "5"
+          }
         }
       ],
       "reviewed": false
@@ -107062,8 +107475,10 @@
       "tips": "对手具有强化时使自身获得开屏",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v24_peacock_trigger",
+          "args": {
+            "X": "buff:03423"
+          }
         }
       ],
       "reviewed": false

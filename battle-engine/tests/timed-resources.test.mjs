@@ -34,3 +34,15 @@ e.debugAttachBuff(pet(e,2).pid,3235,{round:1,value:100});cast(e,13222,100,false)
 console.log('✓ 愤怒铁甲首次Miss不获得、已有时Miss获得、25/层125上限、回复90上限');
 e=cfg([12589]);e.debugSetHp(pet(e).pid,5000);cast(e,12589);assert.ok(mark(e,3351,2));assert.equal(pet(e).hp,5000);cast(e,12589);assert.equal(pet(e).hp,5050);
 console.log('✓ 强力流血已存在时才额外恢复50点');
+const fireId=10022;
+function fireShieldMatch(shield,attack){const t=cfg([11369,11931],1,42,[attack]);if(shield)t.debugAttachBuff(pet(t).pid,3269);t.debugSetAnger(pet(t,2).pid,100);t.debugAttachBuff(pet(t,2).pid,3666,{round:1});t.submitRoundActions({type:'pass'},{type:'skill',skillId:attack});return t.getViewState().turnRecords.find(x=>x.skill===attack).attackDamage;}
+assert.ok(Math.abs(fireShieldMatch(true,fireId)-fireShieldMatch(false,fireId)*0.5)<=1);
+assert.equal(fireShieldMatch(true,10001),fireShieldMatch(false,10001));
+for(const id of [11369,11931]){const t=cfg([id]);cast(t,id);assert.equal(mark(t,3269).round,4);for(let i=0;i<4;i++)pass(t);assert.equal(mark(t,3269),undefined);}
+console.log('✓ 抑火屏障仅火系攻击伤害减半，两技能共有5回合');
+const rightCast=(t,id)=>{t.debugSetAnger(pet(t,2).pid,100);t.submitRoundActions({type:'pass'},{type:'skill',skillId:id});};
+for(const [id,attr,expected] of [[10020,'atkStage',0],[10120,'spkStage',0],[10069,'defStage',1]]){e=cfg([11910,11919],1,42,[id]);cast(e,11910);assert.equal(mark(e,3422,2).round,2);rightCast(e,id);assert.equal(pet(e,2)[attr],expected);pass(e);assert.equal(mark(e,3422,2),undefined);rightCast(e,id);assert.equal(pet(e,2)[attr],expected+1);}
+e=cfg([11919]);cast(e,11919);assert.ok(mark(e,3422,2));
+console.log('✓ 厌战双攻强化受阻，不阻挡防御强化或弱化，3回合期限');
+e=new BattleEngine({configStore:w.configStore,compiled:w.compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:30,mhp:10000,hp:10000,skillIds:[11912,11913,11914,11915,11917,11920],featureId:1141,emblems:[300141]}]},rightTeam:{pets:[{monsterId:6,level:30,mhp:10000,hp:10000,skillIds:[10069],featureId:0,emblems:[]}]}});assert.equal(mark(e,3423),undefined);rightCast(e,10069);assert.ok(mark(e,3423));const hpBefore=pet(e).hp;assert.equal(loss(e),164);assert.equal(pet(e).hp,hpBefore-164);pet(e,2).defStage=0;pass(e);assert.ok(mark(e,3423));cast(e,11913);assert.equal(pet(e).defStage,1);assert.equal(pet(e).spfStage,1);e.debugSetHp(pet(e).pid,5000);cast(e,11917);assert.equal(pet(e).hp,7975);const comboFixture=cfg([11920,11915]);comboFixture.debugAttachBuff(pet(comboFixture).pid,3423);assert.equal(comboFixture.getViewState().teams[0].active.skills.find(x=>x.id===11920).attrs.combo.value,4);assert.equal(comboFixture.getViewState().teams[0].active.skills.find(x=>x.id===11915).attrs.accuracyRate.value,55);e.debugSetAnger(pet(e,2).pid,40);const otherAnger=pet(e,2).anger;pass(e);assert.equal(pet(e,2).anger,Math.min(100,otherAnger+15-5));
+console.log('✓ 开屏在对手强化时立即获得，保留并减伤17.8%，屏眼双防、高傲回复倍率、四连击与艳丽纹章');

@@ -56060,6 +56060,42 @@
       "countMerge": "add",
       "pointMerge": "add",
       "valueMerge": "set"
+    },
+    {
+      "id": 3269,
+      "name": "抑火屏障",
+      "elapse": 1,
+      "defaultRound": 5,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3422,
+      "name": "厌战",
+      "elapse": 1,
+      "defaultRound": 3,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3423,
+      "name": "开屏",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     }
   ],
   "characters": [
