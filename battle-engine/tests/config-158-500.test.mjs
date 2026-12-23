@@ -42,3 +42,38 @@ assert.equal(attrs(e,10984).accuracy.value,1);
 e.debugSetWeather(0);
 assert.equal(attrs(e,10984).accuracy.value,0);
 console.log('✓ 新增技能：满体力/严格阈值、实际连击值、天气实时属性均通过 WASM 引擎测试');
+// Third pass: real round resolution with existing buff metadata and conditional effects.
+e=match([11290,11295],205);
+let pet=e.getActivePet(1);
+e.debugSetHp(pet.pid,Math.floor(pet.mhp/3));
+e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11290},{type:'pass'});
+let regen=e.getViewState().teams[0].active.buffs.find(b=>b.id===3018);
+assert.ok(regen,'13%恢复应添加现有恢复印记');
+assert.equal(regen.value,Math.floor(pet.mhp*13/100));
+const beforeRound=regen.round;
+e.submitRoundActions({type:'skill',skillId:11295},{type:'pass'});
+regen=e.getViewState().teams[0].active.buffs.find(b=>b.id===3018);
+assert.equal(regen.round,beforeRound+1,'显式+2回合，回合末自然流逝1回合');
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:308,level:100,skillIds:[10050],emblems:[],featureId:1154}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}]}});
+let power=attrs(e,10050).power;
+assert.equal(power.value,power.base);
+e.debugAttachBuff(e.getActivePet(2).pid,3351,{round:4});
+power=attrs(e,10050).power;
+assert.equal(power.value,power.base+10);
+e.debugRemoveBuff(e.getActivePet(2).pid,3351);
+assert.equal(attrs(e,10050).power.value,power.base);
+const typed=monsterId=>new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:296,level:100,skillIds:[12059],emblems:[],featureId:0}]},
+ rightTeam:{pets:[{monsterId,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+power=attrs(typed(94),12059).power;assert.equal(power.value,power.base*2);
+power=attrs(typed(3),12059).power;assert.equal(power.value,power.base);
+e=new BattleEngine({configStore:store,compiled,seed:42,
+ leftTeam:{pets:[{monsterId:234,level:100,skillIds:[11457],emblems:[300115],featureId:0}]},
+ rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}]}});
+assert.equal(attrs(e,11457).accuracy.value,0);
+e.debugSetWeather(20003);assert.equal(attrs(e,11457).accuracy.value,1);
+e.debugSetWeather(0);assert.equal(attrs(e,11457).accuracy.value,0);
+console.log('✓ 第三轮：恢复印记点数与续时、强力流血特性、属性判断和天气纹章实时 WASM 结算');
