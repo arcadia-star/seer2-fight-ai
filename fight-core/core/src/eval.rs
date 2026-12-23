@@ -770,14 +770,35 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             };
             Value::Num(v as f64)
         }
+        Value::PetEntryRef(pid) => {
+            let Some(p) = engine.pet(*pid) else {
+                return Value::Num(0.0);
+            };
+            let v = match prop {
+                "hp" => p.entry.hp,
+                "anger" => p.entry.anger,
+                "atkStage" => p.entry.atk_stage,
+                "defStage" => p.entry.def_stage,
+                "spkStage" => p.entry.spk_stage,
+                "spfStage" => p.entry.spf_stage,
+                "spdStage" => p.entry.spd_stage,
+                "accuracyStage" => p.entry.accuracy_stage,
+                "evasionStage" => p.entry.evasion_stage,
+                _ => return Value::Null,
+            };
+            Value::Num(v as f64)
+        }
         Value::SkillViewRef { pid, skill_id } => {
             let cfg = engine.skill_cfg(*skill_id);
             match prop {
                 "id" => Value::Num(cfg.id as f64),
                 "name" => Value::Str(cfg.name),
-                "category" | "type1" | "enable" | "power" | "anger" | "combo" | "moveCount"
-                | "priority" | "critical" | "criticalRate" | "accuracy" | "accuracyRate"
-                | "ignoreShield" | "oppoDefStage" | "oppoSpfStage" | "typeRate" => {
+                "tags" => Value::Arr(cfg.tags.into_iter().map(Value::Str).collect()),
+                "category" | "type1" | "enable" | "power" | "anger" | "combo"
+                | "guaranteedCombo" | "moveCount" | "priority" | "critical" | "criticalRate"
+                | "criticalDamageRate" | "accuracy" | "accuracyRate" | "ignoreShield"
+                | "selfAtkStage" | "selfSpkStage" | "oppoDefStage" | "oppoSpfStage"
+                | "oppoEvasionRate" | "typeRate" | "attackMode" => {
                     let val = engine.read_or_settle_skill_attr(*pid, *skill_id, prop);
                     Value::Num(val as f64)
                 }
@@ -792,7 +813,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             match prop {
                 "id" => Value::Num(cfg.id as f64),
                 "name" => Value::Str(cfg.name),
-                "elapse" => Value::Num(cfg.elapse as f64),
+                "elapse" => Value::Num(live.map(|b| b.elapse).unwrap_or(cfg.elapse) as f64),
                 "defaultRound" => Value::Num(cfg.default_round as f64),
                 "maxCount" => Value::Num(live.map(|b| b.max_count).unwrap_or(cfg.max_count) as f64),
                 "maxPoint" => Value::Num(live.map(|b| b.max_point).unwrap_or(cfg.max_point) as f64),
@@ -811,6 +832,10 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                 "copyable" => Value::Num(
                     live.map(|b| b.copyable)
                         .unwrap_or_else(|| cfg.default_copyable()) as f64,
+                ),
+                "shield" => Value::Num(
+                    live.map(|b| b.shield)
+                        .unwrap_or_else(|| cfg.default_shield()) as f64,
                 ),
                 "round" => Value::Num(live.map(|b| b.round).unwrap_or(0) as f64),
                 "count" => Value::Num(live.map(|b| b.count).unwrap_or(0) as f64),
@@ -856,6 +881,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                 } else {
                     0.0
                 }),
+                "tags" => Value::Arr(cfg.tags.into_iter().map(Value::Str).collect()),
                 "vars" => Value::SkillVarsRef {
                     pid: *pid,
                     skill_id: *skill_id,
@@ -875,6 +901,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "polarity" => Value::Num(b.polarity as f64),
             "dispellable" => Value::Num(b.dispellable as f64),
             "copyable" => Value::Num(b.copyable as f64),
+            "shield" => Value::Num(b.shield as f64),
             "source" => Value::PetRef(b.source_pid),
             "maxCount" => {
                 if let Some(v) = b.snapshot_max_count {
@@ -959,6 +986,10 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "category" => Value::Num(es.category as f64),
             "petType" => Value::Num(es.pet_type as f64),
             "ultimate" => Value::Num(es.ultimate as f64),
+            "tags" => {
+                let tags = engine.skill_cfg(es.id).tags;
+                Value::Arr(tags.into_iter().map(Value::Str).collect())
+            }
             _ => Value::Null,
         },
         Value::EventBuff(eb) => match prop {
@@ -979,9 +1010,11 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "abnormal" => Value::Num(eb.abnormal as f64),
             "negative" => Value::Num(eb.negative as f64),
             "sideEffect" => Value::Num(eb.side_effect as f64),
+            "elapse" => Value::Num(eb.elapse as f64),
             "polarity" => Value::Num(eb.polarity as f64),
             "dispellable" => Value::Num(eb.dispellable as f64),
             "copyable" => Value::Num(eb.copyable as f64),
+            "shield" => Value::Num(eb.shield as f64),
             _ => Value::Null,
         },
         Value::EventDamage(ed) => match prop {
@@ -999,6 +1032,9 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "petTypes" => Value::Arr(ed.pet_types.iter().map(|t| Value::Num(*t as f64)).collect()),
             "critical" => Value::Num(ed.critical as f64),
             "ignoreShield" => Value::Num(ed.ignore_shield as f64),
+            "piercedShield" => Value::Num(ed.pierced_shield as f64),
+            "typeRate" => Value::Num(ed.type_rate as f64),
+            "shieldBlocked" => Value::Num(ed.shield_blocked as f64),
             "reflected" => Value::Num(ed.reflected as f64),
             "split" => Value::Num(ed.split as f64),
             "sideEffect" => Value::Num(ed.side_effect as f64),
@@ -1010,6 +1046,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             _ => Value::Null,
         },
         Value::EventStateChange(sc) => match prop {
+            "attr" => Value::Str(sc.attr.clone()),
             "before" => Value::Num(sc.before as f64),
             "sourcePid" => Value::Num(sc.source_pid as f64),
             "amount" => Value::Num(sc.amount as f64),
@@ -1018,6 +1055,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             _ => Value::Null,
         },
         Value::EventPetChange(pc) => match prop {
+            "prev" => pc.prev_pid.map(Value::PetRef).unwrap_or(Value::Null),
             "next" => pc.next_pid.map(Value::PetRef).unwrap_or(Value::Null),
             "reason" => Value::Str(pc.reason.clone()),
             _ => Value::Null,
@@ -1047,11 +1085,16 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                         .unwrap_or(ac.default_combo);
                     Value::Num(c as f64)
                 }
+                "tags" => {
+                    let tags = engine.skill_cfg(ac.id).tags;
+                    Value::Arr(tags.into_iter().map(Value::Str).collect())
+                }
                 _ => Value::Null,
             },
             None => match prop {
                 "user" => Value::Null,
                 "id" | "category" | "petType" | "ultimate" | "combo" => Value::Num(0.0),
+                "tags" => Value::Arr(Vec::new()),
                 _ => Value::Null,
             },
         },
@@ -1177,6 +1220,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "critical" => Value::Num(r.critical as f64),
             "damage" => Value::Num(r.damage as f64),
             "blocked" => Value::Num(r.blocked as f64),
+            "shieldBlocked" => Value::Num(r.shield_blocked as f64),
             _ => Value::Null,
         },
         Value::SourceEntry(s) => match prop {
@@ -1241,6 +1285,8 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
         Value::MonsterCfg(m) => match prop {
             "id" => Value::Num(m.id as f64),
             "name" => Value::Str(m.name.clone()),
+            "numbersId" => Value::Num(m.numbers_id as f64),
+            "starLv" => Value::Num(m.star_lv as f64),
             "evolveFrom" => Value::Num(m.evolve_from as f64),
             "type1" => Value::Num(m.type1 as f64),
             "type2" => Value::Num(m.type2 as f64),
@@ -1266,6 +1312,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "accuracy" => Value::Num(s.accuracy as f64),
             "critical" => Value::Num(s.critical as f64),
             "priority" => Value::Num(s.priority as f64),
+            "tags" => Value::Arr(s.tags.iter().cloned().map(Value::Str).collect()),
             _ => Value::Null,
         },
         Value::BuffCfg(b) => match prop {
@@ -1285,6 +1332,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                 .map(|v| Value::Num(v as f64))
                 .unwrap_or(Value::Null),
             "copyable" => b.copyable.map(|v| Value::Num(v as f64)).unwrap_or(Value::Null),
+            "shield" => b.shield.map(|v| Value::Num(v as f64)).unwrap_or(Value::Null),
             _ => Value::Null,
         },
         Value::CharacterCfg(c) => match prop {
@@ -1327,6 +1375,7 @@ fn get_turn_record_field(r: &crate::model::TurnRecord, prop: &str) -> Value {
         "combo" => Value::Num(r.combo as f64),
         "critical" => Value::Num(r.critical as f64),
         "typeRate" => Value::Num(r.type_rate as f64),
+        "angerCost" => Value::Num(r.anger_cost as f64),
         _ => Value::Null,
     }
 }
@@ -1348,6 +1397,7 @@ fn get_move_record_field(r: &crate::model::MoveRecord, prop: &str) -> Value {
         "combo" => Value::Num(r.combo as f64),
         "critical" => Value::Num(r.critical as f64),
         "typeRate" => Value::Num(r.type_rate as f64),
+        "angerCost" => Value::Num(r.anger_cost as f64),
         _ => Value::Null,
     }
 }
@@ -1355,7 +1405,7 @@ fn get_move_record_field(r: &crate::model::MoveRecord, prop: &str) -> Value {
 fn get_pet_member(engine: &mut BattleEngine, pid: i32, prop: &str) -> Value {
     match prop {
         "atk" | "def" | "spk" | "spf" | "spd" | "evasionRate" | "immuneSideEffect"
-        | "canSwitch" | "level" | "height" | "weight" => {
+        | "canSwitch" | "canChangeWeather" | "featureEnabled" | "level" | "height" | "weight" => {
             return Value::Num(engine.read_pet_attr(pid, prop).value as f64);
         }
         _ => {}
@@ -1374,6 +1424,7 @@ fn get_pet_member(engine: &mut BattleEngine, pid: i32, prop: &str) -> Value {
         "selectedSkillId" => Value::Num(p.selected_skill_id as f64),
         "selectedTargetPid" => Value::Num(p.selected_target_pid as f64),
         "init" => Value::PetInitRef(pid),
+        "entry" => Value::PetEntryRef(pid),
         "emblems" => Value::Arr(p.emblems.iter().map(|e| Value::Num(*e as f64)).collect()),
         "vars" => Value::PetVarsRef { pid },
         "skills" => Value::Arr(
@@ -1680,6 +1731,41 @@ fn eval_method_call(
             }
             _ => Value::Null,
         },
+        Value::SkillCfg(s) => match method {
+            "hasTag" => {
+                let tag = args.pos.first().and_then(|v| v.as_str()).unwrap_or("");
+                Value::Bool(!tag.is_empty() && s.tags.iter().any(|t| t == tag))
+            }
+            _ => Value::Null,
+        },
+        Value::SkillViewRef { skill_id, .. } | Value::SkillCtx { skill_id, .. } => match method {
+            "hasTag" => {
+                let tag = args.pos.first().and_then(|v| v.as_str()).unwrap_or("");
+                let cfg = engine.skill_cfg(*skill_id);
+                Value::Bool(!tag.is_empty() && cfg.tags.iter().any(|t| t == tag))
+            }
+            _ => Value::Null,
+        },
+        Value::EventSkill(es) => match method {
+            "hasTag" => {
+                let tag = args.pos.first().and_then(|v| v.as_str()).unwrap_or("");
+                let cfg = engine.skill_cfg(es.id);
+                Value::Bool(!tag.is_empty() && cfg.tags.iter().any(|t| t == tag))
+            }
+            _ => Value::Null,
+        },
+        Value::CurrentAction => match method {
+            "hasTag" => {
+                let tag = args.pos.first().and_then(|v| v.as_str()).unwrap_or("");
+                let has = engine
+                    .current_action
+                    .as_ref()
+                    .map(|ac| engine.skill_cfg(ac.id).tags.iter().any(|t| t == tag))
+                    .unwrap_or(false);
+                Value::Bool(!tag.is_empty() && has)
+            }
+            _ => Value::Null,
+        },
         Value::Arr(arr) => match method {
             "includes" => {
                 let target = args.pos.first().cloned().unwrap_or(Value::Null);
@@ -1800,6 +1886,11 @@ fn eval_global_call(
             };
             let critical = get_i("critical");
             let ignore_shield = get_i("ignoreShield");
+            let type_rate = args
+                .named
+                .get("typeRate")
+                .or_else(|| obj_opt.and_then(|m| m.get("typeRate")))
+                .map(|v| v.as_i32());
             let reflected = get_i("reflected");
             let split = get_i("split");
             let side_effect = get_i("sideEffect");
@@ -1807,7 +1898,7 @@ fn eval_global_call(
             if side_effect > 0 && engine.is_immune_side_effect(frame.block_env.self_pid) {
                 return Value::Num(0.0);
             }
-            let lost = engine.deal_hurt(
+            let lost = engine.deal_hurt_ext(
                 src_pid,
                 tgt_pid,
                 amount,
@@ -1820,6 +1911,7 @@ fn eval_global_call(
                 split,
                 side_effect,
                 non_lethal,
+                type_rate,
             );
             Value::Num(lost as f64)
         }

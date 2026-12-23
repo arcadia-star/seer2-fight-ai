@@ -16,7 +16,7 @@ const labels=(code,hookCode)=>complete(code,hookCode).map(item=>item.label);
 const check=(code,hook='onSkillDefault')=>validateBlock(ws,null,createBlock({
   hook, code, args: hook === 'onSkillDefault' ? { target: 'this', when: 'hit' } : hook === 'onTurnStart' ? { target: 'self' } : hook === 'onDamageAttr' ? { target: 'self', direction: 'taken', channel: 'any', stage: 'calculate' } : {},
 }));
-const recordKeys=['round','turn','movePid','enemyPid','skill','selectedSkill','category','attackDamage','damage','hit','combo','critical','typeRate'];
+const recordKeys=['round','turn','movePid','enemyPid','skill','selectedSkill','category','attackDamage','damage','hit','combo','critical','typeRate','angerCost'];
 assert.deepEqual(TURN_RECORD_FIELDS.map(field=>field.key),recordKeys);
 assert.deepEqual(APPEARED_RECORD_FIELDS.map(field=>[field.key,field.type]),[['round','i32'],['pid','i32']]);
 assert.ok(APPEARED_RECORD_FIELDS.every(field=>!field.operators));
@@ -94,8 +94,8 @@ assert.ok(labels('const record = arena.turnRecords[0]; record.skill == ').every(
 assert.deepEqual(new Set(labels('const record = arena.turnRecords[0]; record.category == ')),
   new Set([1, 2, 4, 80, 81].map(category => `skillCategory:${category}`)));
 assert.ok(labels('const source = arena.sourceStack[0]; source.buff == ').every(label=>label.startsWith('buff:')));
-assert.deepEqual(HURT_EVENT_FIELDS.map(field=>field.key),['targetPid','sourcePid','sourceBuffId','channel','category','petTypes','critical','damage','blocked']);
-assert.deepEqual(new Set(labels('eventDamage.','onDamageAttr')),new Set(['sourcePid','targetPid','sourceBuffId','channel','category','petTypes','critical','ignoreShield','reflected','split','sideEffect','nonLethal','baseDamage','rawDamage','damage','actualDamage']));
+assert.deepEqual(HURT_EVENT_FIELDS.map(field=>field.key),['targetPid','sourcePid','sourceBuffId','channel','category','petTypes','critical','damage','blocked','shieldBlocked']);
+assert.deepEqual(new Set(labels('eventDamage.','onDamageAttr')),new Set(['sourcePid','targetPid','sourceBuffId','channel','category','petTypes','critical','ignoreShield','piercedShield','typeRate','reflected','split','sideEffect','nonLethal','baseDamage','rawDamage','shieldBlocked','damage','actualDamage']));
 for(const operator of ['=','+=','-='])assert.ok(check(`eventDamage.rawDamage ${operator} 10;`,'onDamageAttr').some(item=>item.message.includes('只读')));
 assert.ok(check('const event = eventDamage; event.rawDamage = 10;','onDamageAttr').some(item=>item.message.includes('只读')));
 assert.ok(check('eventDamage.targetPid = 1;','onDamageAttr').some(item=>item.message.includes('只读')));
@@ -263,15 +263,22 @@ assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { ta
 assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'dealt', channel: 'any', stage: 'after' }, code: 'dealHurt(self, self, 10, fixed, split = 1);' })).some(i => i.severity === 'error'), 'dealHurt(split = 1) forbidden outside stage = split');
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'calculate' }, code: 'changeAttr(add, 10);' })), []);
 assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'calculate' }, code: 'self.hp -= 10;' })).some(i => i.severity === 'error'), 'direct state write still forbidden in stage = calculate');
-assert.deepEqual(new Set(labels('eventStateChange.', 'onStateChange')), new Set(['before', 'sourcePid', 'amount', 'sideEffect', 'transferred']));
-assert.deepEqual(new Set(labels('eventBuff.', 'onBuffChange')), new Set(['id', 'targetPid', 'sourcePid', 'beforeRound', 'beforeCount', 'beforePoint', 'beforeValue', 'round', 'count', 'point', 'value', 'maxCount', 'maxPoint', 'polarity', 'dispellable', 'copyable', 'reason', 'abnormal', 'negative', 'sideEffect']));
+assert.deepEqual(new Set(labels('eventStateChange.', 'onStateChange')), new Set(['attr', 'before', 'sourcePid', 'amount', 'sideEffect', 'transferred']));
+assert.deepEqual(new Set(labels('eventPetChange.', 'onPetChange')), new Set(['prev', 'next', 'reason']));
+assert.deepEqual(new Set(labels('eventBuff.', 'onBuffChange')), new Set(['id', 'targetPid', 'sourcePid', 'beforeRound', 'beforeCount', 'beforePoint', 'beforeValue', 'round', 'count', 'point', 'value', 'maxCount', 'maxPoint', 'elapse', 'polarity', 'dispellable', 'copyable', 'shield', 'reason', 'abnormal', 'negative', 'sideEffect']));
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: { target: 'selfTeam', attr: 'atk', phase: 'modify' }, code: 'if (eventTarget.pid != self.pid) { changeAttr(add, 40); }' })), [], 'selfTeam + eventTarget valid in onPetAttr');
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetChange', args: { target: 'oppoTeam', when: 'out', reason: 'faint' }, code: 'self.attachBuff(buff:03001, count = 1);' })), [], 'oppoTeam valid in onPetChange');
 assert.ok(validateBlock(ws, null, createBlock({ hook: 'onGameStart', args: {}, code: 'const p = eventTarget.pid;' })).some(i => i.severity === 'error'), 'eventTarget blocked in non-targeted onGameStart');
-// system:401 deducts anger on switch out
+// Current system:401 transfers the surviving 80% to the next pet and clears departing rage.
 sysContext.self.anger = 35;
+sysContext.eventPetChange = { next: { anger: 10 }, reason: 'switch' };
 runSystem('system:401');
-assert.equal(sysContext.self.anger, 0, 'system:401 deducts anger on switch out');
+assert.equal(sysContext.self.anger, 0, 'system:401 clears anger on switch out');
+assert.equal(sysContext.eventPetChange.next.anger, 38, 'next pet inherits 80% of 35 rage');
+sysContext.self.anger = 35;
+sysContext.eventPetChange = { next: null, reason: 'faint' };
+runSystem('system:401');
+assert.equal(sysContext.self.anger, 0, 'no replacement still clears departing rage');
 // system:302 ignores non-damage HP loss, grants floor-compatible ratio for damage HP loss, and clamps overkill negative HP to 0
 sysContext.self.hp = 50; sysContext.eventStateChange.before = 100; sysContext.self.anger = 0;
 runSystem('system:302');

@@ -147,6 +147,7 @@ pub struct BuffInst {
     pub polarity: i32,
     pub dispellable: i32,
     pub copyable: i32,
+    pub shield: i32,
     pub source_pid: i32,
     pub round: i32,
     pub count: i32,
@@ -162,6 +163,19 @@ pub struct ItemInst {
     pub id: i32,
     pub name: String,
     pub count: i32,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct PetEntrySnapshot {
+    pub hp: i32,
+    pub anger: i32,
+    pub atk_stage: i32,
+    pub def_stage: i32,
+    pub spk_stage: i32,
+    pub spf_stage: i32,
+    pub spd_stage: i32,
+    pub accuracy_stage: i32,
+    pub evasion_stage: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -195,6 +209,23 @@ pub struct PetState {
     pub selected_skill_id: i32,
     pub selected_target_pid: i32,
     pub init: PetInit,
+    pub entry: PetEntrySnapshot,
+}
+
+impl PetState {
+    pub fn capture_entry_snapshot(&mut self) {
+        self.entry = PetEntrySnapshot {
+            hp: self.hp,
+            anger: self.anger,
+            atk_stage: self.atk_stage,
+            def_stage: self.def_stage,
+            spk_stage: self.spk_stage,
+            spf_stage: self.spf_stage,
+            spd_stage: self.spd_stage,
+            accuracy_stage: self.accuracy_stage,
+            evasion_stage: self.evasion_stage,
+        };
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -219,6 +250,7 @@ pub struct TurnRecord {
     pub combo: i32,
     pub critical: i32,
     pub type_rate: i32,
+    pub anger_cost: i32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -239,6 +271,7 @@ pub struct MoveRecord {
     pub combo: i32,
     pub critical: i32,
     pub type_rate: i32,
+    pub anger_cost: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -252,6 +285,7 @@ pub struct HurtRecord {
     pub critical: i32,
     pub damage: i32,
     pub blocked: i32,
+    pub shield_blocked: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -312,6 +346,7 @@ pub struct DamageItem {
     pub pet_types: Vec<i32>,
     pub critical: i32,
     pub ignore_shield: i32,
+    pub type_rate: i32,
     pub reflected: i32,
     pub split: i32,
     pub side_effect: i32,
@@ -346,9 +381,11 @@ pub struct EventBuffData {
     pub abnormal: i32,
     pub negative: i32,
     pub side_effect: i32,
+    pub elapse: i32,
     pub polarity: i32,
     pub dispellable: i32,
     pub copyable: i32,
+    pub shield: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -361,6 +398,9 @@ pub struct EventDamageData {
     pub pet_types: Vec<i32>,
     pub critical: i32,
     pub ignore_shield: i32,
+    pub pierced_shield: i32,
+    pub type_rate: i32,
+    pub shield_blocked: i32,
     pub reflected: i32,
     pub split: i32,
     pub side_effect: i32,
@@ -373,6 +413,7 @@ pub struct EventDamageData {
 
 #[derive(Debug, Clone)]
 pub struct EventStateChangeData {
+    pub attr: String,
     pub before: i32,
     pub source_pid: i32,
     pub amount: i32,
@@ -382,6 +423,7 @@ pub struct EventStateChangeData {
 
 #[derive(Debug, Clone)]
 pub struct EventPetChangeData {
+    pub prev_pid: Option<i32>,
     pub next_pid: Option<i32>,
     pub reason: String,
 }
@@ -401,6 +443,7 @@ pub struct BuffCtxData {
     pub polarity: i32,
     pub dispellable: i32,
     pub copyable: i32,
+    pub shield: i32,
     pub source_pid: i32,
     pub snapshot_max_count: Option<i32>,
     pub snapshot_max_point: Option<i32>,
@@ -701,7 +744,7 @@ pub struct AttrCalcResult {
 
 #[derive(Debug, Clone)]
 pub enum AttrCacheEntry {
-    Computing { initial: f64 },
+    Computing { current: f64 },
     Final(AttrCalcResult),
 }
 
@@ -820,6 +863,7 @@ pub enum Value {
     PetInitRef(i32),
     PetInitIvRef(i32),
     PetInitEvRef(i32),
+    PetEntryRef(i32),
     SkillViewRef { pid: i32, skill_id: i32 },
     BuffViewRef { pid: i32, buff_id: i32 },
     ItemViewRef { pid: i32, item_id: i32 },

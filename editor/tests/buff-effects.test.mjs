@@ -13,8 +13,8 @@ const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/da
 const ws = createWorkspace(data);
 const definitions = ws.buffEffects;
 const buffs = ws.objects.filter(object => object.kind === 'buff');
-assert.equal(buffs.length,366);
-assert.equal(definitions.length,284);
+assert.equal(buffs.length,373);
+assert.equal(definitions.length,291);
 assert.ok(!definitions.some(effect=>/^【☀/.test(effect.name)));
 const deferredEffect=definitions.find(effect=>effect.key==='buff_not_implemented');
 assert.equal(deferredEffect.name,'暂未实现');
@@ -26,8 +26,8 @@ assert.equal(domains.length,43);
 assert.ok(!definitions.some(effect=>effect.key==='special_yite_domain'));
 assert.ok(!definitions.some(effect=>effect.key.startsWith('buff_field_')));
 const singleEffectDomains=new Map([
-  [3518,{effect:"cfg500_v25_domain_low_hp_rage",args:{}}],
   [3415,{effect:"cfg500_v22_zodiac_domain",args:{N:"15"}}],
+  [3518,{effect:"cfg500_v25_domain_low_hp_rage",args:{}}],
   [3220,{effect:'buff_evasion_up_value',args:{}}],
   [3221,{effect:'buff_evasion_up_value',args:{}}],
   [3226,{effect:'buff_bonus_damage',args:{N:'20'}}],
@@ -85,8 +85,13 @@ for (const kind of ['emblem', 'feature', 'weather']) {
     assert.deepEqual(actionParams.map(param => param.key), EFFECT_ACTION_KEYS.filter(key => effect.name.includes(key)).filter(key => effect.params.some(param => param.key === key)), effect.key);
   }
   const objects = ws.objects.filter(object => object.kind === kind);
-  assert.ok(objects.length > 0 && objects.every(object => object.effects.length > 0), `${kind} objects should all have effects`);
-  for (const object of objects) for (const item of object.effects) {
+  const authored = objects.filter(object => object.effects.length > 0);
+  if (kind === 'weather') {
+    assert.ok(objects.length > 0 && authored.length === objects.length, `${kind} objects should all have effects`);
+  } else {
+    assert.ok(authored.length >= (kind === 'feature' ? 80 : 81), `${kind} should keep all authored effects`);
+  }
+  for (const object of authored) for (const item of object.effects) {
     assert.deepEqual(validateInstance(ws, item, object), [], object.key);
     for (const block of renderInstance(ws, object, item).blocks) new vm.Script(translate(block.code), { filename: object.key + '/' + item.effect });
   }

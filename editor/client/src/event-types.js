@@ -34,6 +34,13 @@ export const ATTR_PHASE_OPTIONS = [
   { key: 'clamp', label: '合法约束' },
 ];
 
+export const PET_ATTR_PHASE_OPTIONS = [
+  { key: 'init', label: '初始值' },
+  { key: 'modify', label: '普通修正' },
+  { key: 'post', label: '后置联动' },
+  { key: 'clamp', label: '合法约束' },
+];
+
 export const DAMAGE_ATTR_DEFAULTS = Object.freeze({
   direction: 'dealt',
   channel: 'any',
@@ -85,9 +92,13 @@ export const STATE_CHANGE_DEFAULTS = Object.freeze({
   phase: 'before',
 });
 
+export const STATE_ATTR_OPTIONS = Object.freeze([
+  'hp', 'anger', 'mhp', 'alive', 'atk', 'def', 'spk', 'spf', 'spd', 'hit', 'eva',
+]);
+
 export const STATE_CHANGE_OPTIONS = {
   target: ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any'],
-  attr: ['hp', 'anger', 'mhp', 'alive', 'atk', 'def', 'spk', 'spf', 'spd', 'hit', 'eva'],
+  attr: [...STATE_ATTR_OPTIONS, 'anyStage'],
   op: ['add', 'sub', 'set'],
   phase: [
     { key: 'before', label: '变更前修正' },
@@ -123,9 +134,11 @@ export const BUFF_CHANGE_OPTIONS = {
     { key: 'point', label: '点数' },
     { key: 'maxPoint', label: '点数上限' },
     { key: 'value', label: '数值' },
+    { key: 'elapse', label: '是否流逝' },
     { key: 'polarity', label: '性质' },
     { key: 'dispellable', label: '可驱散' },
     { key: 'copyable', label: '可复制' },
+    { key: 'shield', label: '是否护盾' },
   ],
   reason: [
     { key: 'round', label: '回合到期' },
@@ -170,7 +183,7 @@ export const HOOK_OPTIONS = Object.freeze({
   [STATE_CHANGE_HOOK]: STATE_CHANGE_OPTIONS,
   [BUFF_CHANGE_HOOK]: BUFF_CHANGE_OPTIONS,
   [PET_CHANGE_HOOK]: PET_CHANGE_OPTIONS,
-  [PET_ATTR_HOOK]: { phase: ATTR_PHASE_OPTIONS },
+  [PET_ATTR_HOOK]: { phase: PET_ATTR_PHASE_OPTIONS },
   [SKILL_ATTR_HOOK]: { phase: ATTR_PHASE_OPTIONS },
 });
 
@@ -188,7 +201,7 @@ export function resolveHookArgs(hook, args = {}) {
 
 export function buffChangeOptions(phase, key) {
   if (key === 'when') return phase === 'before' ? BUFF_CHANGE_BEFORE_WHENS : BUFF_CHANGE_AFTER_WHENS;
-  if (key === 'attr') return phase === 'before' ? ['blocked', 'round', 'count', 'maxCount', 'point', 'maxPoint', 'value', 'polarity', 'dispellable', 'copyable'] : ['none'];
+  if (key === 'attr') return phase === 'before' ? ['blocked', 'round', 'count', 'maxCount', 'point', 'maxPoint', 'value', 'elapse', 'polarity', 'dispellable', 'copyable', 'shield'] : ['none'];
   return null;
 }
 
@@ -237,17 +250,21 @@ export const EVENT_DAMAGE_FIELDS = [
   { key: 'petTypes', type: 'i32[]', optional: true, description: '伤害属性（attack 通道取技能属性）' },
   { key: 'critical', type: 'i32', description: '是否暴击（0 / 1）' },
   { key: 'ignoreShield', type: 'i32', description: '是否无视护盾（0 / 1）' },
+  { key: 'piercedShield', type: 'i32', description: '是否成功穿透对手护盾（ignoreShield > 0 且受击方持有护盾印记时为 1，默认 0）' },
+  { key: 'typeRate', type: 'i32', description: '属性克制百分比（attack 通道为生效克制系数，其他通道默认 100）' },
   { key: 'reflected', type: 'i32', description: '是否为反弹伤害（0 / 1）' },
   { key: 'split', type: 'i32', description: '是否为平分派生伤害（0 / 1）' },
   { key: 'sideEffect', type: 'i32', description: '是否为自身技能明确标记的负作用，默认 0' },
   { key: 'nonLethal', type: 'i32', description: '是否不致死（1 时保底留 1 点体力），默认 0' },
   { key: 'baseDamage', type: 'i32', description: '初始基值（attack 为攻防公式值，fixed / percent / pure 为 0）' },
   { key: 'rawDamage', type: 'i32', description: 'calculate 阶段算完的理论伤害（拦截阶段可读；calculate 中为 0）' },
+  { key: 'shieldBlocked', type: 'i32', description: 'shield 阶段护盾累计抵扣量（survive / apply / after 阶段可读；之前阶段为 0）' },
   { key: 'damage', type: 'i32', description: '拦截与保命阶段算完的最终伤害（apply / after 阶段可读；之前阶段为 0）' },
   { key: 'actualDamage', type: 'i32', description: 'apply 阶段实际扣血量（仅 stage = after 可读；此前阶段为 0）' },
 ];
 
 export const EVENT_STATE_CHANGE_FIELDS = [
+  { key: 'attr', type: 'StateAttr', description: '正在变更的状态属性名（hp / anger / mhp / alive / atk / def / spk / spf / spd / hit / eva）' },
   { key: 'before', type: 'i32', description: '变化前的状态值' },
   { key: 'sourcePid', type: 'i32', description: '发起本次状态变更的精灵 pid（无来源为 0）' },
   { key: 'amount', type: 'i32', description: '状态变化幅度（before 阶段为请求量；after 阶段为实际变化量：add/sub 为正数幅值，set 为 after - before）' },
@@ -269,9 +286,11 @@ export const EVENT_BUFF_FIELDS = [
   { key: 'value', type: 'i32', description: '当前数值（when = end 时为移除前快照）' },
   { key: 'maxCount', type: 'i32', description: '当前生效的最大个数 / 层数上限（0 表示无上限）' },
   { key: 'maxPoint', type: 'i32', description: '当前生效的最大点数上限（0 表示无上限）' },
+  { key: 'elapse', type: 'i32', description: '是否随回合流逝（0 永久，1 每回合 -1）' },
   { key: 'polarity', type: 'i32', description: '印记性质（1 增益，-1 减益，0 中性）' },
   { key: 'dispellable', type: 'i32', description: '是否可驱散（1 是，0 否）' },
   { key: 'copyable', type: 'i32', description: '是否可复制（1 是，0 否）' },
+  { key: 'shield', type: 'i32', description: '是否为护盾印记（1 是，0 否）' },
   { key: 'reason', type: 'BuffReason', description: '变化/消失原因：attach / refresh / consume / round / count / point / remove' },
   { key: 'abnormal', type: 'i32', description: '运行端判定的异常印记标记（buff 1~999），默认 0' },
   { key: 'negative', type: 'i32', description: '运行端判定的不良印记标记（buff 1000~1999），默认 0' },
@@ -285,6 +304,7 @@ export const ACTION_FIELDS = [
   { key: 'petType', type: 'number', enumType: 'petType', description: '技能属性，使用 petType:；无技能时为 0' },
   { key: 'ultimate', type: 'number', description: '是否为必杀或合体必杀，根据技能类别 80、81 得出' },
   { key: 'combo', type: 'number', description: '当前技能的实际连击数；判定前为配置连击数' },
+  { key: 'tags', type: 'string[]', description: '当前技能的静态标签列表' },
 ];
 
 export const ACTION_EVENT_FIELDS = [
@@ -294,6 +314,7 @@ export const ACTION_EVENT_FIELDS = [
 ];
 
 export const EVENT_PET_CHANGE_FIELDS = [
+  { key: 'prev', type: 'Pet', nullable: true, description: '刚被替换下场的上一只精灵（仅换入上场且存在原主战精灵时非 null，否则为 null）' },
   { key: 'next', type: 'Pet', nullable: true, description: '即将上场的下一只精灵（无替补或上场事件时为 null）' },
   { key: 'reason', type: 'PetChangeReason', description: '换场原因：switch / faint' },
 ];

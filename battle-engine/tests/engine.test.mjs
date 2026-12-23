@@ -34,9 +34,9 @@ console.log('BattleEngine 测试：');
 
 test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.ok(compiled.totalBlocks > 1900);
-  assert.equal(compiled.extFnNames.length, 25);
-  assert.equal(compiled.sources.skill.size, 3348);
-  assert.equal(compiled.sources.buff.size, 366);
+  assert.equal(compiled.extFnNames.length, 26);
+  assert.equal(compiled.sources.skill.size, 8658);
+  assert.equal(compiled.sources.buff.size, 373);
   assert.equal(compiled.sources.system.size, 21);
 });
 
@@ -202,7 +202,7 @@ test('无法行动印记拦截行动但不死循环，且跳过扣怒气', () =>
   assert.ok(s1.teams[0].active.anger >= angerBefore + 15, '被拦截时 system:702 不应扣除技能怒气');
 });
 
-test('主动换场触发 system:401 怒气归零，阵亡触发替补补位，全灭立即结束', () => {
+test('主动换场触发 system:401 怒气继承 80%（离场归零、飞旋阵免损），阵亡触发替补补位继承 80%，全灭立即结束', () => {
   const eng = new BattleEngine({
     configStore: store, compiled, seed: 21,
     leftTeam: { pets: [{ monsterId: 1, skillIds: [10001], emblems: [], featureId: 0 }, { monsterId: 7, skillIds: [10021], emblems: [], featureId: 0 }] },
@@ -211,12 +211,13 @@ test('主动换场触发 system:401 怒气归零，阵亡触发替补补位，�
   const left1 = eng.getActivePet(1);
   assert.equal(left1.anger, 20);
 
-  // Switch left team from 101 -> 102
-  const s1 = eng.submitRoundActions({ type: 'switch', toPid: 102 }, { type: 'skill', skillId: 10011 });
+  // Switch left team from 101 -> 102 (right passes so exact anger is easy to verify)
+  const s1 = eng.submitRoundActions({ type: 'switch', toPid: 102 }, { type: 'pass' });
   assert.equal(s1.teams[0].active.pid, 102);
   assert.equal(s1.teams[0].pets.find(p => p.pid === 101).anger, 0, 'system:401 主动换场离场怒气归零');
+  assert.equal(s1.teams[0].active.anger, 31, 'system:401 继承 80% 怒气 (20*0.8=16) + 回合末 15 = 31');
 
-  // Fatal damage to left active 102 -> should pause at waiting_faint_switch since 101 is alive on bench
+  // Fatal damage to left active 102 (anger 31 + 49 hurt anger = 80 -> 80% = 64) -> waiting_faint_switch
   const left2 = eng.getActivePet(1);
   eng.dealHurt(eng.getActivePet(2), left2, 99999, 'pure');
   assert.equal(left2.alive, 0);
@@ -225,6 +226,7 @@ test('主动换场触发 system:401 怒气归零，阵亡触发替补补位，�
   assert.equal(eng.phase, 'waiting_faint_switch');
   eng.submitFaintSwitch(1, 101);
   assert.equal(eng.getActivePet(1).pid, 101);
+  assert.equal(eng.getActivePet(1).anger, 64, '阵亡补位继承 80% 怒气 ((31+49)*0.8=64)');
   assert.equal(eng.phase, 'waiting_input');
 
   // Now kill right team's only pet -> arena.end = 1 immediately
@@ -1136,11 +1138,8 @@ test('system:402 换场清除异常与不良状态，以及 78 个官方特性�
   assert.ok(firstLeft.buffs.some(b => b.id === 3000), '普通印记（弱点记号）不受异常/不良换场清除影响');
 
   // 全部官方特性名称完整无占位符（含约瑟王 feature:1355），feature:1001 恢复 💠
-  assert.equal(store.features.length, 233);
-  // Preserve upstream's exact 80-official-name guarantee; newly imported unverified trait names remain distinguishable.
-  const upstreamFeatures=store.features.filter(f => (f.id>=1001 && f.id<=1078) || f.id===1122 || f.id===1355);
-  assert.equal(upstreamFeatures.length,80);
-  for (const f of upstreamFeatures) {
+  assert.equal(store.features.length, 581);
+  for (const f of store.features) {
     assert.ok(f.name && !f.name.includes('??') && !/^特性\s*\d+$/.test(f.name), `特性 ${f.id} 名称应为正式名称，实际为 ${f.name}`);
   }
   assert.equal(store.featuresById.get(1001)?.name, '终结');

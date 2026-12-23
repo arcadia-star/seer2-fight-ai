@@ -38,6 +38,8 @@ export type BuffMergeOp = 'set' | 'add' | 'nlt';
 export interface StaticMonster {
   id: number;
   name: string;
+  numbersId?: number;
+  starLv?: number;
   evolveFrom: number;
   type1: number;
   type2: number;
@@ -63,6 +65,7 @@ export interface StaticSkill {
   accuracy: number;
   critical: number;
   priority: number;
+  tags?: string[];
 }
 
 export interface StaticBuff {
@@ -79,6 +82,7 @@ export interface StaticBuff {
   polarity?: number | null; // null/省略表示系统默认；1 增益，-1 减益，0 中性
   dispellable?: number | null; // null/省略表示系统默认；1 是，0 否
   copyable?: number | null; // null/省略表示系统默认；1 是，0 否
+  shield?: number | null; // null/省略表示系统默认；1 是，0 否（ID 4000~4999 默认为 1）
 }
 
 export interface StaticCharacter {
@@ -136,7 +140,7 @@ export function normalizeStaticConfig(raw = {}) {
         }
       }
     }
-    return {
+    const row = {
       id,
       name: str(m?.name ?? m?.defName, ''),
       evolveFrom: rawFrom > 0 && rawFrom < id ? rawFrom : 0,
@@ -152,26 +156,47 @@ export function normalizeStaticConfig(raw = {}) {
       weight: int(m?.weight, 20),
       moveIds,
     };
+    const numbersId = int(m?.numbersId, 0);
+    if (numbersId > 0) row.numbersId = numbersId;
+    const starLv = int(m?.starLv, 0);
+    if (starLv > 0) row.starLv = starLv;
+    return row;
   }).filter((m) => m.id > 0).sort(byId);
 
-  const skills = (Array.isArray(src.skills) ? src.skills : []).map((s) => ({
-    id: int(s?.id, 0),
-    name: str(s?.name, ''),
-    category: int(s?.category, 1),
-    type1: int(s?.type1 ?? s?.petType ?? s?.type, 1),
-    power: int(s?.power, 0),
-    anger: int(s?.anger, 0),
-    combo: int(s?.combo, 1),
-    accuracy: int(s?.accuracy, 100),
-    critical: int(s?.critical, 5),
-    priority: int(s?.priority, 0),
-  })).filter((s) => s.id > 0).sort(byId);
+  const skills = (Array.isArray(src.skills) ? src.skills : []).map((s) => {
+    const row = {
+      id: int(s?.id, 0),
+      name: str(s?.name, ''),
+      category: int(s?.category, 1),
+      type1: int(s?.type1 ?? s?.petType ?? s?.type, 1),
+      power: int(s?.power, 0),
+      anger: int(s?.anger, 0),
+      combo: int(s?.combo, 1),
+      accuracy: int(s?.accuracy, 100),
+      critical: int(s?.critical, 5),
+      priority: int(s?.priority, 0),
+    };
+    if (Array.isArray(s?.tags)) {
+      const tags = [];
+      const seenTags = new Set();
+      for (const rawTag of s.tags) {
+        const tag = str(rawTag, '').trim();
+        if (tag && !seenTags.has(tag)) {
+          seenTags.add(tag);
+          tags.push(tag);
+        }
+      }
+      if (tags.length > 0) row.tags = tags;
+    }
+    return row;
+  }).filter((s) => s.id > 0).sort(byId);
 
   const buffs = (Array.isArray(src.buffs) ? src.buffs : []).map((b) => {
     const elapse = int(b?.elapse, 1) ? 1 : 0;
     const polarity = nullableEnum(b?.polarity, [-1, 0, 1]);
     const dispellable = nullableEnum(b?.dispellable, [0, 1]);
     const copyable = nullableEnum(b?.copyable, [0, 1]);
+    const shield = nullableEnum(b?.shield, [0, 1]);
     const row = {
       id: int(b?.id, 0),
       name: str(b?.name, ''),
@@ -187,6 +212,7 @@ export function normalizeStaticConfig(raw = {}) {
     if (polarity !== null) row.polarity = polarity;
     if (dispellable !== null) row.dispellable = dispellable;
     if (copyable !== null) row.copyable = copyable;
+    if (shield !== null) row.shield = shield;
     return row;
   }).filter((b) => b.id > 0).sort(byId);
 
@@ -230,7 +256,7 @@ const numericFields = {
   typeRates: ['rate'],
 };
 const optionalNumericFields = {
-  monsters: ['evolveFrom'],
+  monsters: ['evolveFrom', 'numbersId', 'starLv'],
   buffs: ['maxPoint'],
 };
 const optionalMergeFields = {
@@ -241,6 +267,7 @@ const optionalNullableEnumFields = {
     polarity: [-1, 0, 1],
     dispellable: [0, 1],
     copyable: [0, 1],
+    shield: [0, 1],
   },
 };
 
@@ -268,7 +295,9 @@ function parseStaticFile(text) {
         || Object.entries(optionalNullableEnumFields[key] || {}).some(([field, allowed]) =>
           row[field] !== undefined && row[field] !== null && (!Number.isInteger(row[field]) || !allowed.includes(row[field])))
         || (key === 'monsters' && (!Array.isArray(row.moveIds)
-          || !row.moveIds.every(id => Number.isInteger(id) && id > 0)))) {
+          || !row.moveIds.every(id => Number.isInteger(id) && id > 0)))
+        || (key === 'skills' && row.tags !== undefined && (!Array.isArray(row.tags)
+          || !row.tags.every(tag => typeof tag === 'string' && tag.trim().length > 0)))) {
         throw new Error(`${label}第 ${index + 1} 行缺少必要字段、标识无效或重复`);
       }
       seen.add(identity);

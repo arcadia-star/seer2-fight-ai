@@ -27,6 +27,10 @@ pub trait ConfigFallback: Send + Sync {
 pub struct MonsterCfg {
     pub id: i32,
     pub name: String,
+    #[serde(default)]
+    pub numbers_id: i32,
+    #[serde(default)]
+    pub star_lv: i32,
     pub evolve_from: i32,
     pub type1: i32,
     pub type2: i32,
@@ -63,6 +67,8 @@ pub struct SkillCfg {
     pub accuracy: i32,
     pub critical: i32,
     pub priority: i32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -88,6 +94,8 @@ pub struct BuffCfg {
     pub dispellable: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub copyable: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shield: Option<i32>,
 }
 
 impl BuffCfg {
@@ -97,18 +105,31 @@ impl BuffCfg {
     }
 
     pub fn default_dispellable(&self) -> i32 {
+        self.default_dispellable_for_elapse(self.elapse)
+    }
+
+    pub fn default_dispellable_for_elapse(&self, elapse: i32) -> i32 {
         self.dispellable
-            .unwrap_or(if self.elapse > 0 && self.id < 20000 { 1 } else { 0 })
+            .unwrap_or(if elapse > 0 && self.id < 20000 { 1 } else { 0 })
     }
 
     pub fn default_copyable(&self) -> i32 {
+        self.default_copyable_for_elapse(self.elapse)
+    }
+
+    pub fn default_copyable_for_elapse(&self, elapse: i32) -> i32 {
         self.copyable.unwrap_or(
-            if self.elapse > 0 && self.id >= 2000 && self.id < 20000 {
+            if elapse > 0 && self.id >= 2000 && self.id < 20000 {
                 1
             } else {
                 0
             },
         )
+    }
+
+    pub fn default_shield(&self) -> i32 {
+        self.shield
+            .unwrap_or(if (4000..=4999).contains(&self.id) { 1 } else { 0 })
     }
 }
 
@@ -176,6 +197,10 @@ pub struct RawStaticMonster {
     #[serde(default)]
     pub name: String,
     #[serde(default)]
+    pub numbers_id: i32,
+    #[serde(default)]
+    pub star_lv: i32,
+    #[serde(default)]
     pub evolve_from: i32,
     #[serde(default = "default_one")]
     pub type1: i32,
@@ -223,6 +248,8 @@ pub struct RawStaticSkill {
     pub critical: i32,
     #[serde(default)]
     pub priority: i32,
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -253,6 +280,8 @@ pub struct RawStaticBuff {
     pub dispellable: Option<i32>,
     #[serde(default)]
     pub copyable: Option<i32>,
+    #[serde(default)]
+    pub shield: Option<i32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -346,6 +375,8 @@ pub struct RawDemoMonster {
     pub id: i32,
     #[serde(default)]
     pub def_name: String,
+    #[serde(default)]
+    pub numbers_id: i32,
     #[serde(default)]
     pub move_ids: Vec<i32>,
     #[serde(default)]
@@ -495,11 +526,18 @@ impl DslConfigStore {
             } else {
                 0
             };
+            let numbers_id = if m.numbers_id > 0 {
+                m.numbers_id
+            } else {
+                dm.map(|d| d.numbers_id).unwrap_or(0)
+            };
             monsters_by_id.insert(
                 m.id,
                 MonsterCfg {
                     id: m.id,
                     name,
+                    numbers_id,
+                    star_lv: m.star_lv,
                     evolve_from,
                     type1: m.type1,
                     type2: m.type2,
@@ -553,6 +591,7 @@ impl DslConfigStore {
                     accuracy: s.accuracy,
                     critical: s.critical,
                     priority: s.priority,
+                    tags: s.tags.clone(),
                 },
             );
         }
@@ -575,6 +614,7 @@ impl DslConfigStore {
                 accuracy: 100,
                 critical: 5,
                 priority: 0,
+                tags: Vec::new(),
             });
         }
 
@@ -618,6 +658,7 @@ impl DslConfigStore {
                     polarity: b.polarity,
                     dispellable: b.dispellable,
                     copyable: b.copyable,
+                    shield: b.shield,
                 },
             );
         }
@@ -643,6 +684,7 @@ impl DslConfigStore {
                 polarity: None,
                 dispellable: None,
                 copyable: None,
+                shield: None,
             });
         }
 
@@ -886,6 +928,8 @@ impl DslConfigStore {
         MonsterCfg {
             id,
             name: format!("精灵{}", id),
+            numbers_id: 0,
+            star_lv: 0,
             evolve_from: 0,
             type1: 1,
             type2: 0,
@@ -928,6 +972,7 @@ impl DslConfigStore {
             accuracy: 100,
             critical: 5,
             priority: 0,
+            tags: Vec::new(),
         }
     }
 
@@ -957,6 +1002,7 @@ impl DslConfigStore {
             polarity: None,
             dispellable: None,
             copyable: None,
+            shield: None,
         }
     }
 

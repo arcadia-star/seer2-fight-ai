@@ -38,7 +38,7 @@ for (const [type, items] of [['petGender', PET_GENDERS], ['petType', PET_TYPES]]
 const instance = { effect: 'test_gender_power', args: { X: 'petSex:1', Y: '30' } };
 assert.deepEqual(validateInstance(ws, instance), []);
 assert.ok(validateInstance(ws, { ...instance, args: { ...instance.args, X: '3' } }).some((item) => item.severity === 'error'));
-assert.ok(validateInstance(ws, { effect: 'test_type_sure_hit', args: { X: 'petType:22', Y: 'petType:3', Z: 'petType:4', A: 'petType:5' } }).some((item) => item.severity === 'error'));
+assert.ok(validateInstance(ws, { effect: 'test_type_sure_hit', args: { X: 'petType:99', Y: 'petType:3', Z: 'petType:4', A: 'petType:5' } }).some((item) => item.severity === 'error'));
 const code = 'self.sex == ';
 const completions = getCompletions(ws, { hookCode: 'onSkillDefault', code, cursor: code.length }).items;
 assert.deepEqual(completions.map((item) => item.label), ['petSex:1', 'petSex:2']);
@@ -68,13 +68,15 @@ assert.equal(renderCodePreview(ws, literalCode), 'let sex = petSex:1;//petSex:1 
 assert.deepEqual(codeReferenceHints(ws, literalCode).map(item => item.label), ['petSex:1 雌性']);
 ws.functions.push(createFunction({ key: 'checkType', params: [{ key: 'type', type: 'petType' }] }));
 assert.deepEqual(checkCode('checkType(petType:21)'), []);
-assert.ok(checkCode('checkType(petType:22)').some((item) => item.message.includes('收到 petType:22')));
+assert.deepEqual(checkCode('checkType(petType:22)'), []);
+assert.deepEqual(checkCode('checkType(petType:23)'), []);
+assert.ok(checkCode('checkType(petType:24)').some((item) => item.message.includes('收到 petType:24')));
 assert.ok(checkCode('checkType(-1)').some((item) => item.message.includes('收到 -1')));
 assert.ok(checkCode('checkType(petSex:1)').some(item => item.message.includes('收到 petSex:1')));
 assert.deepEqual(checkCode('oppo.type1 == petType:5 || self.type2 === petType:11'), []);
-assert.ok(checkCode('oppo.type1 == petType:22').some(item => item.message.includes('未知的精灵属性')));
+assert.ok(checkCode('oppo.type1 == petType:24').some(item => item.message.includes('未知的精灵属性')));
 assert.ok(checkCode('oppo.type1 == petType:-1').some(item => item.message.includes('未知的精灵属性')));
-assert.deepEqual(checkCode('"petType:22"; /* petType:22 */ // petType:22'), []);
+assert.deepEqual(checkCode('"petType:24"; /* petType:24 */ // petType:24'), []);
 for (const code of ['oppo.type1 == ', 'self.type2 != petType:', 'const pet = oppo; pet.type1 === pe',
   'for (const pet of arena.fightingPets) { if (pet.type2 == pe']) {
   const items = getCompletions(ws, { hookCode: 'onSkillDefault', code, cursor: code.length }).items;
@@ -90,7 +92,7 @@ assert.equal(renderCodePreview(ws, 'checkType(\n  petType:5\n);'), 'checkType(\n
 const typeLiteralCode = 'let type = petType:5;\n"petType:11"; /* petType:14 */\n// petType:18';
 assert.equal(renderCodePreview(ws, typeLiteralCode), 'let type = petType:5;//petType:5 风\n"petType:11"; /* petType:14 */\n// petType:18');
 assert.deepEqual(codeReferenceHints(ws, typeLiteralCode).map(item => item.label), ['petType:5 风']);
-assert.deepEqual(codeReferenceHints(ws, 'xpetType:5 + petType:5more + petType:5:more + petType:22'), []);
+assert.deepEqual(codeReferenceHints(ws, 'xpetType:5 + petType:5more + petType:5:more + petType:24'), []);
 const prompt = buildAiPrompt({ promptTemplate: '{{effectsCatalog}}' }, ws, ws.objects[0]);
 const promptEffects = JSON.parse(prompt.slice(0, prompt.indexOf('\n\n只返回')));
 assert.deepEqual(promptEffects.find((effect) => effect.key === 'test_gender_power').params[0].options,
@@ -127,7 +129,7 @@ assert.equal(store.ui.defTab, 'enums');
 assert.equal(document.querySelectorAll('[data-view="effects"] [data-enum-tab]').length, 0);
 assert.deepEqual([...document.querySelectorAll('[aria-label="枚举常量"] .tab-label')].map(label => label.textContent),
   ['精灵属性', '精灵性别', '技能类别', '伤害类别']);
-assert.equal(rows().length, 21);
+assert.equal(rows().length, 23);
 assert.equal(rows()[0].cells[0].textContent, 'petType:1');
 assert.equal(view().querySelectorAll('input, select, textarea').length, 1, '常量页只允许搜索，不提供编辑控件');
 search('水|火');
@@ -196,7 +198,7 @@ modal = document.querySelector('.modal');
 assert.equal(modal.querySelectorAll('.search-select-input').length, 4);
 const typeInput = modal.querySelector('.search-select-input');
 typeInput.dispatchEvent(new window.Event('focus'));
-assert.equal(modal.querySelectorAll('.search-select-option').length, 21);
+assert.equal(modal.querySelectorAll('.search-select-option').length, 23);
 typeInput.value = '地面';
 typeInput.dispatchEvent(new window.Event('input', { bubbles: true }));
 assert.equal(modal.querySelector('.search-select-option').textContent, '地面（petType:9）');

@@ -2,9 +2,9 @@ import { maskNonCode, codeCalls } from './code-syntax.js';
 import { buffMethodArguments, changeStateMethodArguments } from './buff-arguments.js';
 import { BUILTIN_FUNCTIONS_TS } from './builtin-functions.js';
 import { variableContext } from './code-variables.js';
-import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, MOVE_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
-import { EVENT_GLOBALS, EXTRA_EVENT_TYPES, STATE_CHANGE_OPTIONS, eventGlobalAvailable } from './event-types.js';
-export { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_STATE_FIELDS, ARENA_FIELDS, SKILL_FIELDS, SKILL_METHOD, BUFF_FIELDS, BUFF_METHOD, ITEM_FIELDS, ITEM_METHOD, HURT_EVENT_FIELDS } from './battle-types.js';
+import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_ENTRY_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, MOVE_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
+import { EVENT_GLOBALS, EXTRA_EVENT_TYPES, STATE_ATTR_OPTIONS, STATE_CHANGE_OPTIONS, eventGlobalAvailable } from './event-types.js';
+export { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_ENTRY_FIELDS, PET_STATE_FIELDS, ARENA_FIELDS, SKILL_FIELDS, SKILL_METHOD, BUFF_FIELDS, BUFF_METHOD, ITEM_FIELDS, ITEM_METHOD, HURT_EVENT_FIELDS } from './battle-types.js';
 export function variableFunction(name, context, index) {
   const dot = name.lastIndexOf('.');
   const method = name.slice(dot + 1);
@@ -14,7 +14,8 @@ export function variableFunction(name, context, index) {
 }
 
 const operationNames = [['=', 'set'], ['+=', 'add'], ['-=', 'sub'], ['*=', 'mul']];
-const formatField = ({ key, description, type, operators, optional, nullable }) => {
+const formatField = ({ key, description, type, operators, optional, nullable, params, signature }) => {
+  if (params && signature) return `    readonly ${signature}; // ${description}`;
   const names = operationNames.filter(([operator]) => operators?.includes(operator)).map(([, name]) => name);
   const annotation = names.length ? `    #[op(${names.join(', ')})]\n` : '';
   return `${annotation}    ${names.length ? '' : 'readonly '}${key}${optional ? '?' : ''}: ${type.replace(/\bnumber\b/g, 'i32')}${nullable ? ' | null' : ''}; // ${description}`;
@@ -70,7 +71,11 @@ export interface PetInit {
 ${fieldDefinitions(PET_INIT_FIELDS)}
 }
 
-export type StateAttr = ${STATE_CHANGE_OPTIONS.attr.map(v => `'${v}'`).join(' | ')};
+export interface PetEntry {
+${fieldDefinitions(PET_ENTRY_FIELDS)}
+}
+
+export type StateAttr = ${STATE_ATTR_OPTIONS.map(v => `'${v}'`).join(' | ')};
 export type StateOp = ${STATE_CHANGE_OPTIONS.op.map(v => `'${v}'`).join(' | ')};
 
 export interface Pet {
@@ -144,7 +149,7 @@ export interface EventSkillContext {
 ${fieldDefinitions(variableFields('EventSkillContext'))}
 }
 
-${Object.entries(EXTRA_EVENT_TYPES).map(([type, fields]) => `export interface ${type} {\n${fieldDefinitions(fields)}\n}`).join('\n\n')}
+${Object.entries(EXTRA_EVENT_TYPES).map(([type, fields]) => `export interface ${type} {\n${fieldDefinitions(variableFields(type).length ? variableFields(type) : fields)}\n}`).join('\n\n')}
 
 ${EVENT_GLOBALS.map(def => `declare const ${def.key}: ${def.type}; // ${def.description}`).join('\n')}
 ${skillContext ? `
