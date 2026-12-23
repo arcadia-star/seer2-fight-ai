@@ -7,9 +7,9 @@ const raw = JSON.parse(rawText);
 
 const store = createStaticStore(raw);
 const stats = store.stats();
-assert.equal(stats.monsters, 160);
-assert.equal(stats.skills, 1100);
-assert.equal(stats.buffs, 238);
+assert.equal(stats.monsters, 467);
+assert.equal(stats.skills, 3348);
+assert.equal(stats.buffs, 252);
 assert.equal(stats.characters, 25);
 assert.equal(stats.items, 193);
 assert.equal(store.config.items[0].id, 700001);
