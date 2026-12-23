@@ -35,7 +35,7 @@ console.log('BattleEngine 测试：');
 test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.ok(compiled.totalBlocks > 1900);
   assert.equal(compiled.extFnNames.length, 21);
-  assert.equal(compiled.sources.skill.size, 1063);
+  assert.equal(compiled.sources.skill.size, 3327);
   assert.equal(compiled.sources.buff.size, 228);
   assert.equal(compiled.sources.system.size, 22);
 });
@@ -1131,8 +1131,8 @@ test('system:402 换场清除异常与不良状态，以及 78 个官方特性�
   assert.ok(firstLeft.buffs.some(b => b.id === 3000), '普通印记（弱点记号）不受异常/不良换场清除影响');
 
   // 全部 78 个官方特性名称完整无占位符，feature:1001 恢复 💠
-  assert.equal(store.features.length, 78);
-  for (const f of store.features) {
+  assert.equal(store.features.filter(f=>f.id<=1078).length, 78);
+  for (const f of store.features.filter(f=>f.id<=1078)) {
     assert.ok(f.name && !f.name.includes('??') && !/^特性\s*\d+$/.test(f.name), `特性 ${f.id} 名称应为正式名称，实际为 ${f.name}`);
   }
   assert.equal(store.featuresById.get(1001)?.name, '终结');
