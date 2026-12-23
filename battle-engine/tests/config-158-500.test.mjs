@@ -77,3 +77,39 @@ assert.equal(attrs(e,11457).accuracy.value,0);
 e.debugSetWeather(20003);assert.equal(attrs(e,11457).accuracy.value,1);
 e.debugSetWeather(0);assert.equal(attrs(e,11457).accuracy.value,0);
 console.log('✓ 第三轮：恢复印记点数与续时、强力流血特性、属性判断和天气纹章实时 WASM 结算');
+// Fourth round: families of numerical effects, not per-skill approximations.
+e=match([12459],382);
+pet=e.getActivePet(1);
+e.debugSetHp(pet.pid,200);
+power=attrs(e,12459).power;assert.equal(power.value,power.base*2);
+e.debugSetHp(pet.pid,201);
+power=attrs(e,12459).power;assert.equal(power.value,power.base);
+e=match([11986],298);
+pet=e.getActivePet(1);
+e.debugSetHp(pet.pid,200);
+e.debugSetHp(e.getActivePet(2).pid,220);
+power=attrs(e,11986).power;assert.equal(power.value,power.base*2,'<= precisely includes boundary');
+e.debugSetHp(e.getActivePet(2).pid,221);
+power=attrs(e,11986).power;assert.equal(power.value,power.base);
+e=match([11373],228);
+power=attrs(e,11373).power;assert.equal(power.value,power.base*2);
+e.debugSetAnger(e.getActivePet(1).pid,100);
+e.submitRoundActions({type:'skill',skillId:11373},{type:'pass'});
+power=attrs(e,11373).power;assert.equal(power.value,power.base,'after first real use no bonus');
+e=match([12267],365);
+let priority=attrs(e,12267).priority;
+assert.equal(priority.value,priority.base);
+e.debugSetWeather(20002);
+priority=attrs(e,12267).priority;assert.equal(priority.value,priority.base+1);
+e.debugSetWeather(0);assert.equal(attrs(e,12267).priority.value,priority.base);
+const sexMatch=sex=>new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:203,sex,level:100,skillIds:[11264,11265],emblems:[],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10009],emblems:[],featureId:0}]}});
+for(const sex of [1,2]){
+ const a=sexMatch(sex);
+ for(const [id,expected] of [[11264,sex===1?50:0],[11265,sex===2?50:0]]){
+  power=attrs(a,id).power;assert.equal(power.value,power.base+expected);
+ }
+}
+e=match([12678],334);
+e.debugSetAnger(e.getActivePet(1).pid,45);
+power=attrs(e,12678).power;assert.equal(power.value,power.base+45);
+console.log('✓ 第四轮：单双数、体力差边界、实际首次使用、雨天先制、实际性别与怒气属性通过 WASM 测试');
