@@ -46,3 +46,34 @@ e=cfg([11919]);cast(e,11919);assert.ok(mark(e,3422,2));
 console.log('✓ 厌战双攻强化受阻，不阻挡防御强化或弱化，3回合期限');
 e=new BattleEngine({configStore:w.configStore,compiled:w.compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:30,mhp:10000,hp:10000,skillIds:[11912,11913,11914,11915,11917,11920],featureId:1141,emblems:[300141]}]},rightTeam:{pets:[{monsterId:6,level:30,mhp:10000,hp:10000,skillIds:[10069],featureId:0,emblems:[]}]}});assert.equal(mark(e,3423),undefined);rightCast(e,10069);assert.ok(mark(e,3423));const hpBefore=pet(e).hp;assert.equal(loss(e),164);assert.equal(pet(e).hp,hpBefore-164);pet(e,2).defStage=0;pass(e);assert.ok(mark(e,3423));cast(e,11913);assert.equal(pet(e).defStage,1);assert.equal(pet(e).spfStage,1);e.debugSetHp(pet(e).pid,5000);cast(e,11917);assert.equal(pet(e).hp,7975);const comboFixture=cfg([11920,11915]);comboFixture.debugAttachBuff(pet(comboFixture).pid,3423);assert.equal(comboFixture.getViewState().teams[0].active.skills.find(x=>x.id===11920).attrs.combo.value,4);assert.equal(comboFixture.getViewState().teams[0].active.skills.find(x=>x.id===11915).attrs.accuracyRate.value,55);e.debugSetAnger(pet(e,2).pid,40);const otherAnger=pet(e,2).anger;pass(e);assert.equal(pet(e,2).anger,Math.min(100,otherAnger+15-5));
 console.log('✓ 开屏在对手强化时立即获得，保留并减伤17.8%，屏眼双防、高傲回复倍率、四连击与艳丽纹章');
+function emFixture(ids,emb,seed=42){return new BattleEngine({configStore:w.configStore,compiled:w.compiled,seed,leftTeam:{pets:[{monsterId:3,level:100,mhp:10000,hp:10000,skillIds:ids,featureId:0,emblems:emb},{monsterId:3,level:100,mhp:10000,hp:10000,skillIds:[10001],featureId:0,emblems:[]}]},rightTeam:{pets:[{monsterId:3,level:100,mhp:10000,hp:10000,skillIds:[10001],featureId:0,emblems:[]}]}});}
+const dealt=(t,amount=200,ch='attack',crit=0)=>{const before=pet(t,2).hp;t.dealHurt(pet(t),pet(t,2),amount,ch,{category:1,critical:crit});return before-pet(t,2).hp;};
+for(const [em,id] of [[300148,3469],[300150,3573],[300151,3668],[300152,3622],[300153,3681],[300149,3518]]){
+ const t=emFixture([10001],[em]);assert.ok(mark(t,id));e=t;
+ e.debugSetHp(pet(e).pid,5000);
+ if(id===3469)assert.equal(dealt(e,200,'fixed'),200);
+ if(id===3573)assert.equal(dealt(e,200,'attack',1),200);
+ if(id===3668)assert.equal(dealt(e),200);
+ if(id===3622)assert.equal(loss(e),200);
+ const evasion=e.getViewState().teams[0].active.stats.evasionRate?.value;
+ e.debugSetHp(pet(e).pid,4999);
+ if(id===3469)assert.equal(dealt(e,200,'fixed'),200);
+ if(id===3573){assert.equal(dealt(e,200,'attack',0),200);assert.equal(dealt(e,200,'attack',1),230);}
+ if(id===3668)assert.equal(dealt(e),230);
+ if(id===3622)assert.equal(loss(e),170);
+ if(id===3681)assert.equal(e.getViewState().teams[0].active.stats.evasionRate.value,evasion+15);
+ if(id===3518){e.debugSetAnger(pet(e).pid,30);pass(e);assert.equal(pet(e).anger,55);}
+ e.submitRoundActions({type:'switch',toPid:102},{type:'pass'});
+ if(id!==3518){assert.ok(mark(e,id));assert.ok(!e.getViewState().teams[0].pets.find(x=>x.pid===101).buffs.some(b=>b.id===id));}else assert.equal(mark(e,id),undefined);
+}
+console.log('✓ 六类领域严格50%以下效果，五种换场继承不复制，烈火领域未擅加继承');
+e=cfg([12252]);cast(e,12252);assert.equal(mark(e,3472).round,2);assert.equal(loss(e,1,250),100);assert.equal(loss(e,2,20),20);pass(e);assert.equal(loss(e,1,250),100);pass(e);assert.equal(mark(e,3472),undefined);assert.equal(loss(e,1,250),250);
+console.log('✓ 电光外衣限伤100，三回合到期，不提升低于上限的伤害');
+for(const [emb,markId,expected] of [[[],null,10000],[[],3301,9925],[[300121],3301,10000]]){const t=emFixture([11554],emb);if(markId)t.debugAttachBuff(pet(t).pid,markId);cast(t,11554);assert.equal(pet(t).hp,expected);if(markId){assert.ok(t.getViewState().turnRecords.find(x=>x.skill===11554).attackDamage>=0);}else assert.ok(pet(t,2).hp<=10000);}
+const noSteam=emFixture([11554],[]),withSteam=emFixture([11554],[300121]);for(const t of [noSteam,withSteam]){t.debugAttachBuff(pet(t).pid,3301);cast(t,11554);}assert.equal(pet(noSteam,2).hp,pet(withSteam,2).hp);
+console.log('✓ 蒸汽爆炸需档位，双方损失75，免爆只保护自身');
+const plainClaw=emFixture([12890],[]),emClaw=emFixture([12890],[300162]);for(const t of [plainClaw,emClaw]){t.debugSetHp(pet(t).pid,5000);cast(t,12890);}assert.equal(pet(emClaw).hp,pet(plainClaw).hp+15);assert.equal(pet(emClaw,2).hp,pet(plainClaw,2).hp-15);
+let pickedAttack=false;for(let seed=1;seed<30;seed++){const p=emFixture([12605],[],seed),q=emFixture([12605],[300196],seed);for(const t of [p,q]){t.debugSetHp(pet(t).pid,4000);cast(t,12605);}assert.equal(pet(q).hp,pet(p).hp);if(pet(p).atkStage<0){assert.equal(pet(q).atkStage,0);pickedAttack=true;break;}else for(const a of ['defStage','spkStage','spfStage','spdStage'])assert.equal(pet(q)[a],pet(p)[a]);}assert.ok(pickedAttack);
+console.log('✓ 钳刺只吸收实际15体力；自截再生纹章仅拦物攻随机弱化，不改变回复');
+const tideOff=emFixture([10001],[]),tideOn=emFixture([10001],[300148]);for(const t of [tideOff,tideOn]){t.debugSetHp(pet(t).pid,4999);cast(t,10001);}assert.equal(pet(tideOff,2).hp-pet(tideOn,2).hp,40,'潮汐领域须实际在普通攻击后产生40点固伤');
+assert.equal(10000-pet(noSteam,2).hp-noSteam.getViewState().turnRecords.find(x=>x.skill===11554).attackDamage,75,'档位给对手额外75点体力损失');

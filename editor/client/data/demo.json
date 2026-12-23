@@ -30849,6 +30849,22 @@
       "conditions": [
         "自身具有X印记时额外效果生效"
       ]
+    },
+    {
+      "key": "cfg500_v25_steam_explosion",
+      "name": "具有档位时双方失去75点体力，免爆纹章免疫自损",
+      "group": "skill-default-this",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff(buff:03301)||self.hasBuff(buff:03302)||self.hasBuff(buff:03303)){oppo.hp-=75;if(!self.hasEmblem(emblem:300121)){self.hp-=75;}}"
+        }
+      ]
     }
   ],
   "buffEffects": [
@@ -37674,6 +37690,105 @@
           "code": "changeAttr(subPct,17.8);"
         }
       ]
+    },
+    {
+      "key": "cfg500_v25_domain_low_hp_3469",
+      "name": "体力＜50%时附加40点固伤",
+      "group": "skill-default",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "hit"
+          },
+          "code": "if(isAttackCategory(currentAction.category)&&self.hp<self.mhp/2){dealHurt(self,oppo,40,fixed);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v25_domain_low_hp_3573",
+      "name": "体力＜50%时暴击伤害增加15%",
+      "group": "damage-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct,15,condition=()=>self.hp<self.mhp/2&&eventDamage.critical>0);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v25_domain_low_hp_3668",
+      "name": "体力＜50%时造成伤害提高15%",
+      "group": "damage-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct,15,condition=()=>self.hp<self.mhp/2);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v25_domain_low_hp_3622",
+      "name": "体力＜50%时受到伤害降低15%",
+      "group": "damage-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(subPct,15,condition=()=>self.hp<self.mhp/2);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v25_domain_low_hp_evasion",
+      "name": "体力＜50%时自身闪避率增加15%",
+      "group": "pet-attribute",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "evasionRate"
+          },
+          "code": "changeAttr(add,15,condition=()=>self.hp<self.mhp/2);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v25_domain_low_hp_rage",
+      "name": "体力＜50%时每回合恢复自身10点怒气",
+      "group": "round-end",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0&&self.hp<self.mhp/2){self.anger+=10;}"
+        }
+      ]
     }
   ],
   "emblemEffects": [
@@ -40885,6 +41000,63 @@
       ],
       "conditions": [
         "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v25_claw_drain",
+      "name": "指定技能吸收对手N点体力",
+      "group": "skill-default",
+      "params": [
+        {
+          "key": "X",
+          "type": "skill",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "hit"
+          },
+          "code": "if(currentAction.id==$X){const n=dealHurt(self,oppo,$N,fixed);self.hp+=n;}"
+        }
+      ],
+      "conditions": [
+        "使用X技能命中"
+      ]
+    },
+    {
+      "key": "cfg500_v25_regeneration_no_attack_down",
+      "name": "指定技能不弱化自身物攻",
+      "group": "state-change-attribute",
+      "params": [
+        {
+          "key": "X",
+          "type": "skill",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "atk",
+            "op": "sub",
+            "phase": "before"
+          },
+          "code": "changeAttr(final,0,condition=()=>currentAction.id==$X);"
+        }
+      ],
+      "conditions": [
+        "使用X技能"
       ]
     }
   ],
@@ -71978,7 +72150,7 @@
       "tips": "具有档位时使双方失去75点体力",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "cfg500_v25_steam_explosion",
           "args": {}
         }
       ],
@@ -81441,8 +81613,10 @@
       "tips": "使自身获得电光外衣",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03472"
+          }
         }
       ],
       "reviewed": false
@@ -101699,6 +101873,112 @@
         }
       ],
       "reviewed": false
+    },
+    {
+      "key": "buff:03469",
+      "name": "潮汐领域",
+      "tips": "体力＜50%时附加40点固伤 换场继承",
+      "effects": [
+        {
+          "effect": "cfg500_v25_domain_low_hp_3469",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v17_inherit_domain",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03573",
+      "name": "寒霜领域",
+      "tips": "体力＜50%时暴击伤害增加15% 换场继承",
+      "effects": [
+        {
+          "effect": "cfg500_v25_domain_low_hp_3573",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v17_inherit_domain",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03668",
+      "name": "沙漠领域",
+      "tips": "体力＜50%时造成伤害提高15% 换场继承",
+      "effects": [
+        {
+          "effect": "cfg500_v25_domain_low_hp_3668",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v17_inherit_domain",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03622",
+      "name": "地盾领域",
+      "tips": "体力＜50%时受到伤害降低15% 换场继承",
+      "effects": [
+        {
+          "effect": "cfg500_v25_domain_low_hp_3622",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v17_inherit_domain",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03681",
+      "name": "灵空领域",
+      "tips": "体力＜50%时闪避率提高15% 换场继承",
+      "effects": [
+        {
+          "effect": "cfg500_v25_domain_low_hp_evasion",
+          "args": {}
+        },
+        {
+          "effect": "cfg500_v17_inherit_domain",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03518",
+      "name": "烈火领域",
+      "tips": "体力＜50%时每回合恢复10点怒气",
+      "effects": [
+        {
+          "effect": "cfg500_v25_domain_low_hp_rage",
+          "args": {}
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03472",
+      "name": "电光外衣",
+      "tips": "受到伤害不超过100点",
+      "effects": [
+        {
+          "effect": "buff_hurt_cap",
+          "args": {
+            "N": "100"
+          }
+        }
+      ],
+      "reviewed": false
     }
   ],
   "emblems": [
@@ -103592,7 +103872,7 @@
       "tips": "免疫蒸汽爆炸的自损伤害",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
+          "effect": "emblem_marker_only",
           "args": {}
         }
       ],
@@ -103977,8 +104257,10 @@
       "tips": "使自身获得潮汐领域",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_domain_first_appearance",
+          "args": {
+            "N": "buff:03469"
+          }
         }
       ],
       "reviewed": false
@@ -103989,8 +104271,10 @@
       "tips": "使自身获得烈火领域",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_domain_first_appearance",
+          "args": {
+            "N": "buff:03518"
+          }
         }
       ],
       "reviewed": false
@@ -104001,8 +104285,10 @@
       "tips": "使自身获得寒霜领域",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_domain_first_appearance",
+          "args": {
+            "N": "buff:03573"
+          }
         }
       ],
       "reviewed": false
@@ -104013,8 +104299,10 @@
       "tips": "使自身获得沙漠领域",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_domain_first_appearance",
+          "args": {
+            "N": "buff:03668"
+          }
         }
       ],
       "reviewed": false
@@ -104025,8 +104313,10 @@
       "tips": "使自身获得地盾领域",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_domain_first_appearance",
+          "args": {
+            "N": "buff:03622"
+          }
         }
       ],
       "reviewed": false
@@ -104037,8 +104327,10 @@
       "tips": "使自身获得灵空领域",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_domain_first_appearance",
+          "args": {
+            "N": "buff:03681"
+          }
         }
       ],
       "reviewed": false
@@ -104169,8 +104461,11 @@
       "tips": "使钳刺吸收对手15点体力",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v25_claw_drain",
+          "args": {
+            "X": "skill:12890",
+            "N": "15"
+          }
         }
       ],
       "reviewed": false
@@ -104654,8 +104949,10 @@
       "tips": "使自截再生不会弱化自身物攻",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v25_regeneration_no_attack_down",
+          "args": {
+            "X": "skill:12605"
+          }
         }
       ],
       "reviewed": false
