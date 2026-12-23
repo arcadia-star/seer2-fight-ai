@@ -21,3 +21,17 @@ assert.equal(e.getActivePet(1).hp,hp+Math.floor(p.mhp/4));
 e=mk([10977]);p=e.getActivePet(1);e.debugSetAnger(p.pid,100);e.submitRoundActions({type:'skill',skillId:10977},{type:'pass'});
 assert.equal(e.getViewState().weather.id,20009);
 console.log('✓ 最新WASM真实回合：先制、连击、必中、印记属性、强化、恢复、天气结算');
+// Pure modifiers ported to the current engine: strict HP boundaries and live weather conditions.
+const fixture=(ids,monsterId)=>new BattleEngine({configStore,compiled,seed:42,leftTeam:{pets:[{monsterId,level:100,skillIds:ids,featureId:0,emblems:[]}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],featureId:0,emblems:[]}]}});
+e=fixture([10850,10856,10861],163);p=e.getActivePet(1);
+assert.equal(attrs(10850).power.value,attrs(10850).power.base*2);
+e.debugSetHp(p.pid,p.mhp-1);assert.equal(attrs(10850).power.value,attrs(10850).power.base);
+assert.equal(attrs(10856).critical.value,0);
+assert.equal(attrs(10861).power.value,attrs(10861).power.base*2);
+e.debugSetHp(p.pid,Math.ceil(p.mhp/2)-1);assert.equal(attrs(10861).power.value,attrs(10861).power.base);
+e.debugSetHp(p.pid,Math.ceil(p.mhp/4)-1);assert.equal(attrs(10856).critical.value,1);
+e=fixture([11053,10984],174);assert.equal(attrs(11053).power.value,attrs(11053).power.base);
+e.debugSetWeather(20003);assert.equal(attrs(11053).power.value,attrs(11053).power.base+30);
+e.debugSetWeather(20009);assert.equal(attrs(10984).accuracy.value,1);
+e.debugSetWeather(0);assert.equal(attrs(10984).accuracy.value,0);
+console.log('✓ 最新引擎属性条件：严格体力阈值、天气实时切换与清除');
