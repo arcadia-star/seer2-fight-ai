@@ -34,9 +34,9 @@ console.log('BattleEngine 测试：');
 
 test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.ok(compiled.totalBlocks > 1900);
-  assert.equal(compiled.extFnNames.length, 24);
+  assert.equal(compiled.extFnNames.length, 26);
   assert.equal(compiled.sources.skill.size, 8658);
-  assert.equal(compiled.sources.buff.size, 245);
+  assert.equal(compiled.sources.buff.size, 373);
   assert.equal(compiled.sources.system.size, 21);
 });
 

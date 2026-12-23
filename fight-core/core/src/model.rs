@@ -82,6 +82,8 @@ impl StatBlock {
 
 #[derive(Debug, Clone)]
 pub struct PetInit {
+    /// Legacy 0–31 potential, independent from six modern IV values.
+    pub potential: i32,
     pub hp: i32,
     pub mhp: i32,
     pub level: i32,

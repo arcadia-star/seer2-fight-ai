@@ -25,9 +25,9 @@ fn load_real_workspace() -> (Arc<DslConfigStore>, Arc<CompiledWorkspace>) {
 fn compiles_all_real_demo_json_and_runs_core_scenarios() {
     let (store, compiled) = load_real_workspace();
     assert!(compiled.total_blocks > 1900, "blocks={}", compiled.total_blocks);
-    assert_eq!(compiled.extended_functions.len(), 24);
+    assert_eq!(compiled.extended_functions.len(), 26);
     assert_eq!(compiled.skills.len(), 8658);
-    assert_eq!(compiled.buffs.len(), 245);
+    assert_eq!(compiled.buffs.len(), 373);
     assert_eq!(compiled.systems.len(), 21);
 
     // 1. Deterministic match + replay
@@ -988,7 +988,8 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
             },
             right_team: SideSetupInput {
                 pets: vec![PetSetupInput {
-                    monster_id: 3,
+                    // Neutral target avoids type-specific immunity in the enlarged random negative pool.
+                    monster_id: 10,
                     mhp: Some(1000),
                     hp: Some(1000),
                     normal_skill_ids: Some(vec![10001]),

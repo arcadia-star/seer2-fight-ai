@@ -35,6 +35,9 @@ const fixtures = [
     [10694, 'critical_self_rage_restore', '20', [], () => [['write', 'self', 'anger', 40]]],
     [10717, 'critical_buff_apply_opponent', 'buff:01001', [], () => [['attachPetBuff', 'oppo', 'buff:01001']]],
     [10726, 'critical_buff_apply_opponent', 'buff:01001', [], () => [['attachPetBuff', 'oppo', 'buff:01001']]],
+    [11109, 'critical_self_rage_restore', '15', [], () => [['write', 'self', 'anger', 35]]],
+    [11119, 'critical_self_rage_restore', '20', [], () => [['write', 'self', 'anger', 40]]],
+    [13226, 'critical_buff_apply_opponent', 'buff:00005', [], () => [['attachPetBuff', 'oppo', 'buff:00005']]],
     [12337, 'critical_self_hp_restore', '50', [{ effect: 'critical_rate_up', args: { N: '20' } }], hp => [['write', 'self', 'hp', hp + 50]]],
 ];
 const references = ws.objects.filter(object => object.effects.some(item => variants.some(([key]) => key === item.effect)));
@@ -73,4 +76,4 @@ for (const [id, effect, N, preceding, expected] of fixtures) {
     assert.ok(!/skill\.id|skill:\d+|let s\b/.test(preview), 'Preview removes branches belonging to other skills');
     assert.deepEqual(execute(99999, instance, 1, 100, false), expected(100), '二星词条不再绑定技能 ID');
 }
-console.log('✓ 本轮次暴击：5 个技能的暴击触发、引用顺序及裁剪预览通过');
+console.log('✓ 本轮次暴击：8 个技能的暴击触发、引用顺序及裁剪预览通过');
