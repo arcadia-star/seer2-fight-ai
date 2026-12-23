@@ -167,7 +167,7 @@ const dmgCtx = {
   currentAction: { id: 10001, category: 1, combo: 1 },
   self: {
     atk: 100, spk: 100, level: 100, type1: 1, type2: 0,
-    skill: () => ({ type1: 1, power: 100, oppoDefStage: 0, oppoSpfStage: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }),
+    skill: () => ({ type1: 1, typeRate: 100, power: 100, oppoDefStage: 0, oppoSpfStage: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }),
   },
   oppo: { def: 100, spf: 100, defStage: 0, spfStage: 0, type1: 2, type2: 0 },
   config: { typeRate: () => 100 },
@@ -184,7 +184,7 @@ let minHurt = null;
 vm.runInNewContext(dmgCode.replace(/\bskillCategory:(\d+)/g, '$1').replace(/\b(?:critical|ignoreShield)\s*=\s*/g, ''), {
   ...dmgCtx,
   arena: { currentTurnRecord: { combo: 2, typeRate: -1, critical: -1 } },
-  self: { ...dmgCtx.self, atk: 1, level: 1, skill: () => ({ type1: 1, power: 1, oppoDefStage: 0, oppoSpfStage: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }) },
+  self: { ...dmgCtx.self, atk: 1, level: 1, skill: () => ({ type1: 1, typeRate: 50, power: 1, oppoDefStage: 0, oppoSpfStage: 0, critical: -1, criticalRate: 0, ignoreShield: 0 }) },
   oppo: { ...dmgCtx.oppo, def: 99999 },
   config: { typeRate: () => 50 },
   dealHurt: (...args) => { minHurt = args; },
@@ -195,6 +195,7 @@ let immuneHurt = null;
 vm.runInNewContext(dmgCode.replace(/\bskillCategory:(\d+)/g, '$1').replace(/\b(?:critical|ignoreShield)\s*=\s*/g, ''), {
   ...dmgCtx,
   arena: { currentTurnRecord: { combo: 2, typeRate: -1, critical: -1 } },
+  self: { ...dmgCtx.self, skill: () => ({...dmgCtx.self.skill(), typeRate:0}) },
   config: { typeRate: () => 0 },
   dealHurt: (...args) => { immuneHurt = args; },
 });

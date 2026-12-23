@@ -1638,6 +1638,8 @@ impl BattleEngine {
                 AttrCacheEntry::Computing { initial } => AttrCalcResult {
                     value: initial.floor() as i32,
                     base: initial.floor() as i32,
+                    exact_value: *initial,
+                    exact_base: *initial,
                     modifiers: vec![],
                     has_pending_lazy: false,
                     pending_lazy: vec![],
@@ -1649,6 +1651,8 @@ impl BattleEngine {
             return AttrCalcResult {
                 value: 0,
                 base: 0,
+                exact_value: 0.0,
+                exact_base: 0.0,
                 modifiers: vec![],
                 has_pending_lazy: false,
                 pending_lazy: vec![],
@@ -1823,6 +1827,8 @@ impl BattleEngine {
         let res = AttrCalcResult {
             value: cur.floor() as i32,
             base: initial.floor() as i32,
+            exact_value: cur,
+            exact_base: initial,
             modifiers,
             has_pending_lazy: false,
             pending_lazy: vec![],
@@ -1848,6 +1854,8 @@ impl BattleEngine {
                     AttrCacheEntry::Computing { initial } => AttrCalcResult {
                         value: initial.floor() as i32,
                         base: initial.floor() as i32,
+                        exact_value: *initial,
+                        exact_base: *initial,
                         modifiers: vec![],
                         has_pending_lazy: false,
                         pending_lazy: vec![],
@@ -1863,6 +1871,8 @@ impl BattleEngine {
             return AttrCalcResult {
                 value: 0,
                 base: 0,
+                exact_value: 0.0,
+                exact_base: 0.0,
                 modifiers: vec![],
                 has_pending_lazy: false,
                 pending_lazy: vec![],
@@ -1893,6 +1903,12 @@ impl BattleEngine {
             initial = match attr {
                 "category" => cfg.category as f64,
                 "type1" => cfg.type1 as f64,
+                "typeRate" => {
+                    if let Some(p) = self.skill_attr_target_pid(pid, skill_id, attr).and_then(|t| self.pet(t)) {
+                        let r1 = self.type_rate(cfg.type1, p.type1) as f64;
+                        if p.type2 > 0 { r1 * self.type_rate(cfg.type1, p.type2) as f64 / 100.0 } else { r1 }
+                    } else { 100.0 }
+                },
                 _ => 0.0,
             };
         }
@@ -2177,6 +2193,8 @@ impl BattleEngine {
         let res = AttrCalcResult {
             value: cur.floor() as i32,
             base: initial.floor() as i32,
+            exact_value: cur,
+            exact_base: initial,
             modifiers,
             has_pending_lazy: !pending_lazy.is_empty(),
             pending_lazy,
@@ -2272,6 +2290,14 @@ impl BattleEngine {
         // Step 3: Invalidate cache & recompute pure read-only with settled results
         self.invalidate_attr_cache();
         self.read_skill_attr(pid, skill_id, attr, true)
+    }
+
+    pub fn read_or_settle_skill_attr_exact(&mut self, pid: i32, skill_id: i32, attr: &str) -> f64 {
+        if self.is_read_only() {
+            self.read_skill_attr(pid, skill_id, attr, false).exact_value
+        } else {
+            self.settle_skill_attr(pid, skill_id, attr).exact_value
+        }
     }
 
     pub fn read_or_settle_skill_attr(&mut self, pid: i32, skill_id: i32, attr: &str) -> i32 {
@@ -4829,6 +4855,15 @@ impl BattleEngine {
         out
     }
 
+    fn skill_attr_target_pid(&self, actor_pid: i32, skill_id: i32, attr: &str) -> Option<i32> {
+        if attr == "typeRate" && self.active_skill_for_action.as_ref().is_some_and(|s| s.pid == actor_pid && s.skill_id == skill_id) {
+            if let Some(pid) = self.current_action_event.as_ref().map(|e| e.target_pid).filter(|&pid| pid > 0 && self.pet(pid).is_some()) {
+                return Some(pid);
+            }
+        }
+        self.opponent_pid(actor_pid)
+    }
+
     fn collect_skill_attr_candidates(
         &self,
         actor_pid: i32,
@@ -4836,7 +4871,7 @@ impl BattleEngine {
         attr: &str,
         phase: &str,
     ) -> Vec<Candidate> {
-        let oppo_pid = self.opponent_pid(actor_pid);
+        let oppo_pid = self.skill_attr_target_pid(actor_pid, skill_id, attr);
         let mut out = Vec::new();
 
         for b in self.collect_system_blocks("onSkillAttr", |b| {

@@ -42,7 +42,7 @@ const EV_PRESETS = [
 ];
 
 const CORE_SKILL_ATTRS = ['power', 'anger', 'priority', 'combo', 'accuracyRate', 'criticalRate'];
-const EXTRA_SKILL_ATTRS = ['enable', 'accuracy', 'critical', 'ignoreShield', 'oppoDefStage', 'oppoSpfStage'];
+const EXTRA_SKILL_ATTRS = ['enable', 'accuracy', 'critical', 'ignoreShield', 'oppoDefStage', 'oppoSpfStage', 'typeRate'];
 const DISPLAY_PET_STATS = ['atk', 'def', 'spk', 'spf', 'spd', 'evasionRate'];
 
 const esc = (s) => String(s ?? '')
@@ -1086,7 +1086,7 @@ function renderModifierListItems(attrInfo) {
   const items = [];
   items.push(`
     <li class="breakdown-item base">
-      <span><span class="mod-op">base ${attrInfo.base}${attrInfo.suffix}</span></span>
+      <span><span class="mod-op">base ${attrInfo.exactBase ?? attrInfo.base}${attrInfo.suffix}</span></span>
       <span class="mod-source">初始基础值</span>
     </li>
   `);
@@ -1556,7 +1556,7 @@ function renderSkillCard(team, pet, sk, state) {
     ...CORE_SKILL_ATTRS,
     ...EXTRA_SKILL_ATTRS.filter(k => {
       const a = sk.attrs[k];
-      return a.modifiers.length > 0 || a.value !== a.base || a.hasPendingLazy;
+      return a.modifiers.length > 0 || (a.exactValue ?? a.value) !== (a.exactBase ?? a.base) || a.hasPendingLazy;
     }),
   ];
 
@@ -1620,13 +1620,13 @@ function renderSkillCard(team, pet, sk, state) {
       <div class="skill-attrs-bar">
         ${visibleAttrKeys.map(k => {
           const a = sk.attrs[k];
-          const changed = a.value !== a.base;
+          const changed = (a.exactValue ?? a.value) !== (a.exactBase ?? a.base);
           const isExp = manuallyExpandedAttr === k;
           const cls = `${isExp ? 'expanded' : ''} ${a.hasPendingLazy ? 'has-lazy' : changed ? 'changed' : ''}`;
           return `
             <span class="attr-chip ${cls}" data-expand-skill-attr="${team}:${sk.id}:${k}" title="点击查看 ${esc(a.label)} 完整计算明细">
               <span class="attr-chip-label">${esc(a.label)}</span>
-              <strong>${a.value}${a.suffix}</strong>
+              <strong>${a.exactValue ?? a.value}${a.suffix}</strong>
               ${a.hasPendingLazy ? '<span class="attr-chip-lazy-mark">?</span>' : ''}
             </span>
           `;
@@ -1639,7 +1639,7 @@ function renderSkillCard(team, pet, sk, state) {
             const a = sk.attrs[k];
             return `
               <div class="inline-mod-group">
-                <div class="inline-mod-group-title">${esc(a.label)}（当前 ${a.value}${a.suffix}${a.hasPendingLazy ? '，含未结算 Lazy' : ''}）</div>
+                <div class="inline-mod-group-title">${esc(a.label)}（当前 ${a.exactValue ?? a.value}${a.suffix}${a.hasPendingLazy ? '，含未结算 Lazy' : ''}）</div>
                 <ul class="breakdown-list">${renderModifierListItems(a)}</ul>
               </div>
             `;

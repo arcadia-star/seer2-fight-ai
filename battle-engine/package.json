@@ -7,6 +7,6 @@
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
     "dev": "node server/server.mjs",
-    "test": "node tests/engine.test.mjs && node tests/config-158-500.test.mjs && node tests/faint-events.test.mjs"
+    "test": "node tests/engine.test.mjs && node tests/config-158-500.test.mjs && node tests/faint-events.test.mjs && node tests/type-rate.test.mjs"
   }
 }

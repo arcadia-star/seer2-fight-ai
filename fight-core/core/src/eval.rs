@@ -741,6 +741,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             match prop {
                 "id" => Value::Num(cfg.id as f64),
                 "name" => Value::Str(cfg.name),
+                "typeRate" => Value::Num(engine.read_or_settle_skill_attr_exact(*pid, *skill_id, prop)),
                 "category" | "type1" | "enable" | "power" | "anger" | "combo" | "priority"
                 | "critical" | "criticalRate" | "accuracy" | "accuracyRate" | "ignoreShield"
                 | "oppoDefStage" | "oppoSpfStage" => {

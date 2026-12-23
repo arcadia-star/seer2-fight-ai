@@ -165,6 +165,7 @@ const SKILL_ATTR_RUNTIME_FIELDS = [
   { key: 'criticalRate', description: '暴击率；读取时触发 onSkillAttr(criticalRate)', type: 'i32' },
   { key: 'accuracy', description: '必中判定；读取时触发 onSkillAttr(accuracy)', type: 'i32' },
   { key: 'accuracyRate', description: '命中率；读取时触发 onSkillAttr(accuracyRate)', type: 'i32' },
+  { key: 'typeRate', description: '对实际目标的类型克制倍率百分比，保留小数（100 表示1倍）；读取时触发 onSkillAttr(typeRate)', type: 'number' },
   { key: 'ignoreShield', description: '是否无视护盾；读取时触发 onSkillAttr(ignoreShield)', type: 'i32' },
   { key: 'oppoDefStage', description: '结算所见对手物防等级；读取时触发 onSkillAttr(oppoDefStage)', type: 'i32' },
   { key: 'oppoSpfStage', description: '结算所见对手特防等级；读取时触发 onSkillAttr(oppoSpfStage)', type: 'i32' },

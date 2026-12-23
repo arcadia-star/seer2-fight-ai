@@ -602,6 +602,8 @@ pub struct SettledLazyRecord {
 pub struct AttrCalcResult {
     pub value: i32,
     pub base: i32,
+    pub exact_value: f64,
+    pub exact_base: f64,
     pub modifiers: Vec<AttrModifierRecord>,
     pub has_pending_lazy: bool,
     pub pending_lazy: Vec<PendingLazyEntry>,

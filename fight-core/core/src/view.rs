@@ -286,6 +286,10 @@ pub struct SkillAttrView {
     pub suffix: String,
     pub value: i32,
     pub base: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exact_value: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exact_base: Option<f64>,
     pub has_pending_lazy: bool,
     pub modifiers: Vec<AttrModifierRecord>,
 }
@@ -515,6 +519,7 @@ const SKILL_ATTR_META: &[(&str, &str, &str)] = &[
     ("criticalRate", "暴击率", "%"),
     ("critical", "必暴", ""),
     ("ignoreShield", "无视护盾", ""),
+    ("typeRate", "克制倍率", "%"),
     ("oppoDefStage", "对手物防级", ""),
     ("oppoSpfStage", "对手特防级", ""),
 ];
@@ -686,6 +691,8 @@ impl BattleEngine {
                     suffix: suffix.to_string(),
                     value: res.value,
                     base: res.base,
+                    exact_value: (key == "typeRate").then_some(res.exact_value),
+                    exact_base: (key == "typeRate").then_some(res.exact_base),
                     has_pending_lazy: res.has_pending_lazy,
                     modifiers: res.modifiers,
                 },
@@ -1024,10 +1031,10 @@ impl BattleEngine {
                 (self_atk, eff_def)
             };
 
-            let mut type_rate = self.type_rate(type1, oppo_type1) as f64;
-            if oppo_type2 > 0 {
-                type_rate = type_rate * (self.type_rate(type1, oppo_type2) as f64) / 100.0;
-            }
+            let type_rate = attrs.get("typeRate").and_then(|a| a.exact_value).unwrap_or_else(|| {
+                let r1 = self.type_rate(type1, oppo_type1) as f64;
+                if oppo_type2 > 0 { r1 * self.type_rate(type1, oppo_type2) as f64 / 100.0 } else { r1 }
+            });
             let stab_rate = if pet_type1 == type1 || pet_type2 == type1 {
                 150.0
             } else {

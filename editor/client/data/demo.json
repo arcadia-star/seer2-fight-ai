@@ -140,7 +140,8 @@
             "anger",
             "ignoreShield",
             "oppoDefStage",
-            "oppoSpfStage"
+            "oppoSpfStage",
+            "typeRate"
           ]
         },
         {
@@ -34338,6 +34339,28 @@
             "target": "self"
           },
           "code": "if(oppo!=null&&oppo.alive>0&&self.team!=oppo.team){oppo.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v13_ultimate_type_floor",
+      "name": "必杀技克制倍率不低于N%",
+      "group": "skill-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "typeRate"
+          },
+          "code": "changeAttr(nlt,$N,condition=()=>eventSkill.ultimate>0);"
         }
       ]
     }
@@ -93275,8 +93298,10 @@
       "tips": "必杀技的克制系数不低于1",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v13_ultimate_type_floor",
+          "args": {
+            "N": 100
+          }
         }
       ],
       "reviewed": false
@@ -108526,6 +108551,15 @@
             "phase": "init"
           },
           "code": "changeAttr(set, value = () => oppo.spfStage);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "typeRate",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value=()=>{if(oppo==null){return 100;} const r=config.typeRate(self.skill(eventSkill.id).type1,oppo.type1);return oppo.type2>0?r*config.typeRate(self.skill(eventSkill.id).type1,oppo.type2)/100:r;});"
         }
       ]
     },
@@ -108614,6 +108648,15 @@
             "phase": "clamp"
           },
           "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "typeRate",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt,0);"
         }
       ]
     },
@@ -108685,7 +108728,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = self.atk;\n    let defVal = effDef;\n    if (currentAction.category == skillCategory:2) {\n        atkVal = self.spk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (self.spk - effSpf > self.atk - effDef) {\n            atkVal = self.spk;\n            defVal = effSpf;\n        }\n    }\n    let typeRate = config.typeRate(s.type1, oppo.type1);\n    if (oppo.type2 > 0) {\n        typeRate = typeRate * config.typeRate(s.type1, oppo.type2) / 100;\n    }\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const base = (atkVal * s.power / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n    const record = arena.currentTurnRecord;\n    const combo = record != null && record.combo > 0 ? record.combo : currentAction.combo;\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        let hit = base * randRange(217, 255) / 255;\n        if (crit > 0 || (crit == 0 && rand100(critRate))) {\n            hit = hit * 2;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (record != null) {\n        record.typeRate = typeRate;\n        record.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield);\n    }\n}"
+          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = self.atk;\n    let defVal = effDef;\n    if (currentAction.category == skillCategory:2) {\n        atkVal = self.spk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (self.spk - effSpf > self.atk - effDef) {\n            atkVal = self.spk;\n            defVal = effSpf;\n        }\n    }\n    const typeRate = s.typeRate;\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const base = (atkVal * s.power / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n    const record = arena.currentTurnRecord;\n    const combo = record != null && record.combo > 0 ? record.combo : currentAction.combo;\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        let hit = base * randRange(217, 255) / 255;\n        if (crit > 0 || (crit == 0 && rand100(critRate))) {\n            hit = hit * 2;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (record != null) {\n        record.typeRate = typeRate;\n        record.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield);\n    }\n}"
         }
       ]
     },
