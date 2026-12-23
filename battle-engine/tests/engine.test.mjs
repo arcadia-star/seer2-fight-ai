@@ -36,7 +36,7 @@ test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.ok(compiled.totalBlocks > 1900);
   assert.equal(compiled.extFnNames.length, 23);
   assert.equal(compiled.sources.skill.size, 3327);
-  assert.equal(compiled.sources.buff.size, 257);
+  assert.equal(compiled.sources.buff.size, 270);
   assert.equal(compiled.sources.system.size, 22);
 });
 

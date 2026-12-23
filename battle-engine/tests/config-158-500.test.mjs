@@ -397,3 +397,66 @@ pet=e.getActivePet(1);e.debugSetHp(pet.pid,1);
 e.submitRoundActions({type:'pass'},{type:'skill',skillId:10001});
 assert.equal(e.getActivePet(1).alive,0,'大于等于最大体力+60的伤害不得保命');
 console.log('✓ 第八轮：哥布林致死保护上限外真实阵亡');
+// Ninth wave: explicitly provisional resource lifetime, real WASM cap and switch persistence.
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:219,level:100,skillIds:[11269,10001],emblems:[],featureId:0},{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);
+const flowCount=()=>e.getViewState().teams[0].active.buffs.find(b=>b.id===3238)?.count;
+const baseFlow=attrs(e,11269).power.base;
+e.debugAttachBuff(pet.pid,3238,{count:1});assert.equal(flowCount(),1);
+assert.equal(attrs(e,11269).power.value,baseFlow+30);
+e.debugAttachBuff(pet.pid,3238,{count:4});assert.equal(flowCount(),2);
+assert.equal(attrs(e,11269).power.value,baseFlow+60);
+e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(flowCount(),2);
+e.submitRoundActions({type:'switch',toPid:102},{type:'pass'});
+e.submitRoundActions({type:'switch',toPid:101},{type:'pass'});assert.equal(flowCount(),2);
+assert.equal(attrs(e,11269).power.value,baseFlow+60);
+// Resource preview must never consume; actual use alone removes exactly one shadow.
+e=match([12114],326);pet=e.getActivePet(1);e.debugAttachBuff(pet.pid,3457,{count:3});
+const shadowCount=()=>e.getViewState().teams[0].active.buffs.find(b=>b.id===3457)?.count||0;
+assert.equal(shadowCount(),3);
+for(let i=0;i<4;i++){attrs(e,12114);assert.equal(shadowCount(),3);}
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:12114},{type:'pass'});assert.equal(shadowCount(),2);
+e=match([12184,12185],339);pet=e.getActivePet(1);let foe9=e.getActivePet(2);
+e.debugAttachBuff(foe9.pid,3467,{count:1});
+const ringCount=()=>e.getViewState().teams[1].active.buffs.find(b=>b.id===3467)?.count;
+assert.equal(attrs(e,12185).power.value,attrs(e,12185).power.base+10);
+for(let i=0;i<7;i++)e.submitRoundActions({type:'pass'},{type:'pass'});
+assert.equal(ringCount(),6);assert.equal(attrs(e,12185).power.value,attrs(e,12185).power.base+60);
+// Count gain gives only real newly acquired value, not over-cap attempts.
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:326,level:100,skillIds:[10001],emblems:[],featureId:1166}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetHp(pet.pid,100);e.debugAttachBuff(pet.pid,3457,{count:3});
+assert.equal(e.getActivePet(1).hp,160);e.debugAttachBuff(pet.pid,3457,{count:8});
+assert.equal(e.getActivePet(1).hp,220);e.debugAttachBuff(pet.pid,3457,{count:1});assert.equal(e.getActivePet(1).hp,220);
+// No straw is an explicit zero resource, not absence of the skill effect.
+e=match([13257,13255],462);pet=e.getActivePet(1);let strawCount=()=>e.getViewState().teams[0].active.buffs.find(b=>b.id===3716)?.count||0;
+assert.equal(attrs(e,13257).power.value,attrs(e,13257).power.base+50);
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:13255},{type:'pass'});assert.equal(strawCount(),10);
+assert.equal(attrs(e,13257).power.value,attrs(e,13257).power.base);
+console.log('✓ 第九轮：资源跨换宠保留、能力叠层上限、UI预览不消费、实际消费、冰结环逐轮上限、影子满层回补、稻草零至十根');
+// Star growth +1 per round and on both switch edges, with a single threshold crossing heal.
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:414,level:100,skillIds:[12864,12865,12867,12870],emblems:[],featureId:1209},{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetHp(pet.pid,100);const maxStarHp=pet.mhp;
+e.debugAttachBuff(pet.pid,3632,{count:2});
+let starCount=()=>e.getViewState().teams[0].active.buffs.find(b=>b.id===3632)?.count;
+e.submitRoundActions({type:'switch',toPid:102},{type:'pass'});
+e.submitRoundActions({type:'switch',toPid:101},{type:'pass'});
+assert.equal(starCount(),5,'2 initial + out + in + active round end');
+e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(starCount(),6);assert.equal(attrs(e,12870).accuracy.value,1);
+e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(starCount(),7);
+assert.equal(e.getActivePet(1).hp,100+Math.floor(maxStarHp/4));
+e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(e.getActivePet(1).hp,100+Math.floor(maxStarHp/4),'cap must not repeatedly heal');
+// Direct resource transfer moves exactly one from the opponent into own stack.
+e=match([11652],258);pet=e.getActivePet(1);foe9=e.getActivePet(2);e.debugAttachBuff(foe9.pid,3341,{count:3});e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11652},{type:'pass'});
+assert.equal(e.getViewState().teams[1].active.buffs.find(b=>b.id===3341).count,2);
+assert.equal(e.getViewState().teams[0].active.buffs.find(b=>b.id===3342).count,1);
+console.log('✓ 第九轮补充：星斑换场两边增量并七颗只治疗一次，水蒸气转换精确消耗与生成');
+// Explicit emblem effect prevents the natural expiration only, without replacing base static duration.
+for(const hasEmblem of [false,true]){
+ const t=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:414,level:100,skillIds:[10001],emblems:hasEmblem?[300209]:[],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+ const p=t.getActivePet(1);t.debugAttachBuff(p.pid,3634,{round:3});
+ for(let j=0;j<5;j++)t.submitRoundActions({type:'pass'},{type:'pass'});
+ assert.equal(t.getViewState().teams[0].active.buffs.some(b=>b.id===3634),hasEmblem);
+ t.debugRemoveBuff(p.pid,3634);assert.ok(!t.getViewState().teams[0].active.buffs.some(b=>b.id===3634));
+}
+console.log('✓ 第九轮：星斑纹章只免星耀来袭自然流逝，未佩戴仍正常3回合');
