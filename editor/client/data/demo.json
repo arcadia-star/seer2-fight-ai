@@ -385,6 +385,20 @@
           ]
         }
       ]
+    },
+    {
+      "key": "onMoveStart",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo"
+          ]
+        }
+      ]
     }
   ],
   "functions": [
@@ -532,6 +546,39 @@
       "params": [
         {
           "key": "skillId",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "allowed": [
+        "onSkillDefault"
+      ]
+    },
+    {
+      "key": "beginMove",
+      "params": [
+        {
+          "key": "index",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "count",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "critical",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "power",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "typeRate",
           "type": "default",
           "options": []
         }
@@ -25855,6 +25902,27 @@
             "target": "this"
           },
           "code": "if(self.alive>0){self.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_noncrit_move_power",
+      "name": "未暴击时增加N点威力",
+      "group": "move-start-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onMoveStart",
+          "args": {
+            "target": "this"
+          },
+          "code": "if(eventMove.critical==0){eventMove.power += $N;}"
         }
       ]
     }
@@ -70600,8 +70668,10 @@
       "tips": "未暴击时增加35点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_noncrit_move_power",
+          "args": {
+            "N": "35"
+          }
         }
       ],
       "reviewed": false
@@ -70721,8 +70791,10 @@
       "tips": "未暴击时增加40点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_noncrit_move_power",
+          "args": {
+            "N": "40"
+          }
         }
       ],
       "reviewed": false
@@ -79254,8 +79326,10 @@
       "tips": "未暴击时增加45点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_noncrit_move_power",
+          "args": {
+            "N": "45"
+          }
         }
       ],
       "reviewed": false
@@ -87725,8 +87799,16 @@
       "tips": "暴击率增加35% 未暴击时增加30点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "critical_rate_up",
+          "args": {
+            "N": "35"
+          }
+        },
+        {
+          "effect": "cfg500_noncrit_move_power",
+          "args": {
+            "N": "30"
+          }
         }
       ],
       "reviewed": false
@@ -108728,7 +108810,7 @@
             "target": "self",
             "when": "hit"
           },
-          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = self.atk;\n    let defVal = effDef;\n    if (currentAction.category == skillCategory:2) {\n        atkVal = self.spk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (self.spk - effSpf > self.atk - effDef) {\n            atkVal = self.spk;\n            defVal = effSpf;\n        }\n    }\n    const typeRate = s.typeRate;\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const base = (atkVal * s.power / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n    const record = arena.currentTurnRecord;\n    const combo = record != null && record.combo > 0 ? record.combo : currentAction.combo;\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        let hit = base * randRange(217, 255) / 255;\n        if (crit > 0 || (crit == 0 && rand100(critRate))) {\n            hit = hit * 2;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (record != null) {\n        record.typeRate = typeRate;\n        record.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield);\n    }\n}"
+          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = self.atk;\n    let defVal = effDef;\n    if (currentAction.category == skillCategory:2) {\n        atkVal = self.spk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (self.spk - effSpf > self.atk - effDef) {\n            atkVal = self.spk;\n            defVal = effSpf;\n        }\n    }\n    const typeRate = s.typeRate;\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const turnPower = s.power;\n    const record = arena.currentTurnRecord;\n    const combo = record != null && record.combo > 0 ? record.combo : currentAction.combo;\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        const variance = randRange(217, 255);\n        const moveCrit = crit > 0 || (crit == 0 && rand100(critRate)) ? 1 : 0;\n        const movePower = beginMove(i + 1, combo, moveCrit, turnPower, typeRate);\n        const base = (atkVal * movePower / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n        let hit = base * variance / 255;\n        if (moveCrit > 0) {\n            hit = hit * 2;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (record != null) {\n        record.typeRate = typeRate;\n        record.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield);\n    }\n}"
         }
       ]
     },

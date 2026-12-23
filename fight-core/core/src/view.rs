@@ -1041,24 +1041,19 @@ impl BattleEngine {
                 100.0
             };
             let level_rate = self_level * 8.0 / 10.0 + 4.0;
-            let base = (atk_val * (power as f64) / def_val.max(1.0) + 2.0) * level_rate / 100.0
-                * stab_rate
-                / 100.0
-                * type_rate
-                / 100.0;
-
-            let per_hit = |mult: f64| -> f64 {
-                let v = base * mult;
-                if type_rate > 0.0 {
-                    v.max(1.0)
-                } else {
-                    v
+            let mut raw_min = 0.0;
+            let mut raw_max = 0.0;
+            let mut crit_raw_min = 0.0;
+            let mut crit_raw_max = 0.0;
+            for index in 1..=combo {
+                for critical in [0, 1] {
+                    let move_power = self.resolve_move_power(pid, oppo_pid, skill_id, index, combo, critical, power as f64, type_rate);
+                    let base = (atk_val * move_power / def_val.max(1.0) + 2.0) * level_rate / 100.0 * stab_rate / 100.0 * type_rate / 100.0;
+                    let per_hit = |mult: f64| -> f64 { let v = base * mult; if type_rate > 0.0 { v.max(1.0) } else { v } };
+                    if critical == 0 { raw_min += per_hit(217.0 / 255.0); raw_max += per_hit(1.0); }
+                    else { crit_raw_min += per_hit((217.0 / 255.0) * 2.0); crit_raw_max += per_hit(2.0); }
                 }
-            };
-            let raw_min = per_hit(217.0 / 255.0) * (combo as f64);
-            let raw_max = per_hit(1.0) * (combo as f64);
-            let crit_raw_min = per_hit((217.0 / 255.0) * 2.0) * (combo as f64);
-            let crit_raw_max = per_hit(2.0) * (combo as f64);
+            }
 
             let hurt_cat = if category == 80 || category == 81 {
                 3

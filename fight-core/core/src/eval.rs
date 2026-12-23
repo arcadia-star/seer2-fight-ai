@@ -285,6 +285,7 @@ fn eval_ident(name: &str, frame: &EvalFrame<'_>) -> Value {
             .clone()
             .map(Value::EventDamage)
             .unwrap_or(Value::Null),
+        "eventMove" => env.event_move.clone().map(Value::EventMove).unwrap_or(Value::Null),
         "eventFaint" => env.event_faint.clone().map(Value::EventFaint).unwrap_or(Value::Null),
         "eventStateChange" => env
             .event_state_change
@@ -538,6 +539,14 @@ fn eval_assign(
                 return Value::Null;
             }
             match obj {
+                Value::EventMove(ev) => {
+                    if prop == "power" {
+                        let v = apply_compound_num(engine.move_power(&ev), op, rhs.as_f64());
+                        engine.set_move_power(&ev, v);
+                        return Value::Num(v);
+                    }
+                    rhs
+                }
                 Value::EventFaint(ev) => {
                     if prop == "reviveHp" && matches!(op, AssignOp::Assign) {
                         engine.request_faint_revival(ev.target_pid, rhs.as_f64());
@@ -950,6 +959,17 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "baseDamage" => Value::Num(ed.base_damage as f64),
             "rawDamage" => Value::Num(ed.raw_damage as f64),
             "damage" => Value::Num(ed.damage as f64),
+            _ => Value::Null,
+        },
+        Value::EventMove(ev) => match prop {
+            "sourcePid" => Value::Num(ev.source_pid as f64),
+            "targetPid" => Value::Num(ev.target_pid as f64),
+            "skillId" => Value::Num(ev.skill_id as f64),
+            "index" => Value::Num(ev.index as f64),
+            "count" => Value::Num(ev.count as f64),
+            "critical" => Value::Num(ev.critical as f64),
+            "typeRate" => Value::Num(ev.type_rate),
+            "power" => Value::Num(engine.move_power(ev)),
             _ => Value::Null,
         },
         Value::EventFaint(ev) => match prop {
@@ -1577,6 +1597,10 @@ fn eval_global_call(
                 }
                 Value::Num(m)
             }
+        }
+        "beginMove" => {
+            let n = |idx: usize| args.pos.get(idx).map(|v| v.as_f64()).unwrap_or(0.0);
+            Value::Num(engine.begin_move(n(0) as i32, n(1) as i32, n(2) as i32, n(3), n(4)))
         }
         "rand100" => {
             if engine.is_read_only() {

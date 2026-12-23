@@ -172,7 +172,7 @@ const dmgCtx = {
   oppo: { def: 100, spf: 100, defStage: 0, spfStage: 0, type1: 2, type2: 0 },
   config: { typeRate: () => 100 },
   isAttackCategory: () => true,
-  max: Math.max, min: Math.min, randRange: () => 255, rand100: () => false,
+  max: Math.max, min: Math.min, randRange: () => 255, rand100: () => false, beginMove: (i,c,crit,power) => power,
   attack: 'attack',
   dealHurt: (...args) => { hurtArgs = args; },
 };

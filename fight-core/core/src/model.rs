@@ -332,6 +332,17 @@ pub struct EventDamageData {
     pub damage: i32,
 }
 
+#[derive(Debug, Clone)]
+pub struct EventMoveData {
+    pub source_pid: i32,
+    pub target_pid: i32,
+    pub skill_id: i32,
+    pub index: i32,
+    pub count: i32,
+    pub critical: i32,
+    pub type_rate: f64,
+    pub power: f64,
+}
 /// Causal snapshot of a pending or committed faint.
 #[derive(Debug, Clone)]
 pub struct EventFaintData {
@@ -550,6 +561,7 @@ pub struct BlockEnv {
     pub event_damage: Option<EventDamageData>,
     pub event_state_change: Option<EventStateChangeData>,
     pub event_faint: Option<EventFaintData>,
+    pub event_move: Option<EventMoveData>,
     pub event_pet_change: Option<EventPetChangeData>,
     pub has_action_event: bool,
     pub source_obj: EffectSource,
@@ -744,6 +756,7 @@ pub enum Value {
     EventDamage(EventDamageData),
     EventStateChange(EventStateChangeData),
     EventFaint(EventFaintData),
+    EventMove(EventMoveData),
     EventPetChange(EventPetChangeData),
     CurrentAction,
     ActionEvent,

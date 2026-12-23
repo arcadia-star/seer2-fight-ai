@@ -8,7 +8,7 @@ use crate::model::{
     AttrCacheEntry, AttrCalcResult, AttrModifierRecord, AttrReg, BattleAction, BattlePhase,
     BattleTimelineEvent, BlockEnv, BuffCtxData, BuffInst, BuffProtocolSnapshot, Candidate,
     ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData, EventPetChangeData,
-    EventSkillData, EventStateChangeData, EventFaintData, ExtraHpRecord, HurtRecord, ItemInst, LogEntry, NumVal,
+    EventSkillData, EventStateChangeData, EventFaintData, EventMoveData, ExtraHpRecord, HurtRecord, ItemInst, LogEntry, NumVal,
     PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState, SettledLazyRecord, StatBlock,
     StateSyncSnapshot, TurnRecord, TurnSnapshot, Value, EXTRA_HP_KIND_BUFF,
     EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL, EXTRA_HP_KIND_PERCENT,
@@ -222,6 +222,7 @@ pub struct BattleEngine {
     last_hp_loss_capture: Option<HpLossCapture>,
     hp_faint_context: Option<EventFaintData>,
     active_faint_event: Option<EventFaintData>,
+    active_move_event: Option<EventMoveData>,
     faint_revival: Option<(i32, i32)>,
     pre_faint_pids: HashSet<i32>,
     faint_transaction_depth: usize,
@@ -298,6 +299,7 @@ impl BattleEngine {
             last_hp_loss_capture: None,
             hp_faint_context: None,
             active_faint_event: None,
+            active_move_event: None,
             faint_revival: None,
             pre_faint_pids: HashSet::new(),
             faint_transaction_depth: 0,
@@ -2767,6 +2769,70 @@ impl BattleEngine {
                 self.run_candidate(&cand, None, None, None, Some(EventStateChangeData { before: 1, side_effect: 0 }), None, false, None);
             }
         }
+    }
+
+    pub fn move_power(&self, ev: &EventMoveData) -> f64 {
+        self.active_move_event.as_ref().filter(|cur| cur.source_pid == ev.source_pid && cur.target_pid == ev.target_pid && cur.skill_id == ev.skill_id && cur.index == ev.index).map(|cur| cur.power).unwrap_or(ev.power)
+    }
+
+    pub fn set_move_power(&mut self, ev: &EventMoveData, power: f64) {
+        if let Some(cur) = self.active_move_event.as_mut().filter(|cur| cur.source_pid == ev.source_pid && cur.target_pid == ev.target_pid && cur.skill_id == ev.skill_id && cur.index == ev.index) {
+            if power.is_finite() { cur.power = power.max(0.0); }
+        }
+    }
+
+    pub fn begin_move(&mut self, index: i32, count: i32, critical: i32, power: f64, type_rate: f64) -> f64 {
+        if self.is_read_only() || self.active_move_event.is_some() || !self.current_executing_source.as_ref().is_some_and(|s| s.kind == SourceKind::System && s.id == 704) { return power; }
+        let Some(active) = self.active_skill_for_action.clone() else { return power; };
+        let Some(target) = self.current_action_event.as_ref().map(|a| a.target_pid).filter(|&p| p > 0) else { return power; };
+        self.resolve_move_power(active.pid, target, active.skill_id, index, count, critical, power, type_rate)
+    }
+
+    pub(crate) fn resolve_move_power(&mut self, source: i32, victim: i32, skill_id: i32, index: i32, count: i32, critical: i32, power: f64, type_rate: f64) -> f64 {
+        let ev = EventMoveData { source_pid: source, target_pid: victim, skill_id, index, count, critical, power, type_rate };
+        let mut out = Vec::new();
+        for (owner, other, target) in [(source, victim, "self"), (victim, source, "oppo")] {
+            for entry in self.collect_pet_owned_sources(owner) {
+                for b in &entry.src.blocks {
+                    if b.hook == "onMoveStart" && b.args.target == target {
+                        out.push(Candidate { block: Arc::clone(b), owner_pid: Some(owner), self_pid: Some(owner),
+                            oppo_pid: Some(other), skill_id: None, buff_ctx: entry.buff_ctx.clone(),
+                            instance_key: format!("{}:{}:{}:{}", entry.kind.as_str(), owner, entry.instance_id, b.id),
+                            source_obj: entry.source_obj.clone() });
+                    }
+                }
+            }
+        }
+        if let Some(src) = self.compiled.get_source(SourceKind::Skill, skill_id) {
+            for b in &src.blocks {
+                if b.hook == "onMoveStart" && b.args.target == "this" {
+                    out.push(Candidate { block: Arc::clone(b), owner_pid: Some(source), self_pid: Some(source),
+                        oppo_pid: Some(victim), skill_id: Some(skill_id), buff_ctx: None,
+                        instance_key: format!("skill:{}:{}:{}", source, skill_id, b.id),
+                        source_obj: EffectSource { kind: SourceKind::Skill, id: skill_id, pid: source } });
+                }
+            }
+        }
+        for b in self.collect_system_blocks("onMoveStart", |_| true) {
+            out.push(self.make_system_candidate(b, Some(source), Some(victim)));
+        }
+        let prev = self.active_move_event.replace(ev.clone());
+        // Both previews and live per-segment modifiers are read-only except for eventMove.power.
+        // This keeps turn-level state, Lazy resource consumption and aggregate damage unchanged.
+        let old_abort = self.read_only_aborted;
+        self.enter_read_only();
+        for cand in out {
+            if !self.is_candidate_still_valid(&cand) { continue; }
+            self.read_only_aborted = false;
+            let before = self.move_power(&ev);
+            self.run_candidate(&cand, None, None, None, None, None, false, None);
+            if self.read_only_aborted { self.set_move_power(&ev, before); }
+        }
+        self.exit_read_only();
+        self.read_only_aborted = old_abort;
+        let result = self.move_power(&ev);
+        self.active_move_event = prev;
+        result
     }
 
     fn collect_faint_candidates(&self, hook: &str, ev: &EventFaintData) -> Vec<Candidate> {
@@ -5898,6 +5964,7 @@ impl BattleEngine {
             event_damage,
             event_state_change,
             event_faint: if matches!(cand.block.hook.as_str(), "onBeforeFaint" | "onFaint") { self.active_faint_event.clone() } else { None },
+            event_move: if cand.block.hook == "onMoveStart" { self.active_move_event.clone() } else { None },
             event_pet_change,
             has_action_event,
             source_obj: cand.source_obj.clone(),

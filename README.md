@@ -256,3 +256,8 @@ CMD ["node", "server/server.mjs"]
 - 两类事件内的 `eventFaint` 为因果快照：sourcePid、targetPid、skillId（实际技能来源；无则0）、sourceBuffId、channel（非伤害直接扣血为 direct）、damage（含溢出扣减）、hpBefore、hpLoss（不含溢出）、critical、round、turn。target=self 是受害者自身持有的效果，target=oppo 是实际伤害来源持有的效果，target=this 为实际来源技能自己的效果。来源不明的 victim 自身事件可读取当前对手，但不会把当前对手误判为击败者。自损不触发自己的击败技能效果。
 - 保留已有系统 202/203 的 HP、alive 和对局结果规则。203 的胜负结算延迟至最外层的 HP/伤害事务完成，包含嵌套阵亡、已排队反弹/分摊等；同事务双方全灭为平局。不同独立行动之间继续正常终止。沙盒直接设置 HP 仍绕过战斗事件。
 - 编辑器的事件参数、上下文成员补全、只读验证及词条分组同步支持；战斗测试 `battle-engine/tests/faint-events.test.mjs` 验证保命一次、末只与有替补的阵亡、直接 HP 损失、嵌套阵亡与队列反伤平局、真实配置击败奖励。
+
+### 补充 DSL：克制倍率与命中段威力
+
+- `onSkillAttr(typeRate)`：克制百分比为精确小数，100 = 1 倍。沿用普通属性修饰器（例如 `changeAttr(nlt,100)`）；可改变 0 免疫，强克制不得被下限操作降低。旧战报整数倍率字段保留，预览提供精确值。
+- `onMoveStart(target)`：每个实际命中的逻辑攻击段，在浮动与暴击随机值已选定、该段攻防威力计算前调用；`this` 当前技能，`self` 攻击方持有来源，`oppo` 受击方持有来源。`eventMove.index` 从 1 起，`count` 为连击段数，`critical` 为本段实际 0/1，`sourcePid/targetPid/skillId/typeRate` 只读，`power` 可写。例如 `if(eventMove.critical==0){eventMove.power += 35;}`。预览复用同一纯计算，不重新掷骰或消耗 Lazy 资源。本接口不拆分原 Turn 汇总扣血、动画和伤害后事件。暂只提供段级威力计算，不提供段级副作用。
