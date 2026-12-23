@@ -27,7 +27,7 @@ fn compiles_all_real_demo_json_and_runs_core_scenarios() {
     assert!(compiled.total_blocks > 1900, "blocks={}", compiled.total_blocks);
     assert_eq!(compiled.extended_functions.len(), 23);
     assert_eq!(compiled.skills.len(), 3327);
-    assert_eq!(compiled.buffs.len(), 344);
+    assert_eq!(compiled.buffs.len(), 345);
     assert_eq!(compiled.systems.len(), 22);
 
     // 1. Deterministic match + replay

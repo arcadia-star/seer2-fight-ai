@@ -55976,6 +55976,18 @@
       "countMerge": "set",
       "pointMerge": "add",
       "valueMerge": "set"
+    },
+    {
+      "id": 3415,
+      "name": "星宿领域",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     }
   ],
   "characters": [
