@@ -387,7 +387,7 @@ function assertYiteField(marks,field){
     assert.equal(result.pets.self.hp,[3081,3755,3756].includes(field)?300:250,'仅指定领域使基础回血翻倍');
 }
 const yiteFieldIds=data.buffs.filter(buff=>buff.name.includes('领域')).map(buff=>buff.key);
-assert.equal(yiteFieldIds.length,35);
+assert.equal(yiteFieldIds.length,36);
 for(const id of yiteFieldIds){
     assertYiteField({['self:'+id]:{count:1}},Number(id.slice(5)));
     assertYiteField({['oppo:'+id]:{count:1}});
