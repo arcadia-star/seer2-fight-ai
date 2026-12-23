@@ -23,7 +23,7 @@ for (const key of keys) {
   const groups = { onSkillAttr: 'skill-attribute-this', onSkillDefault: 'skill-default-this', onDamageAttr: 'damage-attribute-this' };
   assert.equal(effect.group, groups[effect.blocks[0].hookCode], key);
   assert.deepEqual(validateEffect(ws, effect), [], key);
-  assert.doesNotMatch(effect.blocks.map(block => block.code).join('\n'), /recordTurnValue|readTurnValue|\bskill\b/, key);
+  assert.doesNotMatch(effect.blocks.map(block => block.code).join('\n'), /recordTurnValue|readTurnValue|(?<!\.)\bskill\b/, key);
 }
 for (const [key, base] of [
   ['clear_opponent_buff_count_restore', 'self_hp_restore'], ['clear_opponent_buff_value_restore', 'self_hp_restore'],

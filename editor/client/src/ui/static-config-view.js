@@ -40,10 +40,37 @@ const mergeOpOptions = [
   { value: 'nlt', label: 'nlt · 取较大' },
 ];
 
+const polarityOptions = [
+  { value: '', label: '系统默认' },
+  { value: '1', label: '1 · 增益' },
+  { value: '-1', label: '-1 · 减益' },
+  { value: '0', label: '0 · 中性' },
+];
+
+const dispellableOptions = [
+  { value: '', label: '系统默认' },
+  { value: '1', label: '1 · 可驱散' },
+  { value: '0', label: '0 · 不可驱散' },
+];
+
+const copyableOptions = [
+  { value: '', label: '系统默认' },
+  { value: '1', label: '1 · 可复制' },
+  { value: '0', label: '0 · 不可复制' },
+];
+
 function selectStrInput(options, current, onChange) {
   const el = h('select', { class: 'input' }, options.map((opt) =>
     h('option', { value: opt.value, text: opt.label, selected: String(opt.value) === String(current) })));
   el.addEventListener('change', () => onChange(el.value));
+  return el;
+}
+
+function selectNullableIntInput(options, current, onChange) {
+  const curVal = current === null || current === undefined ? '' : String(current);
+  const el = h('select', { class: 'input' }, options.map((opt) =>
+    h('option', { value: opt.value, text: opt.label, selected: opt.value === curVal })));
+  el.addEventListener('change', () => onChange(el.value === '' ? null : Number(el.value)));
   return el;
 }
 
@@ -84,6 +111,15 @@ function itemSub(kind, item, cfg = null) {
     if (item.valueMerge === 'add') merges.push('数值叠加');
     else if (item.valueMerge === 'nlt') merges.push('数值取大');
     if (merges.length) parts.push(merges.join('/'));
+    const metas = [];
+    if (item.polarity === 1) metas.push('增益');
+    else if (item.polarity === -1) metas.push('减益');
+    else if (item.polarity === 0) metas.push('中性');
+    if (item.dispellable === 1) metas.push('可驱散');
+    else if (item.dispellable === 0) metas.push('不可驱散');
+    if (item.copyable === 1) metas.push('可复制');
+    else if (item.copyable === 0) metas.push('不可复制');
+    if (metas.length) parts.push(metas.join('/'));
     return parts.join(' · ');
   }
   if (kind === 'characters') return `ID ${item.id} · 攻${item.atk} 防${item.def} 特攻${item.spk} 特防${item.spf} 速${item.spd}`;
@@ -369,6 +405,45 @@ function buildForm(kind, draft, cfg = {}) {
     const roundField = field('默认持续回合 (defaultRound)', roundInput, ' ');
     const roundHint = roundField.querySelector('.hint');
 
+    const polarityField = field(
+      '印记性质 (polarity)',
+      selectNullableIntInput(polarityOptions, draft.polarity, (v) => {
+        if (v === null) delete draft.polarity;
+        else draft.polarity = v;
+      }),
+      ' ',
+    );
+    const dispellableField = field(
+      '可驱散 (dispellable)',
+      selectNullableIntInput(dispellableOptions, draft.dispellable, (v) => {
+        if (v === null) delete draft.dispellable;
+        else draft.dispellable = v;
+      }),
+      ' ',
+    );
+    const copyableField = field(
+      '可复制 (copyable)',
+      selectNullableIntInput(copyableOptions, draft.copyable, (v) => {
+        if (v === null) delete draft.copyable;
+        else draft.copyable = v;
+      }),
+      ' ',
+    );
+    const polarityHint = polarityField.querySelector('.hint');
+    const dispellableHint = dispellableField.querySelector('.hint');
+    const copyableHint = copyableField.querySelector('.hint');
+
+    const syncMetaHints = () => {
+      const id = Number(draft.id || 0);
+      const elapse = Number(draft.elapse || 0);
+      const defPol = id >= 1 && id <= 1999 ? '减益(-1)' : '中性(0)';
+      const defDispel = elapse > 0 && id < 20000 ? '可驱散(1)' : '不可驱散(0)';
+      const defCopy = elapse > 0 && id >= 2000 && id < 20000 ? '可复制(1)' : '不可复制(0)';
+      if (polarityHint) polarityHint.textContent = `选「系统默认」时：当前默认 ${defPol}（ID 1~1999 为减益，其余中性）`;
+      if (dispellableHint) dispellableHint.textContent = `选「系统默认」时：当前默认 ${defDispel}（回合类且 ID < 20000 可驱散）`;
+      if (copyableHint) copyableHint.textContent = `选「系统默认」时：当前默认 ${defCopy}（回合类且 ID 2000~19999 可复制）`;
+    };
+
     const syncElapseState = () => {
       if (!draft.elapse) {
         draft.defaultRound = 1;
@@ -381,8 +456,14 @@ function buildForm(kind, draft, cfg = {}) {
         roundInput.value = String(draft.defaultRound);
         if (roundHint) roundHint.textContent = '每回合结束递减，归零时移除';
       }
+      syncMetaHints();
     };
     syncElapseState();
+
+    const buffIdInput = integerInput(draft.id, (v) => {
+      draft.id = v === '' ? 0 : Number(v);
+      syncMetaHints();
+    });
 
     const elapseSelect = selectInput(
       [{ value: 0, label: '0 · 否（永久）' }, { value: 1, label: '1 · 是（按回合流逝）' }],
@@ -398,7 +479,7 @@ function buildForm(kind, draft, cfg = {}) {
     );
 
     grid.append(
-      field('印记 ID', num('id')),
+      field('印记 ID', buffIdInput),
       field('印记名称', textInput(draft.name, (v) => { draft.name = v; })),
       field('随回合流逝 (elapse)', elapseSelect),
       roundField,
@@ -408,6 +489,9 @@ function buildForm(kind, draft, cfg = {}) {
       field('个数/层数合并 (countMerge)', selectStrInput(mergeOpOptions, draft.countMerge || 'add', (v) => { draft.countMerge = v; })),
       field('点数合并 (pointMerge)', selectStrInput(mergeOpOptions, draft.pointMerge || 'add', (v) => { draft.pointMerge = v; })),
       field('数值合并 (valueMerge)', selectStrInput(mergeOpOptions, draft.valueMerge || 'set', (v) => { draft.valueMerge = v; })),
+      polarityField,
+      dispellableField,
+      copyableField,
     );
     return grid;
   }

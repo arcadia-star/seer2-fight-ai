@@ -35,7 +35,7 @@ import {
   HOOK_PARAM_DEFAULTS, HOOK_OPTIONS, PET_ATTR_HOOK, PET_CHANGE_HOOK, buffChangeOptions, resolveHookArgs,
   SKILL_DAMAGE_CALC_CHANNELS, SKILL_DAMAGE_STAGES,
   SKILL_DEFAULT_HOOK, SKILL_DEFAULT_PARAMS, STATE_CHANGE_HOOK,
-  TURN_END_HOOK, TURN_START_HOOK, BEFORE_FAINT_HOOK, FAINT_HOOK, MOVE_START_HOOK, hasBuffContext,
+  TURN_END_HOOK, TURN_START_HOOK, MOVE_START_HOOK, MOVE_END_HOOK, hasBuffContext,
   isThisBuffTarget, skillEventTargets,
 } from './event-types.js';
 import { pruneEffectCode, hasExecutableCode } from './code-prune.js';
@@ -73,9 +73,6 @@ const EFFECT_GROUPS = {
     { value: 'damage-attribute-this', label: '伤害属性（this）', hook: DAMAGE_ATTR_HOOK },
     { value: 'pet-attribute-this', label: '精灵属性（this）', hook: PET_ATTR_HOOK },
     { value: 'turn-start-this', label: '轮次开始（this）', hook: TURN_START_HOOK },
-    { value: 'move-start-this', label: '命中段开始（this）', hook: MOVE_START_HOOK },
-    { value: 'faint-this', label: '击败精灵（this）', hook: FAINT_HOOK },
-    { value: 'before-faint-this', label: '阵亡前（this）', hook: BEFORE_FAINT_HOOK },
     { value: 'skill-empty-effect', label: '空效果' },
   ],
   buff: [
@@ -83,10 +80,6 @@ const EFFECT_GROUPS = {
     { value: 'buff-disappear-this', label: '印记亡语（this）', hook: BUFF_CHANGE_HOOK },
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
-    { value: 'weather-change', label: '天气变化' },
-    { value: 'move-start', label: '命中段开始' },
-    { value: 'faint', label: '精灵阵亡' },
-    { value: 'before-faint', label: '阵亡前保命' },
     { value: 'turn-start', label: '轮次开始' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
@@ -100,10 +93,6 @@ const EFFECT_GROUPS = {
   emblem: [
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
-    { value: 'weather-change', label: '天气变化' },
-    { value: 'move-start', label: '命中段开始' },
-    { value: 'faint', label: '精灵阵亡' },
-    { value: 'before-faint', label: '阵亡前保命' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
     { value: 'damage-attribute', label: '伤害属性' },
@@ -116,10 +105,6 @@ const EFFECT_GROUPS = {
   feature: [
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
-    { value: 'weather-change', label: '天气变化' },
-    { value: 'move-start', label: '命中段开始' },
-    { value: 'faint', label: '精灵阵亡' },
-    { value: 'before-faint', label: '阵亡前保命' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
     { value: 'damage-attribute', label: '伤害属性' },
@@ -566,6 +551,7 @@ export function createObject(partial = {}) {
     kind,
     name: partial.name || '',
     reviewed: partial.reviewed === true,
+    flavor: partial.flavor || '',
     tips: partial.tips || partial.description || partial.features || '',
     effects: (partial.effects || [
       ...(partial.instances || []).map((instance) => ({ ...instance, effect: instance.effect || instance.effectKey || instance.effectId || instance.entryKey || instance.entryId, args: instance.args || instance.values })),
@@ -635,7 +621,7 @@ function mergeLegacyDamageAttrFunctions(functions) {
   }
   if (unified) {
     const existingKeys = new Set(unified.params.map(param => param.key));
-    for (const key of ['value', 'lazy', 'condition', 'description']) {
+    for (const key of ['value', 'lazy', 'preview', 'condition', 'description']) {
       if (!existingKeys.has(key)) unified.params.push(createParam({ key, type: 'default', options: [] }));
     }
   }
@@ -1201,7 +1187,7 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
     out.push({ severity: 'error', scope: 'hookArgs', message: `${block.hookCode} 的 this 目标需要印记来源` });
   }
   const checksSkillTarget = !hookless && block.hookCode !== BUFF_CHANGE_HOOK && (isAttributeRegistrationHook(block.hookCode)
-    || ((block.hookCode === SKILL_DEFAULT_HOOK || block.hookCode === TURN_START_HOOK || block.hookCode === TURN_END_HOOK || block.hookCode === PET_CHANGE_HOOK || block.hookCode === BEFORE_FAINT_HOOK || block.hookCode === FAINT_HOOK || block.hookCode === MOVE_START_HOOK) && hook?.params.some(param => param.key === 'target')));
+    || ((block.hookCode === SKILL_DEFAULT_HOOK || block.hookCode === TURN_START_HOOK || block.hookCode === TURN_END_HOOK || block.hookCode === MOVE_START_HOOK || block.hookCode === MOVE_END_HOOK || block.hookCode === PET_CHANGE_HOOK) && hook?.params.some(param => param.key === 'target')));
   const eventTargets = checksSkillTarget ? skillEventTargets(kind, block.hookCode) : [];
   if (checksSkillTarget && block.hookArgs.target && !eventTargets.includes(block.hookArgs.target)) {
     out.push({ severity: 'error', scope: 'hookArgs', message: kind === 'skill' && eventTargets[0] === 'this'
@@ -1304,18 +1290,29 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
     const lazy = attrScopes?.lazyAt(at);
     if (!hookless && name === CHANGE_ATTR_FUNCTION && policy.registrationBlocked) {
       out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
-        message: `${block.hookCode}(${damageStage === 'apply' ? 'stage = apply' : 'phase = after'}) 中禁止使用 changeAttr` });
+        message: `${block.hookCode}(${damageStage === 'apply' || damageStage === 'after' ? `stage = ${damageStage}` : 'phase = after'}) 中禁止使用 changeAttr` });
     }
     if (attrScopes && !Object.hasOwn(ATTRIBUTE_REGISTRATIONS, name)
       && (member ? member.mutates && !lazy : !act || !skillAttrFunctionAllowed(act, lazy, functions))) {
       out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
         message: `函数 ${name} ${attrScopes.lazyAt(at) ? '未声明为属性结算可用' : '不能用于属性的只读阶段，随机与其他写操作须放在 Lazy 回调中'}` });
-    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'splitHurt' && damageStage !== 'split') {
-      out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
-        message: 'splitHurt 仅允许在 onDamageAttr 的 stage = split 阶段调用' });
-    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'reflectHurt' && damageStage !== 'shield') {
-      out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
-        message: 'reflectHurt 在 onDamageAttr 中仅允许在 stage = shield 阶段调用' });
+    } else if (!hookless && block.hookCode === DAMAGE_ATTR_HOOK && name === 'dealHurt') {
+      const channelLit = (call.args?.[3]?.raw || '').trim().replace(/^['"]|['"]$/g, '');
+      const hasSplitOpt = (call.args || []).slice(4).some(arg => readBuffOption(arg)?.name === 'split');
+      if (damageStage === 'split') {
+        if (!hasSplitOpt) {
+          out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
+            message: 'onDamageAttr(stage = split) 中调用 dealHurt 须传命名参数 split = 1' });
+        }
+      } else if (damageStage === 'absorb' || damageStage === 'shield') {
+        if (channelLit !== 'reflect') {
+          out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
+            message: 'onDamageAttr(stage = absorb / shield) 中调用 dealHurt 仅允许 reflect 通道' });
+        }
+      } else if (damageStage !== 'after') {
+        out.push({ severity: 'error', scope: 'code', index: at, length: name.length,
+          message: 'dealHurt 在 onDamageAttr 中仅允许在 stage = split / absorb / shield / after 阶段调用' });
+      }
     }
     if (act) {
       for (const [index, arg] of (call.args || []).entries()) {
@@ -1356,6 +1353,9 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
           } else if (!option.value) {
             out.push({ severity: 'error', scope: 'code', index: option.index, length: option.name.length,
               message: `dealHurt 的命名参数「${option.name}」缺少值` });
+          } else if (option.name === 'split' && !hookless && (block.hookCode !== DAMAGE_ATTR_HOOK || damageStage !== 'split')) {
+            out.push({ severity: 'error', scope: 'code', index: option.index, length: option.name.length,
+              message: 'dealHurt 的 split 参数仅允许在 onDamageAttr(stage = split) 阶段使用' });
           }
           seenOpts.add(option.name);
         }

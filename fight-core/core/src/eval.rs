@@ -285,9 +285,6 @@ fn eval_ident(name: &str, frame: &EvalFrame<'_>) -> Value {
             .clone()
             .map(Value::EventDamage)
             .unwrap_or(Value::Null),
-        "eventWeatherChange" => env.event_weather_change.clone().map(Value::EventWeatherChange).unwrap_or(Value::Null),
-        "eventMove" => env.event_move.clone().map(Value::EventMove).unwrap_or(Value::Null),
-        "eventFaint" => env.event_faint.clone().map(Value::EventFaint).unwrap_or(Value::Null),
         "eventStateChange" => env
             .event_state_change
             .clone()
@@ -298,6 +295,7 @@ fn eval_ident(name: &str, frame: &EvalFrame<'_>) -> Value {
             .clone()
             .map(Value::EventPetChange)
             .unwrap_or(Value::Null),
+        "eventTarget" => env.event_target_pid.map(Value::PetRef).unwrap_or(Value::Null),
         "currentAction" => Value::CurrentAction,
         "actionEvent" => {
             if env.has_action_event {
@@ -314,6 +312,9 @@ fn eval_ident(name: &str, frame: &EvalFrame<'_>) -> Value {
         "attack" | "fixed" | "percent" | "pure" | "recoil" | "reflect" | "any" => {
             Value::Str(name.to_string())
         }
+        // StateAttr enum identifiers (for pet.changeState)
+        "hp" | "anger" | "mhp" | "alive" | "atk" | "def" | "spk" | "spf" | "spd" | "hit"
+        | "eva" => Value::Str(name.to_string()),
         _ => Value::Null,
     }
 }
@@ -540,20 +541,6 @@ fn eval_assign(
                 return Value::Null;
             }
             match obj {
-                Value::EventMove(ev) => {
-                    if prop == "power" {
-                        let v = apply_compound_num(engine.move_power(&ev), op, rhs.as_f64());
-                        engine.set_move_power(&ev, v);
-                        return Value::Num(v);
-                    }
-                    rhs
-                }
-                Value::EventFaint(ev) => {
-                    if prop == "reviveHp" && matches!(op, AssignOp::Assign) {
-                        engine.request_faint_revival(ev.target_pid, rhs.as_f64());
-                    }
-                    rhs
-                }
                 Value::PetRef(pid) => {
                     if let Some(attr) = pet_state_field_to_attr(prop) {
                         if engine.is_read_only() {
@@ -567,11 +554,27 @@ fn eval_assign(
                             _ => {
                                 let cur = get_member(engine, &Value::PetRef(pid), prop).as_f64();
                                 let nv = apply_compound_num(cur, op, rhs.as_f64());
-                                engine.change_pet_state(pid, attr, "set", nv, 0);
+                                engine.change_pet_state_ext(
+                                    pid,
+                                    attr,
+                                    "set",
+                                    nv,
+                                    0,
+                                    0,
+                                    frame.block_env.self_pid,
+                                );
                                 return Value::Num(nv);
                             }
                         };
-                        engine.change_pet_state(pid, attr, state_op, rhs.as_f64(), 0);
+                        engine.change_pet_state_ext(
+                            pid,
+                            attr,
+                            state_op,
+                            rhs.as_f64(),
+                            0,
+                            0,
+                            frame.block_env.self_pid,
+                        );
                     }
                     rhs
                 }
@@ -625,6 +628,16 @@ fn eval_assign(
                     engine.set_skill_var(pid, skill_id, prop, next);
                     Value::Num(next.floor())
                 }
+                Value::PetVarsRef { pid } => {
+                    if engine.is_read_only() {
+                        engine.mark_read_only_abort();
+                        return Value::Null;
+                    }
+                    let cur = engine.get_pet_var(pid, prop) as f64;
+                    let next = apply_compound_num(cur, op, rhs.as_f64());
+                    engine.set_pet_var(pid, prop, next);
+                    Value::Num(next.floor())
+                }
                 Value::BuffVarsInstRef { pid, inst_id } => {
                     if engine.is_read_only() {
                         engine.mark_read_only_abort();
@@ -663,6 +676,16 @@ fn eval_assign(
                     let cur = get_member(engine, &Value::CurrentTurnRecord, prop).as_f64();
                     let next = apply_compound_num(cur, op, rhs.as_f64());
                     engine.set_current_turn_record_field(prop, next);
+                    Value::Num(next.floor())
+                }
+                Value::CurrentMoveRecord => {
+                    if engine.is_read_only() {
+                        engine.mark_read_only_abort();
+                        return Value::Null;
+                    }
+                    let cur = get_member(engine, &Value::CurrentMoveRecord, prop).as_f64();
+                    let next = apply_compound_num(cur, op, rhs.as_f64());
+                    engine.set_current_move_record_field(prop, next);
                     Value::Num(next.floor())
                 }
                 Value::ActionEvent => {
@@ -752,10 +775,9 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             match prop {
                 "id" => Value::Num(cfg.id as f64),
                 "name" => Value::Str(cfg.name),
-                "typeRate" => Value::Num(engine.read_or_settle_skill_attr_exact(*pid, *skill_id, prop)),
-                "category" | "type1" | "enable" | "power" | "anger" | "combo" | "priority"
-                | "critical" | "criticalRate" | "accuracy" | "accuracyRate" | "ignoreShield"
-                | "oppoDefStage" | "oppoSpfStage" => {
+                "category" | "type1" | "enable" | "power" | "anger" | "combo" | "moveCount"
+                | "priority" | "critical" | "criticalRate" | "accuracy" | "accuracyRate"
+                | "ignoreShield" | "oppoDefStage" | "oppoSpfStage" | "typeRate" => {
                     let val = engine.read_or_settle_skill_attr(*pid, *skill_id, prop);
                     Value::Num(val as f64)
                 }
@@ -778,6 +800,18 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                 "countMerge" => Value::Str(cfg.count_merge),
                 "pointMerge" => Value::Str(cfg.point_merge),
                 "valueMerge" => Value::Str(cfg.value_merge),
+                "polarity" => Value::Num(
+                    live.map(|b| b.polarity)
+                        .unwrap_or_else(|| cfg.default_polarity()) as f64,
+                ),
+                "dispellable" => Value::Num(
+                    live.map(|b| b.dispellable)
+                        .unwrap_or_else(|| cfg.default_dispellable()) as f64,
+                ),
+                "copyable" => Value::Num(
+                    live.map(|b| b.copyable)
+                        .unwrap_or_else(|| cfg.default_copyable()) as f64,
+                ),
                 "round" => Value::Num(live.map(|b| b.round).unwrap_or(0) as f64),
                 "count" => Value::Num(live.map(|b| b.count).unwrap_or(0) as f64),
                 "point" => Value::Num(live.map(|b| b.point).unwrap_or(0) as f64),
@@ -803,6 +837,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
         Value::SkillVarsRef { pid, skill_id } => {
             Value::Num(engine.get_skill_var(*pid, *skill_id, prop) as f64)
         }
+        Value::PetVarsRef { pid } => Value::Num(engine.get_pet_var(*pid, prop) as f64),
         Value::BuffVarsInstRef { pid, inst_id } => {
             Value::Num(engine.get_buff_inst_var(*pid, *inst_id, prop) as f64)
         }
@@ -837,6 +872,9 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "countMerge" => Value::Str(b.count_merge.clone()),
             "pointMerge" => Value::Str(b.point_merge.clone()),
             "valueMerge" => Value::Str(b.value_merge.clone()),
+            "polarity" => Value::Num(b.polarity as f64),
+            "dispellable" => Value::Num(b.dispellable as f64),
+            "copyable" => Value::Num(b.copyable as f64),
             "source" => Value::PetRef(b.source_pid),
             "maxCount" => {
                 if let Some(v) = b.snapshot_max_count {
@@ -926,6 +964,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
         Value::EventBuff(eb) => match prop {
             "id" => Value::Num(eb.id as f64),
             "targetPid" => Value::Num(eb.target_pid as f64),
+            "sourcePid" => Value::Num(eb.source_pid as f64),
             "beforeRound" => Value::Num(eb.before_round as f64),
             "beforeCount" => Value::Num(eb.before_count as f64),
             "beforePoint" => Value::Num(eb.before_point as f64),
@@ -939,6 +978,10 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "reason" => Value::Str(eb.reason.clone()),
             "abnormal" => Value::Num(eb.abnormal as f64),
             "negative" => Value::Num(eb.negative as f64),
+            "sideEffect" => Value::Num(eb.side_effect as f64),
+            "polarity" => Value::Num(eb.polarity as f64),
+            "dispellable" => Value::Num(eb.dispellable as f64),
+            "copyable" => Value::Num(eb.copyable as f64),
             _ => Value::Null,
         },
         Value::EventDamage(ed) => match prop {
@@ -958,47 +1001,20 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "ignoreShield" => Value::Num(ed.ignore_shield as f64),
             "reflected" => Value::Num(ed.reflected as f64),
             "split" => Value::Num(ed.split as f64),
+            "sideEffect" => Value::Num(ed.side_effect as f64),
+            "nonLethal" => Value::Num(ed.non_lethal as f64),
             "baseDamage" => Value::Num(ed.base_damage as f64),
             "rawDamage" => Value::Num(ed.raw_damage as f64),
             "damage" => Value::Num(ed.damage as f64),
-            _ => Value::Null,
-        },
-        Value::EventWeatherChange(ev) => match prop {
-            "before" => Value::Num(ev.before as f64),
-            "after" => Value::Num(ev.after as f64),
-            "sourcePid" => Value::Num(ev.source_pid as f64),
-            "skillId" => Value::Num(ev.skill_id as f64),
-            _ => Value::Null,
-        },
-        Value::EventMove(ev) => match prop {
-            "sourcePid" => Value::Num(ev.source_pid as f64),
-            "targetPid" => Value::Num(ev.target_pid as f64),
-            "skillId" => Value::Num(ev.skill_id as f64),
-            "index" => Value::Num(ev.index as f64),
-            "count" => Value::Num(ev.count as f64),
-            "critical" => Value::Num(ev.critical as f64),
-            "typeRate" => Value::Num(ev.type_rate),
-            "power" => Value::Num(engine.move_power(ev)),
-            _ => Value::Null,
-        },
-        Value::EventFaint(ev) => match prop {
-            "sourcePid" => Value::Num(ev.source_pid as f64),
-            "targetPid" => Value::Num(ev.target_pid as f64),
-            "skillId" => Value::Num(ev.skill_id as f64),
-            "sourceBuffId" => Value::Num(ev.source_buff_id as f64),
-            "channel" => Value::Str(ev.channel.clone()),
-            "damage" => Value::Num(ev.damage as f64),
-            "hpBefore" => Value::Num(ev.hp_before as f64),
-            "hpLoss" => Value::Num(ev.hp_loss as f64),
-            "critical" => Value::Num(ev.critical as f64),
-            "round" => Value::Num(ev.round as f64),
-            "turn" => Value::Num(ev.turn as f64),
-            "reviveHp" => Value::Num(engine.faint_revival_hp(ev.target_pid) as f64),
+            "actualDamage" => Value::Num(ed.actual_damage as f64),
             _ => Value::Null,
         },
         Value::EventStateChange(sc) => match prop {
             "before" => Value::Num(sc.before as f64),
+            "sourcePid" => Value::Num(sc.source_pid as f64),
+            "amount" => Value::Num(sc.amount as f64),
             "sideEffect" => Value::Num(sc.side_effect as f64),
+            "transferred" => Value::Num(sc.transferred as f64),
             _ => Value::Null,
         },
         Value::EventPetChange(pc) => match prop {
@@ -1016,10 +1032,18 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                 "combo" => {
                     let c = engine
                         .arena
-                        .current_turn_record
+                        .current_move_record
                         .as_ref()
                         .filter(|r| r.combo > 0)
                         .map(|r| r.combo)
+                        .or_else(|| {
+                            engine
+                                .arena
+                                .current_turn_record
+                                .as_ref()
+                                .filter(|r| r.combo > 0)
+                                .map(|r| r.combo)
+                        })
                         .unwrap_or(ac.default_combo);
                     Value::Num(c as f64)
                 }
@@ -1086,6 +1110,22 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
                     .map(Value::TurnRecord)
                     .collect(),
             ),
+            "currentMoveRecord" => {
+                if engine.arena.current_move_record.is_some() {
+                    Value::CurrentMoveRecord
+                } else {
+                    Value::Null
+                }
+            }
+            "moveRecords" => Value::Arr(
+                engine
+                    .arena
+                    .move_records
+                    .iter()
+                    .cloned()
+                    .map(Value::MoveRecord)
+                    .collect(),
+            ),
             "eventRecords" => Value::Arr(
                 engine
                     .arena
@@ -1111,14 +1151,17 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             None => Value::Null,
         },
         Value::TurnRecord(r) => get_turn_record_field(r, prop),
+        Value::CurrentMoveRecord => match &engine.arena.current_move_record {
+            Some(r) => get_move_record_field(r, prop),
+            None => Value::Null,
+        },
+        Value::MoveRecord(r) => get_move_record_field(r, prop),
         Value::AppearedRecord(r) => match prop {
             "round" => Value::Num(r.round as f64),
             "pid" => Value::Num(r.pid as f64),
             _ => Value::Null,
         },
         Value::HurtRecord(r) => match prop {
-            "round" => Value::Num(r.round as f64),
-            "turn" => Value::Num(r.turn as f64),
             "targetPid" => Value::Num(r.target_pid as f64),
             "sourcePid" => Value::Num(r.source_pid as f64),
             "sourceBuffId" => {
@@ -1236,6 +1279,12 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "countMerge" => Value::Str(b.count_merge.clone()),
             "pointMerge" => Value::Str(b.point_merge.clone()),
             "valueMerge" => Value::Str(b.value_merge.clone()),
+            "polarity" => b.polarity.map(|v| Value::Num(v as f64)).unwrap_or(Value::Null),
+            "dispellable" => b
+                .dispellable
+                .map(|v| Value::Num(v as f64))
+                .unwrap_or(Value::Null),
+            "copyable" => b.copyable.map(|v| Value::Num(v as f64)).unwrap_or(Value::Null),
             _ => Value::Null,
         },
         Value::CharacterCfg(c) => match prop {
@@ -1282,9 +1331,31 @@ fn get_turn_record_field(r: &crate::model::TurnRecord, prop: &str) -> Value {
     }
 }
 
+fn get_move_record_field(r: &crate::model::MoveRecord, prop: &str) -> Value {
+    match prop {
+        "round" => Value::Num(r.round as f64),
+        "turn" => Value::Num(r.turn as f64),
+        "moveIndex" => Value::Num(r.move_index as f64),
+        "moveCount" => Value::Num(r.move_count as f64),
+        "movePid" => Value::Num(r.move_pid as f64),
+        "enemyPid" => Value::Num(r.enemy_pid as f64),
+        "skill" => Value::Num(r.skill as f64),
+        "selectedSkill" => Value::Num(r.selected_skill as f64),
+        "category" => Value::Num(r.category as f64),
+        "attackDamage" => Value::Num(r.attack_damage as f64),
+        "damage" => Value::Num(r.damage as f64),
+        "hit" => Value::Num(r.hit as f64),
+        "combo" => Value::Num(r.combo as f64),
+        "critical" => Value::Num(r.critical as f64),
+        "typeRate" => Value::Num(r.type_rate as f64),
+        _ => Value::Null,
+    }
+}
+
 fn get_pet_member(engine: &mut BattleEngine, pid: i32, prop: &str) -> Value {
     match prop {
-        "atk" | "def" | "spk" | "spf" | "spd" | "evasionRate" | "level" | "height" | "weight" => {
+        "atk" | "def" | "spk" | "spf" | "spd" | "evasionRate" | "immuneSideEffect"
+        | "canSwitch" | "level" | "height" | "weight" => {
             return Value::Num(engine.read_pet_attr(pid, prop).value as f64);
         }
         _ => {}
@@ -1304,6 +1375,7 @@ fn get_pet_member(engine: &mut BattleEngine, pid: i32, prop: &str) -> Value {
         "selectedTargetPid" => Value::Num(p.selected_target_pid as f64),
         "init" => Value::PetInitRef(pid),
         "emblems" => Value::Arr(p.emblems.iter().map(|e| Value::Num(*e as f64)).collect()),
+        "vars" => Value::PetVarsRef { pid },
         "skills" => Value::Arr(
             p.skill_ids
                 .iter()
@@ -1396,7 +1468,7 @@ fn eval_call(
             if engine.read_only_aborted {
                 return Value::Null;
             }
-            eval_method_call(engine, &obj, prop, evaluated)
+            eval_method_call(engine, &obj, prop, evaluated, frame.block_env.self_pid)
         }
         Expr::Ident(name) => {
             let evaluated = eval_call_args(engine, args, frame);
@@ -1438,6 +1510,7 @@ fn eval_method_call(
     obj: &Value,
     method: &str,
     args: EvalCallArgs,
+    caster_pid: Option<i32>,
 ) -> Value {
     match obj {
         Value::PetRef(pid) => match method {
@@ -1484,6 +1557,12 @@ fn eval_method_call(
                     return Value::Num(0.0);
                 }
                 let bid = args.pos.first().map(|v| v.as_i32()).unwrap_or(0);
+                let side_effect = opt_map_get(&args, 1, "sideEffect")
+                    .map(|v| v.as_i32())
+                    .unwrap_or(0);
+                if side_effect > 0 && engine.is_immune_side_effect(caster_pid) {
+                    return Value::Num(0.0);
+                }
                 let opts = AttachBuffOpts {
                     round: opt_map_get(&args, 1, "round").map(|v| v.as_i32()),
                     count: opt_map_get(&args, 1, "count").map(|v| v.as_i32()),
@@ -1501,15 +1580,13 @@ fn eval_method_call(
                     value_op: opt_map_get(&args, 1, "valueOp")
                         .and_then(|v| v.as_str())
                         .map(|s| s.to_string()),
+                    side_effect,
                 };
-                let src_pid = engine.current_source_pid().unwrap_or(*pid);
+                let src_pid = caster_pid
+                    .or_else(|| engine.current_source_pid())
+                    .unwrap_or(*pid);
                 let added = engine.attach_buff(*pid, bid, opts, Some(src_pid));
                 Value::Num(added as f64)
-            }
-            "consumeBuffOnce" => {
-                let bid = args.pos.first().map(|v| v.as_i32()).unwrap_or(0);
-                let count = args.pos.get(1).map(|v| v.as_i32()).unwrap_or(0);
-                Value::Num(engine.consume_buff_once(*pid, bid, count) as f64)
             }
             "consumeBuff" => {
                 if engine.is_read_only() {
@@ -1532,6 +1609,46 @@ fn eval_method_call(
                 let bid = args.pos.first().map(|v| v.as_i32()).unwrap_or(0);
                 engine.remove_buff(*pid, bid);
                 Value::Null
+            }
+            "changeState" => {
+                if engine.is_read_only() {
+                    engine.mark_read_only_abort();
+                    return Value::Num(0.0);
+                }
+                let attr = match args.pos.first() {
+                    Some(Value::Str(s)) => s.as_str(),
+                    _ => return Value::Num(0.0),
+                };
+                let op = match args.pos.get(1) {
+                    Some(Value::Str(s)) => s.as_str(),
+                    _ => return Value::Num(0.0),
+                };
+                if !matches!(op, "add" | "sub" | "set") {
+                    return Value::Num(0.0);
+                }
+                if attr == "alive" && op != "set" {
+                    return Value::Num(0.0);
+                }
+                let amount = args.pos.get(2).map(|v| v.as_f64()).unwrap_or(0.0);
+                let side_effect = opt_map_get(&args, 3, "sideEffect")
+                    .map(|v| v.as_i32())
+                    .unwrap_or(0);
+                if side_effect > 0 && engine.is_immune_side_effect(caster_pid) {
+                    return Value::Num(0.0);
+                }
+                let transferred = opt_map_get(&args, 3, "transferred")
+                    .map(|v| v.as_i32())
+                    .unwrap_or(0);
+                let diff = engine.change_pet_state_ext(
+                    *pid,
+                    attr,
+                    op,
+                    amount,
+                    side_effect,
+                    transferred,
+                    caster_pid,
+                );
+                Value::Num(diff as f64)
             }
             _ => Value::Null,
         },
@@ -1614,10 +1731,6 @@ fn eval_global_call(
                 Value::Num(m)
             }
         }
-        "beginMove" => {
-            let n = |idx: usize| args.pos.get(idx).map(|v| v.as_f64()).unwrap_or(0.0);
-            Value::Num(engine.begin_move(n(0) as i32, n(1) as i32, n(2) as i32, n(3), n(4)))
-        }
         "rand100" => {
             if engine.is_read_only() {
                 engine.mark_read_only_abort();
@@ -1636,8 +1749,11 @@ fn eval_global_call(
             Value::Num(engine.rng.rand_range(lo, hi) as f64)
         }
         "changeAttr" => {
-            if let Some(sink) = frame.attr_sink.as_deref_mut() {
-                if let Some(reg) = parse_attr_reg(&args) {
+            if let Some(reg) = parse_attr_reg(&args) {
+                if reg.side_effect > 0 && engine.is_immune_side_effect(frame.block_env.self_pid) {
+                    return Value::Null;
+                }
+                if let Some(sink) = frame.attr_sink.as_deref_mut() {
                     sink.push(reg);
                 }
             }
@@ -1657,11 +1773,14 @@ fn eval_global_call(
                 _ => frame.block_env.oppo_pid,
             };
             let amount = args.pos.get(2).map(|v| v.as_f64()).unwrap_or(0.0);
-            let (channel, source_buff_id) = match args.pos.get(3) {
+            let (channel, mut source_buff_id) = match args.pos.get(3) {
                 Some(Value::BuffCtx(b)) => ("buff".to_string(), b.id),
                 Some(Value::Str(s)) => (s.clone(), 0),
                 _ => ("fixed".to_string(), 0),
             };
+            if channel == "reflect" && source_buff_id == 0 {
+                source_buff_id = frame.block_env.buff_ctx.as_ref().map(|b| b.id).unwrap_or(0);
+            }
             let category = match args.pos.get(4) {
                 Some(Value::Num(n)) => Some(n.floor() as i32),
                 Some(Value::Obj(m)) => m.get("category").map(|v| v.as_i32()),
@@ -1683,6 +1802,11 @@ fn eval_global_call(
             let ignore_shield = get_i("ignoreShield");
             let reflected = get_i("reflected");
             let split = get_i("split");
+            let side_effect = get_i("sideEffect");
+            let non_lethal = get_i("nonLethal");
+            if side_effect > 0 && engine.is_immune_side_effect(frame.block_env.self_pid) {
+                return Value::Num(0.0);
+            }
             let lost = engine.deal_hurt(
                 src_pid,
                 tgt_pid,
@@ -1694,33 +1818,10 @@ fn eval_global_call(
                 ignore_shield,
                 reflected,
                 split,
+                side_effect,
+                non_lethal,
             );
             Value::Num(lost as f64)
-        }
-        "reflectHurt" => {
-            if engine.is_read_only() {
-                engine.mark_read_only_abort();
-                return Value::Num(0.0);
-            }
-            let amount = args.pos.first().map(|v| v.as_f64()).unwrap_or(0.0);
-            let src_pid = frame.block_env.self_pid;
-            let oppo_pid = frame.block_env.oppo_pid;
-            let src_buff_id = frame.block_env.buff_ctx.as_ref().map(|b| b.id).unwrap_or(0);
-            let res = engine.reflect_hurt(src_pid, oppo_pid, src_buff_id, amount);
-            Value::Num(res as f64)
-        }
-        "splitHurt" => {
-            if engine.is_read_only() {
-                engine.mark_read_only_abort();
-                return Value::Num(0.0);
-            }
-            let tgt_pid = match args.pos.first() {
-                Some(Value::PetRef(pid)) => Some(*pid),
-                _ => frame.block_env.self_pid,
-            };
-            let amount = args.pos.get(1).map(|v| v.as_f64()).unwrap_or(0.0);
-            let res = engine.split_hurt(tgt_pid, amount);
-            Value::Num(res as f64)
         }
         "replaySkillEffects" => {
             if engine.is_read_only() {
@@ -1781,6 +1882,10 @@ fn parse_attr_reg(args: &EvalCallArgs) -> Option<AttrReg> {
         Some(Value::Closure(cl)) => Some(cl.clone()),
         _ => None,
     };
+    let preview_fn = match get_opt("preview") {
+        Some(Value::Closure(cl)) => Some(cl.clone()),
+        _ => None,
+    };
     let condition_fn = match get_opt("condition") {
         Some(Value::Closure(cl)) => Some(cl.clone()),
         _ => None,
@@ -1790,13 +1895,16 @@ fn parse_attr_reg(args: &EvalCallArgs) -> Option<AttrReg> {
         _ => String::new(),
     };
     let is_lazy = lazy_fn.is_some();
+    let side_effect = get_opt("sideEffect").map(|v| v.as_i32()).unwrap_or(0);
     Some(AttrReg {
         op,
         amount,
         value_fn,
         lazy_fn,
+        preview_fn,
         condition_fn,
         description,
         is_lazy,
+        side_effect,
     })
 }

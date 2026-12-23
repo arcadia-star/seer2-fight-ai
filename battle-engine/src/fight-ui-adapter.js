@@ -12,6 +12,7 @@ const SKILL_DISPLAY_ATTRS = [
   'power',
   'anger',
   'combo',
+  'moveCount',
   'priority',
   'critical',
   'criticalRate',
@@ -20,6 +21,7 @@ const SKILL_DISPLAY_ATTRS = [
   'ignoreShield',
   'oppoDefStage',
   'oppoSpfStage',
+  'typeRate',
 ];
 
 const PET_COMBAT_ATTRS = ['atk', 'def', 'spk', 'spf', 'spd', 'evasionRate'];
@@ -32,6 +34,10 @@ function escHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
+function escHtmlBr(s) {
+  return escHtml(s).replace(/\r\n/g, '\n').replace(/\n/g, '<br>');
+}
+
 function petSexName(v) {
   return v === 1 ? '雌性' : v === 2 ? '雄性' : '无性别';
 }
@@ -40,22 +46,38 @@ function formatAttrValue(attrKey, value, suffix = '') {
   if (attrKey === 'category') return skillCategoryName(value);
   if (attrKey === 'type1' || attrKey === 'type2') return value > 0 ? petTypeName(value) : '无';
   if (attrKey === 'sex') return petSexName(value);
+  if (attrKey === 'canSwitch') return value > 0 ? '允许' : '禁止';
   return `${value}${suffix}`;
 }
 
 function formatOpValue(mod, attrKey = '') {
-  if (mod.isLazy && !mod.settled) return '？';
+  const suffix = (mod.op === 'addPct' || mod.op === 'subPct') ? '%' : '';
+  if (mod.isLazy && !mod.settled) {
+    if (mod.predicted) {
+      const chanceSuffix = mod.chance != null ? `（${mod.chance}%）` : '';
+      if (mod.valueMin != null && mod.valueMax != null) {
+        return `~${mod.valueMin}~${mod.valueMax}${suffix}${chanceSuffix}`;
+      }
+      if ((attrKey === 'category' || attrKey === 'type1' || attrKey === 'type2' || attrKey === 'sex') && (mod.op === 'set' || mod.op === 'final')) {
+        return `~${formatAttrValue(attrKey, mod.value)}${chanceSuffix}`;
+      }
+      return `~${mod.value ?? 0}${suffix}${chanceSuffix}`;
+    }
+    return '？';
+  }
+  if (mod.valueMin != null && mod.valueMax != null) {
+    return `${mod.valueMin}~${mod.valueMax}${suffix}`;
+  }
   if ((attrKey === 'category' || attrKey === 'type1' || attrKey === 'type2' || attrKey === 'sex') && (mod.op === 'set' || mod.op === 'final')) {
     return formatAttrValue(attrKey, mod.value);
   }
-  const suffix = (mod.op === 'addPct' || mod.op === 'subPct') ? '%' : '';
   return `${mod.value ?? 0}${suffix}`;
 }
 
 function getVisibleModifiers(attrInfo) {
   if (!attrInfo || !Array.isArray(attrInfo.modifiers)) return [];
   return attrInfo.modifiers.filter((m) => (
-    m.active || (m.isLazy && !m.settled && m.conditionPassed)
+    m.active || (m.isLazy && !m.settled && !m.predicted && m.conditionPassed)
   ));
 }
 
@@ -131,7 +153,10 @@ function formatDamagePreviewSections(preview) {
 
   for (const b of bonuses || []) {
     const lines = [];
-    const valText = (b.hasPendingLazy && b.damage === 0) ? '？' : `${b.damage}${b.hasPendingLazy ? '？' : ''}`;
+    const bMin = b.min ?? b.damage ?? 0;
+    const bMax = b.max ?? b.damage ?? 0;
+    const rngText = formatRange(bMin, bMax);
+    const valText = (b.hasPendingLazy && bMax === 0) ? '？' : `${rngText}${b.hasPendingLazy ? '？' : ''}`;
     lines.push(`<font color='#FF8A65'>附加${escHtml(b.label)}：${escHtml(valText)}</font>`);
     for (const mod of b.modifiers || []) {
       lines.push(formatModifierHtmlLine(mod));
@@ -148,8 +173,15 @@ function formatDamagePreviewSections(preview) {
  */
 export function buildSkillTipsHtml(sk) {
   const sections = [];
+  const descLines = [];
+  if (sk.flavor) {
+    descLines.push(`<font color='#94A3B8'>${escHtmlBr(sk.flavor)}</font>`);
+  }
   if (sk.tips) {
-    sections.push(`<font color='#CBD5E1'>${escHtml(sk.tips)}</font>`);
+    descLines.push(`<font color='#E2E8F0'>${escHtmlBr(sk.tips)}</font>`);
+  }
+  if (descLines.length) {
+    sections.push(descLines.join('<br>'));
   }
 
   for (const dmgSec of formatDamagePreviewSections(sk.damagePreview)) {
@@ -161,17 +193,24 @@ export function buildSkillTipsHtml(sk) {
     const a = attrs[key];
     if (!a) continue;
     const mods = getVisibleModifiers(a);
-    const changed = a.value !== a.base;
-    if (mods.length === 0 && !changed && !a.hasPendingLazy) {
+    const isRange = a.minValue != null && a.maxValue != null && a.minValue !== a.maxValue;
+    const changed = a.value !== a.base || isRange;
+    const initDisabled = key === 'enable' && a.value === 0 && a.base === 0;
+    if (mods.length === 0 && !changed && !a.hasPendingLazy && !initDisabled) {
       continue;
     }
     const suffix = a.suffix || '';
-    const valStr = formatAttrValue(key, a.value, suffix);
+    const valStr = isRange
+      ? `${formatAttrValue(key, a.minValue, suffix)} ~ ${formatAttrValue(key, a.maxValue, suffix)}`
+      : formatAttrValue(key, a.value, suffix);
     const baseStr = formatAttrValue(key, a.base, suffix);
     const block = [];
     block.push(`<font color='#FFD700'>${escHtml(a.label)}：${escHtml(valStr)}（${escHtml(baseStr)}）</font>`);
     for (const mod of mods) {
       block.push(formatModifierHtmlLine(mod, key));
+    }
+    if (initDisabled && mods.length === 0) {
+      block.push(`<font color='#F87171'>怒气不足</font>`);
     }
     sections.push(block.join('<br>'));
   }
@@ -251,8 +290,8 @@ export function buildPetInfoItem(pet) {
     sections.push(combatRows.join('<br>'));
   }
 
-  // HUD-already-shown or secondary attrs (`level`, `sex`, `type1`, `type2`): expand only when modified by effects
-  for (const key of ['level', 'sex', 'type1', 'type2']) {
+  // HUD-already-shown or secondary attrs (`level`, `sex`, `type1`, `type2`, `canSwitch`): expand only when modified by effects
+  for (const key of ['level', 'sex', 'type1', 'type2', 'canSwitch']) {
     const st = stats[key];
     if (!st) continue;
     const mods = getVisibleModifiers(st);
@@ -283,8 +322,11 @@ export function buildFeatureItem(feature) {
   const lines = [
     `<font color='#A78BFA'><b>特性：${escHtml(name)}</b></font> <font color='#94A3B8'>#${feature.id}</font>`,
   ];
+  if (feature.flavor) {
+    lines.push(`<font color='#94A3B8'>${escHtmlBr(feature.flavor)}</font>`);
+  }
   if (feature.tips) {
-    lines.push(`<font color='#E2E8F0'>${escHtml(feature.tips)}</font>`);
+    lines.push(`<font color='#E2E8F0'>${escHtmlBr(feature.tips)}</font>`);
   }
   return {
     id: FEATURE_ITEM_ID_BASE + Number(feature.id),
@@ -299,8 +341,11 @@ export function buildEmblemItem(emblem) {
   const lines = [
     `<font color='#FBBF24'><b>纹章：${escHtml(emblem.name)}</b></font> <font color='#94A3B8'>#${emblem.id}</font>`,
   ];
+  if (emblem.flavor) {
+    lines.push(`<font color='#94A3B8'>${escHtmlBr(emblem.flavor)}</font>`);
+  }
   if (emblem.tips) {
-    lines.push(`<font color='#E2E8F0'>${escHtml(emblem.tips)}</font>`);
+    lines.push(`<font color='#E2E8F0'>${escHtmlBr(emblem.tips)}</font>`);
   }
   return {
     id: EMBLEM_ITEM_ID_BASE + Number(emblem.id),
@@ -365,9 +410,12 @@ export function buildRealBuffData(b) {
   }
   meta.push(b.elapse === 0 ? '持续到战斗结束' : (b.round > 0 ? `剩余 ${b.round} 回合` : '持续到战斗结束'));
   lines.push(`<font color='#7DD3FC'>${escHtml(meta.join('　'))}</font>`);
+  if (b.flavor) {
+    lines.push(`<font color='#94A3B8'>${escHtmlBr(b.flavor)}</font>`);
+  }
   const renderedTips = formatBuffTipsText(b);
   if (renderedTips) {
-    lines.push(`<font color='#E2E8F0'>${escHtml(renderedTips)}</font>`);
+    lines.push(`<font color='#E2E8F0'>${escHtmlBr(renderedTips)}</font>`);
   }
   const varEntries = Object.entries(b.vars || {});
   if (varEntries.length > 0) {
@@ -469,7 +517,11 @@ export function buildArenaData(state, configStore, { winnerSide = 0, mapSwf = DE
 
   const wCode = state.weather ? weatherCodeFromId(state.weather.id) : 0;
   const weatherTips = state.weather
-    ? `<font color='#38BDF8'><b>${escHtml(state.weather.name)}</b></font>${state.weather.tips ? `<br><font color='#E2E8F0'>${escHtml(state.weather.tips)}</font>` : ''}`
+    ? [
+        `<font color='#38BDF8'><b>${escHtml(state.weather.name)}</b></font>`,
+        ...(state.weather.flavor ? [`<font color='#94A3B8'>${escHtmlBr(state.weather.flavor)}</font>`] : []),
+        ...(state.weather.tips ? [`<font color='#E2E8F0'>${escHtmlBr(state.weather.tips)}</font>`] : []),
+      ].join('<br>')
     : '';
 
   return {

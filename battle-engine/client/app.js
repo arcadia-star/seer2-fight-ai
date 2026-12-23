@@ -42,7 +42,7 @@ const EV_PRESETS = [
 ];
 
 const CORE_SKILL_ATTRS = ['power', 'anger', 'priority', 'combo', 'accuracyRate', 'criticalRate'];
-const EXTRA_SKILL_ATTRS = ['enable', 'accuracy', 'critical', 'ignoreShield', 'oppoDefStage', 'oppoSpfStage', 'typeRate'];
+const EXTRA_SKILL_ATTRS = ['enable', 'moveCount', 'accuracy', 'critical', 'ignoreShield', 'typeRate', 'oppoDefStage', 'oppoSpfStage'];
 const DISPLAY_PET_STATS = ['atk', 'def', 'spk', 'spf', 'spd', 'evasionRate'];
 
 const esc = (s) => String(s ?? '')
@@ -50,6 +50,7 @@ const esc = (s) => String(s ?? '')
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
+const escBr = (s) => esc(s).replace(/\r\n/g, '\n').replace(/\n/g, '<br>');
 
 const appTop = document.getElementById('app-top');
 const appRoot = document.getElementById('app');
@@ -146,7 +147,7 @@ function normalizePetSpec(raw) {
   const ev = { hp: 0, atk: 0, def: 0, spk: 0, spf: 0, spd: 0, ...(raw.ev || {}) };
   const emblems = Array.isArray(raw.emblems)
     ? raw.emblems.map(Number).filter(Boolean).slice(0, 2)
-    : (m.emblemId ? [m.emblemId] : []);
+    : [m.emblemId, m.emblem2Id].map(Number).filter((id, i, arr) => id > 0 && arr.indexOf(id) === i);
 
   return {
     monsterId: m.id,
@@ -739,15 +740,15 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
             <label class="form-field">精灵特性
               <select class="select" data-pet-field="featureId">${featOptions}</select>
             </label>
-            ${featObj?.tips ? `<div class="trait-hint">${esc(featObj.tips)}</div>` : ''}
+            ${featObj?.tips ? `<div class="trait-hint">${escBr(featObj.tips)}</div>` : ''}
             <label class="form-field">第一纹章
               <select class="select" data-pet-field="emblem0">${buildEmblemOpts(emb1)}</select>
             </label>
-            ${emb1Obj?.tips ? `<div class="trait-hint" style="border-left-color:var(--amber)">${esc(emb1Obj.tips)}</div>` : ''}
+            ${emb1Obj?.tips ? `<div class="trait-hint" style="border-left-color:var(--amber)">${escBr(emb1Obj.tips)}</div>` : ''}
             <label class="form-field">第二纹章
               <select class="select" data-pet-field="emblem1">${buildEmblemOpts(emb2)}</select>
             </label>
-            ${emb2Obj?.tips ? `<div class="trait-hint" style="border-left-color:var(--amber)">${esc(emb2Obj.tips)}</div>` : ''}
+            ${emb2Obj?.tips ? `<div class="trait-hint" style="border-left-color:var(--amber)">${escBr(emb2Obj.tips)}</div>` : ''}
           </div>
 
           <div class="editor-section">
@@ -800,7 +801,8 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
                       ${sk.priority ? `<span>先制 ${sk.priority > 0 ? '+' : ''}${sk.priority}</span>` : ''}
                       ${sk.combo > 1 ? `<span>连击 ${sk.combo}</span>` : ''}
                     </div>
-                    <div class="skill-slot-tips">${esc(sk.tips || '无特殊效果')}</div>
+                    ${sk.flavor ? `<div class="skill-slot-tips" style="color:var(--text-muted)">${escBr(sk.flavor)}</div>` : ''}
+                    <div class="skill-slot-tips">${escBr(sk.tips || '无特殊效果')}</div>
                   </div>
                 `;
               }).join('')}
@@ -825,7 +827,8 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
                         ${ult ? '<button class="btn xs danger" id="btn-clear-ultimate">清空</button>' : ''}
                       </div>
                     </div>
-                    ${ult ? `<div class="skill-slot-tips">${esc(ult.tips || '无特殊效果')}</div>` : ''}
+                    ${ult?.flavor ? `<div class="skill-slot-tips" style="color:var(--text-muted)">${escBr(ult.flavor)}</div>` : ''}
+                    ${ult ? `<div class="skill-slot-tips">${escBr(ult.tips || '无特殊效果')}</div>` : ''}
                   </div>
                 `;
               })()}
@@ -959,6 +962,7 @@ function renderPickerListItems() {
     const origin = learnableOrigins.get(s.id);
     return s.name.toLowerCase().includes(q)
       || String(s.id).includes(q)
+      || (s.flavor || '').toLowerCase().includes(q)
       || (s.tips || '').toLowerCase().includes(q)
       || (origin && origin.name.toLowerCase().includes(q));
   }).slice(0, 100);
@@ -979,7 +983,8 @@ function renderPickerListItems() {
             ${fromPreBadge}
             <span class="badge">威 ${s.power} · 怒 ${s.anger} · 命 ${s.accuracy}%${s.priority ? ` · 先制 ${s.priority > 0 ? '+' : ''}${s.priority}` : ''}</span>
           </div>
-          <div class="picker-item-sub">${esc(s.tips || '无特殊效果')}</div>
+          ${s.flavor ? `<div class="picker-item-sub" style="color:var(--text-muted)">${escBr(s.flavor)}</div>` : ''}
+          <div class="picker-item-sub">${escBr(s.tips || '无特殊效果')}</div>
         </div>
         <span class="btn xs primary">装备</span>
       </div>
@@ -1091,7 +1096,7 @@ function renderModifierListItems(attrInfo) {
   const items = [];
   items.push(`
     <li class="breakdown-item base">
-      <span><span class="mod-op">base ${attrInfo.exactBase ?? attrInfo.base}${attrInfo.suffix}</span></span>
+      <span><span class="mod-op">base ${attrInfo.base}${attrInfo.suffix}</span></span>
       <span class="mod-source">初始基础值</span>
     </li>
   `);
@@ -1100,8 +1105,15 @@ function renderModifierListItems(attrInfo) {
     let cls = 'active';
     let extraTag = '';
     if (mod.isLazy && !mod.settled) {
-      cls = mod.conditionPassed ? 'lazy-pending' : 'inactive';
-      extraTag = mod.conditionPassed ? 'Lazy 待结算' : '条件未满足 (Lazy)';
+      if (mod.predicted) {
+        cls = mod.active ? 'lazy-pending' : 'inactive';
+        extraTag = mod.active
+          ? (mod.chance != null ? `Lazy 概率预测 (${mod.chance}%)` : 'Lazy 预测')
+          : '预测未生效 (Lazy)';
+      } else {
+        cls = mod.conditionPassed ? 'lazy-pending' : 'inactive';
+        extraTag = mod.conditionPassed ? 'Lazy 待结算' : '条件未满足 (Lazy)';
+      }
     } else if (mod.isLazy && mod.settled) {
       cls = mod.ok ? 'lazy-settled' : 'inactive';
       extraTag = mod.ok ? '已结算' : `结算未生效${mod.reason ? `(${mod.reason})` : ''}`;
@@ -1513,17 +1525,28 @@ function renderSidePanel(teamState, state) {
         ` : ''}
       </div>
 
-      ${teamState.pets.length > 1 ? `
+      ${teamState.pets.length > 1 ? (() => {
+        const canSwitchStat = pet.stats?.canSwitch;
+        const canSwitch = pet.alive <= 0 || !canSwitchStat || canSwitchStat.value > 0;
+        const switchLockReason = !canSwitch
+          ? (canSwitchStat?.modifiers?.find(m => m.active && m.source)?.source || '禁止主动换场')
+          : '';
+        return `
         <div>
-          <div class="section-title"><span>队伍成员（点击替补可选择本回合换场）</span></div>
+          <div class="section-title">
+            <span>队伍成员（${canSwitch ? '点击替补可选择本回合换场' : '当前无法主动换场'}）</span>
+            ${!canSwitch ? `<span class="badge red" title="${esc(switchLockReason)}">禁止换场</span>` : ''}
+          </div>
           <div class="bench-strip">
             ${teamState.pets.map(p => {
               const isAct = p.position === 1;
               const isDead = p.alive <= 0;
               const isSwitchSel = curAction?.type === 'switch' && curAction.toPid === p.pid;
+              const clickable = !isAct && !isDead && canSwitch && state.phase === 'waiting_input';
               return `
-                <span class="bench-pill ${isAct ? 'active-pet' : ''} ${isDead ? 'dead' : ''} ${isSwitchSel ? 'selected-switch' : ''}"
-                      ${!isAct && !isDead && state.phase === 'waiting_input' ? `data-select-switch="${team}:${p.pid}"` : ''}>
+                <span class="bench-pill ${isAct ? 'active-pet' : ''} ${isDead ? 'dead' : ''} ${!isAct && !isDead && !canSwitch ? 'dead' : ''} ${isSwitchSel ? 'selected-switch' : ''}"
+                      ${clickable ? `data-select-switch="${team}:${p.pid}"` : ''}
+                      ${!isAct && !isDead && !canSwitch ? `title="无法主动换场（${esc(switchLockReason)}）"` : ''}>
                   <span>${esc(p.name)}</span>
                   <span style="font-family:var(--mono);color:var(--text-dim)">${p.hp}/${p.mhp}</span>
                   ${isAct ? '<span class="badge green" style="padding:0 4px">出战</span>' : isSwitchSel ? '<span class="badge amber" style="padding:0 4px">换入</span>' : ''}
@@ -1532,7 +1555,8 @@ function renderSidePanel(teamState, state) {
             }).join('')}
           </div>
         </div>
-      ` : ''}
+      `;
+      })() : ''}
 
       <div>
         <div class="section-title">
@@ -1552,7 +1576,8 @@ function renderSkillCard(team, pet, sk, state) {
   const isSelected = curAction?.type === 'skill' && curAction.skillId === sk.id;
   const disabled = !isSkillEnabled(pet, sk);
   const disableReason = disabled
-    ? (sk.attrs?.enable?.modifiers?.find(m => m.active && m.description)?.description || '不可用')
+    ? (sk.attrs?.enable?.modifiers?.find(m => m.active && m.description)?.description
+      || (pet.alive <= 0 ? '已阵亡' : pet.anger < (sk.attrs?.anger?.value ?? 0) ? '怒气不足' : '不可用'))
     : '';
   const expKey = `${team}:${sk.id}`;
   const manuallyExpandedAttr = ui.expandedSkillAttr[expKey] || null;
@@ -1561,7 +1586,7 @@ function renderSkillCard(team, pet, sk, state) {
     ...CORE_SKILL_ATTRS,
     ...EXTRA_SKILL_ATTRS.filter(k => {
       const a = sk.attrs[k];
-      return a.modifiers.length > 0 || (a.exactValue ?? a.value) !== (a.exactBase ?? a.base) || a.hasPendingLazy;
+      return a.modifiers.length > 0 || a.value !== a.base || a.hasPendingLazy || (k === 'enable' && a.value === 0);
     }),
   ];
 
@@ -1587,7 +1612,8 @@ function renderSkillCard(team, pet, sk, state) {
         </div>
         <span style="font-family:var(--mono);font-size:11px;color:var(--text-muted)">#${sk.id}</span>
       </div>
-      ${sk.tips ? `<div class="skill-card-tips">${esc(sk.tips)}</div>` : ''}
+      ${sk.flavor ? `<div class="skill-card-tips" style="color:var(--text-muted)">${escBr(sk.flavor)}</div>` : ''}
+      ${sk.tips ? `<div class="skill-card-tips">${escBr(sk.tips)}</div>` : ''}
       ${sk.damagePreview ? (() => {
         const dp = sk.damagePreview;
         const fmtPct = (v) => `${Number.isInteger(v) ? v : Number(v.toFixed(1))}%`;
@@ -1616,7 +1642,10 @@ function renderSkillCard(team, pet, sk, state) {
           parts.push(`伤害 ${rng}${critRng}${q}`);
         }
         for (const b of dp.bonuses || []) {
-          const v = (b.hasPendingLazy && b.damage === 0) ? '?' : `${b.damage}${b.hasPendingLazy ? '?' : ''}`;
+          const bMin = b.min ?? b.damage ?? 0;
+          const bMax = b.max ?? b.damage ?? 0;
+          const bRng = bMin === bMax ? `${bMin}` : `${bMin}~${bMax}`;
+          const v = (b.hasPendingLazy && bMax === 0) ? '?' : `${bRng}${b.hasPendingLazy ? '?' : ''}`;
           parts.push(`附加${b.label} ${v}`);
         }
         return parts.length ? `<div class="skill-card-tips" style="color:#fb923c;font-family:var(--mono)">预估：${esc(parts.join(' · '))}</div>` : '';
@@ -1625,13 +1654,15 @@ function renderSkillCard(team, pet, sk, state) {
       <div class="skill-attrs-bar">
         ${visibleAttrKeys.map(k => {
           const a = sk.attrs[k];
-          const changed = (a.exactValue ?? a.value) !== (a.exactBase ?? a.base);
+          const isRange = a.minValue != null && a.maxValue != null && a.minValue !== a.maxValue;
+          const valDisp = isRange ? `${a.minValue}~${a.maxValue}${a.suffix}` : `${a.value}${a.suffix}`;
+          const changed = a.value !== a.base || isRange;
           const isExp = manuallyExpandedAttr === k;
           const cls = `${isExp ? 'expanded' : ''} ${a.hasPendingLazy ? 'has-lazy' : changed ? 'changed' : ''}`;
           return `
             <span class="attr-chip ${cls}" data-expand-skill-attr="${team}:${sk.id}:${k}" title="点击查看 ${esc(a.label)} 完整计算明细">
               <span class="attr-chip-label">${esc(a.label)}</span>
-              <strong>${a.exactValue ?? a.value}${a.suffix}</strong>
+              <strong>${valDisp}</strong>
               ${a.hasPendingLazy ? '<span class="attr-chip-lazy-mark">?</span>' : ''}
             </span>
           `;
@@ -1642,9 +1673,11 @@ function renderSkillCard(team, pet, sk, state) {
         <div class="inline-mods">
           ${autoBreakdownKeys.map(k => {
             const a = sk.attrs[k];
+            const isRange = a.minValue != null && a.maxValue != null && a.minValue !== a.maxValue;
+            const valDisp = isRange ? `${a.minValue}~${a.maxValue}${a.suffix}` : `${a.value}${a.suffix}`;
             return `
               <div class="inline-mod-group">
-                <div class="inline-mod-group-title">${esc(a.label)}（当前 ${a.exactValue ?? a.value}${a.suffix}${a.hasPendingLazy ? '，含未结算 Lazy' : ''}）</div>
+                <div class="inline-mod-group-title">${esc(a.label)}（当前 ${valDisp}${a.hasPendingLazy ? '，含未结算 Lazy' : ''}）</div>
                 <ul class="breakdown-list">${renderModifierListItems(a)}</ul>
               </div>
             `;
@@ -2071,6 +2104,13 @@ document.body.addEventListener('click', (e) => {
   if (el.dataset.selectSwitch) {
     const [team, toPid] = el.dataset.selectSwitch.split(':').map(Number);
     if (engine.phase === 'waiting_input') {
+      const state = engine.getViewState();
+      const side = team === 1 ? state.left : state.right;
+      const canSwitch = side?.active?.alive <= 0 || (side?.active?.stats?.canSwitch?.value ?? 1) > 0;
+      if (!canSwitch) {
+        showToast(`${side?.active?.name || '当前精灵'} 无法主动换场`);
+        return;
+      }
       ui.selectedActions[team] = { type: 'switch', toPid };
       render();
     }

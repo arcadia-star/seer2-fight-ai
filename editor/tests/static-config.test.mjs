@@ -7,9 +7,9 @@ const raw = JSON.parse(rawText);
 
 const store = createStaticStore(raw);
 const stats = store.stats();
-assert.equal(stats.monsters, 466);
-assert.equal(stats.skills, 3327);
-assert.equal(stats.buffs, 361);
+assert.equal(stats.monsters, 467);
+assert.equal(stats.skills, 3348);
+assert.equal(stats.buffs, 366);
 assert.equal(stats.characters, 25);
 assert.equal(stats.items, 193);
 assert.equal(store.config.items[0].id, 700001);
@@ -62,17 +62,49 @@ assert.equal(isolated.exportJson(), exported);
 assert.ok(STATIC_CONFIG_SCHEMA_TS.includes('interface StaticConfigFile'));
 assert.equal(normalizeStaticConfig({}).monsters.length, 0);
 
-// Permanent buffs (elapse = 0) are always normalized to defaultRound = 1
+// Permanent buffs (elapse = 0) are always normalized to defaultRound = 1, and nullable meta fields omit null defaults
 const normalizedBuffs = normalizeStaticConfig({
   buffs: [
-    { id: 9901, name: '永久测试', elapse: 0, defaultRound: 5 },
-    { id: 9902, name: '时限测试', elapse: 1, defaultRound: 5 },
+    { id: 9901, name: '永久测试', elapse: 0, defaultRound: 5, polarity: null, dispellable: null, copyable: null },
+    { id: 9902, name: '时限测试', elapse: 1, defaultRound: 5, polarity: 1, dispellable: 0, copyable: 1 },
   ],
 }).buffs;
 assert.equal(normalizedBuffs[0].elapse, 0);
 assert.equal(normalizedBuffs[0].defaultRound, 1);
+assert.equal('polarity' in normalizedBuffs[0], false);
+assert.equal('dispellable' in normalizedBuffs[0], false);
+assert.equal('copyable' in normalizedBuffs[0], false);
 assert.equal(normalizedBuffs[1].elapse, 1);
 assert.equal(normalizedBuffs[1].defaultRound, 5);
+assert.equal(normalizedBuffs[1].polarity, 1);
+assert.equal(normalizedBuffs[1].dispellable, 0);
+assert.equal(normalizedBuffs[1].copyable, 1);
+
+const metaImportCfg = {
+  ...raw,
+  buffs: [
+    { ...raw.buffs[0], polarity: null, dispellable: null, copyable: null },
+    { ...raw.buffs[1], polarity: 1, dispellable: 0, copyable: 1 },
+  ],
+};
+const metaStore = createStaticStore();
+metaStore.importJson(JSON.stringify(metaImportCfg), { save: false });
+assert.equal('polarity' in metaStore.config.buffs[0], false);
+assert.equal(metaStore.config.buffs[1].polarity, 1);
+assert.equal(metaStore.config.buffs[1].dispellable, 0);
+assert.equal(metaStore.config.buffs[1].copyable, 1);
+assert.throws(() => metaStore.importJson(JSON.stringify({
+  ...raw,
+  buffs: [{ ...raw.buffs[0], polarity: 9 }],
+}), { save: false }));
+assert.throws(() => metaStore.importJson(JSON.stringify({
+  ...raw,
+  buffs: [{ ...raw.buffs[0], dispellable: 2 }],
+}), { save: false }));
+assert.throws(() => metaStore.importJson(JSON.stringify({
+  ...raw,
+  buffs: [{ ...raw.buffs[0], copyable: -1 }],
+}), { save: false }));
 
 // Monster evolveFrom enforces strictly smaller ID (< id) and defaults to 0
 const normalizedMonsters = normalizeStaticConfig({
@@ -88,6 +120,14 @@ assert.equal(normalizedMonsters[1].evolveFrom, 1);
 assert.equal(normalizedMonsters[2].evolveFrom, 0);
 assert.equal(store.config.monsters.find((m) => m.id === 3)?.evolveFrom, 2);
 assert.equal(store.config.monsters.find((m) => m.id === 157)?.evolveFrom, 156);
+const yuesefu = store.config.monsters.find((m) => m.id === 999);
+assert.equal(yuesefu?.name, '约瑟王');
+assert.equal(yuesefu?.type1, 19);
+assert.equal(yuesefu?.moveIds.length, 21);
+const wangquan = store.config.buffs.find((b) => b.id === 11474);
+assert.deepEqual([wangquan?.polarity, wangquan?.dispellable, wangquan?.copyable], [1, 0, 0]);
+assert.equal(store.config.typeRates.find((r) => r.atkType === 19 && r.defType === 3)?.rate, 125);
+assert.equal(store.config.typeRates.find((r) => r.atkType === 3 && r.defType === 19)?.rate, 75);
 
 store2.clearLocalStorage();
 console.log('✓ 静态配置独立存储、XML 提取数据、本地持久化与独立导入导出通过');

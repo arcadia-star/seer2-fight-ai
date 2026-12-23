@@ -14,6 +14,9 @@ export const BUFF_CONFIG_FIELDS = [
   { key: 'countMerge', description: '重复施加时个数 / 层数默认合并方式（set 覆盖 / add 叠加 / nlt 取较大），默认 add', type: 'BuffMergeOp' },
   { key: 'pointMerge', description: '重复施加时点数默认合并方式（set 覆盖 / add 叠加 / nlt 取较大），默认 add', type: 'BuffMergeOp' },
   { key: 'valueMerge', description: '重复施加时数值默认合并方式（set 覆盖 / add 叠加 / nlt 取较大），默认 set', type: 'BuffMergeOp' },
+  { key: 'polarity', description: '印记性质覆盖（null 系统默认，1 增益，-1 减益，0 中性）', type: 'i32', nullable: true },
+  { key: 'dispellable', description: '是否可驱散覆盖（null 系统默认，1 是，0 否）', type: 'i32', nullable: true },
+  { key: 'copyable', description: '是否可复制覆盖（null 系统默认，1 是，0 否）', type: 'i32', nullable: true },
 ];
 
 export const SKILL_CONFIG_FIELDS = [

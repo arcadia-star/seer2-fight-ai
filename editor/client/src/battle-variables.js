@@ -1,9 +1,9 @@
 import { maskNonCode, codeCalls } from './code-syntax.js';
-import { buffMethodArguments } from './buff-arguments.js';
+import { buffMethodArguments, changeStateMethodArguments } from './buff-arguments.js';
 import { BUILTIN_FUNCTIONS_TS } from './builtin-functions.js';
 import { variableContext } from './code-variables.js';
-import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
-import { EVENT_GLOBALS, EXTRA_EVENT_TYPES, eventGlobalAvailable } from './event-types.js';
+import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, MOVE_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
+import { EVENT_GLOBALS, EXTRA_EVENT_TYPES, STATE_CHANGE_OPTIONS, eventGlobalAvailable } from './event-types.js';
 export { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_STATE_FIELDS, ARENA_FIELDS, SKILL_FIELDS, SKILL_METHOD, BUFF_FIELDS, BUFF_METHOD, ITEM_FIELDS, ITEM_METHOD, HURT_EVENT_FIELDS } from './battle-types.js';
 export function variableFunction(name, context, index) {
   const dot = name.lastIndexOf('.');
@@ -45,6 +45,11 @@ export interface SkillVars {
     [key: string]: i32; // 技能自定义变量，支持 +=、-=、= 赋值；未写入字段默认 0
 }
 
+export interface PetVars {
+    #[op(set, add, sub)]
+    [key: string]: i32; // 精灵自定义变量，支持 +=、-=、= 赋值；未写入字段默认 0
+}
+
 export interface Skill {
 ${fieldDefinitions(SKILL_FIELDS)}
 }
@@ -65,6 +70,9 @@ export interface PetInit {
 ${fieldDefinitions(PET_INIT_FIELDS)}
 }
 
+export type StateAttr = ${STATE_CHANGE_OPTIONS.attr.map(v => `'${v}'`).join(' | ')};
+export type StateOp = ${STATE_CHANGE_OPTIONS.op.map(v => `'${v}'`).join(' | ')};
+
 export interface Pet {
 ${fieldDefinitions(PET_FIELDS.slice(0, afterSkillList))}
     readonly skill(skillId: i32): Skill; // 查询技能
@@ -79,6 +87,7 @@ ${fieldDefinitions(PET_FIELDS.slice(afterItemList, afterEmblemList))}
 ${fieldDefinitions(PET_FIELDS.slice(afterEmblemList))}
 
 ${PET_BUFF_MUTATIONS.map(method => `    ${method.signature}; // ${method.description}`).join('\n')}
+    ${CHANGE_STATE_METHOD.signature}; // ${CHANGE_STATE_METHOD.description}
 }
 
 export interface Arena {
@@ -95,6 +104,14 @@ ${fieldDefinitions(variableFields('CurrentTurnRecord'))}
 
 export interface TurnRecord {
 ${fieldDefinitions(TURN_RECORD_FIELDS)}
+}
+
+export interface CurrentMoveRecord {
+${fieldDefinitions(variableFields('CurrentMoveRecord'))}
+}
+
+export interface MoveRecord {
+${fieldDefinitions(MOVE_RECORD_FIELDS)}
 }
 
 ${Object.entries(EFFECT_SOURCE_TYPES).map(([type, fields]) => `export interface ${type} {\n${fieldDefinitions(fields)}\n}`).join('\n\n')}
@@ -139,21 +156,30 @@ export type AttrResult =
     | { ok: true; value: i32 }
     | { ok: false; reason?: string };
 
+// 仅用于只读预览：支持确定值、区间预测 [min, max]、可选概率 chance (0~100) 或当前未触发 { ok: false }
+export type AttrPreviewResult =
+    | { ok: true; value: i32; chance?: i32 }
+    | { ok: true; min: i32; max: i32; chance?: i32 }
+    | { ok: false };
+
 // 技能、伤害、精灵、状态变更和印记属性共用唯一登记函数 changeAttr
 export type AttrOp = 'add' | 'sub' | 'set' | 'mul' | 'nlt' | 'ngt' | 'final' | 'addPct' | 'subPct';
 export type AttrValueFn = (() => i32) | ((cur: i32) => i32);
 export type AttrLazyFn = (() => AttrResult) | ((cur: i32) => AttrResult);
+export type AttrPreviewFn = (() => AttrPreviewResult) | ((cur: i32) => AttrPreviewResult);
 export type AttrCondition = (() => boolean) | ((cur: i32) => boolean);
 
-// amount / value / lazy 三选一；命名参数使用 =，顺序任意；#onPetAttr 禁止使用 lazy
+// amount / value / lazy 三选一；preview 仅可与 lazy 搭配且只读；命名参数使用 =，顺序任意；#onPetAttr 禁止使用 lazy
 declare function changeAttr(
     op: AttrOp,
     amount?: i32,
     *,
     value?: AttrValueFn,
     lazy?: AttrLazyFn,
+    preview?: AttrPreviewFn,
     condition?: AttrCondition,
     description?: string,
+    sideEffect: i32 = 0,
 ): void;${includeBuiltins ? `\n\n${BUILTIN_FUNCTIONS_TS}` : ''}`;
 }
 
@@ -221,9 +247,11 @@ export function validateVariableAccess(code, { hookCode = '', hookless = false, 
     if (!method || call.end === undefined) continue;
     if (!hookless && method.blocked?.includes(hookCode)) out.push({
       severity: 'error', scope: 'code', index: call.index, length: call.name.length,
-      message: `${call.name} 在事件 #${hookCode} 中禁止修改印记`,
+      message: `${call.name} 在事件 #${hookCode} 中禁止修改${method.key === 'changeState' ? '状态' : '印记'}`,
     });
-    if (method.namedParams) {
+    if (method.key === 'changeState') {
+      out.push(...changeStateMethodArguments(call).issues.map(issue => ({ severity: 'error', scope: 'code', ...issue })));
+    } else if (method.namedParams) {
       out.push(...buffMethodArguments(call, method.key).issues.map(issue => ({ severity: 'error', scope: 'code', ...issue })));
     } else if (call.args.length !== method.params.length || call.args.some(arg => !arg.raw.trim())) {
       out.push({ severity: 'warning', scope: 'code', index: call.index, length: call.name.length,

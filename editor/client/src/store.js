@@ -50,6 +50,7 @@ function compactWorkspace(ws) {
   const compactObject = (object) => ({
     key: object.key,
     name: object.name,
+    ...(object.flavor ? { flavor: object.flavor } : {}),
     tips: object.tips || '',
     effects: (object.effects || []).map((item) => item.effect !== undefined
       ? { effect: item.effect, args: item.args || {} }
@@ -101,6 +102,7 @@ function compactWorkspace(ws) {
       id: monster.id,
       numbersId: monster.numbersId,
       emblemId: monster.emblemId,
+      ...(monster.emblem2Id ? { emblem2Id: monster.emblem2Id } : {}),
       defName: monster.defName,
       featureId: monster.featureId,
       features: monster.features,

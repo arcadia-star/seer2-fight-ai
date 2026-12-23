@@ -72,11 +72,15 @@ export function upgradeWorkspace(ws) {
   }
   for (const effect of ws.buffEffects || []) upgradeLegacyHandlers(effect);
   upgradeLegacyRules(ws);
-  if (oldHooks.has('onChangeHurt') && ws.buffEffects?.some(e => e.blocks?.some(b => b.code?.includes('splitHurt(')))
-      && !ws.functions?.some(f => (f.key || f.code) === 'splitHurt')) {
-    (ws.functions ??= []).push({ key: 'splitHurt', allowed: ['onDamageAttr'], params: [
-      { key: 'target', type: 'enum', options: ['self', 'oppo'] }, { key: 'amount', type: 'default' },
-    ] });
+  const dealHurtFn = ws.functions?.find(f => (f.key || f.code) === 'dealHurt');
+  if (dealHurtFn) {
+    const channelParam = dealHurtFn.params?.find(p => p.key === 'channel');
+    if (channelParam && Array.isArray(channelParam.options) && !channelParam.options.some(o => (o.key || o) === 'reflect')) {
+      channelParam.options.push('reflect');
+    }
+    if (Array.isArray(dealHurtFn.params) && !dealHurtFn.params.some(p => p.key === 'split')) {
+      dealHurtFn.params.push({ key: 'split', type: 'default', options: [] });
+    }
   }
   for (const effect of ws.skillEffects || []) {
     if (!effect.blocks?.length || !effect.blocks.every(b => (b.hook || b.hookCode) === 'onPetAttr'

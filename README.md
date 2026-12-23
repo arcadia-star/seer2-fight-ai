@@ -89,7 +89,7 @@ flowchart LR
 | 模块 | 数量 | 说明 |
 | --- | ---: | --- |
 | 事件 Hook | 14 | 8 个流程 Hook + 6 个属性/伤害/变更 Hook |
-| 原生 / 内置函数 | 5 + 5 | `changeAttr` / `dealHurt` / `reflectHurt` / `splitHurt` / `replaySkillEffects` + 数学/随机内置函数 |
+| 原生 / 内置函数 | 3 + 5 | `changeAttr` / `dealHurt` / `replaySkillEffects` + 数学/随机内置函数 |
 | 扩展函数 | 21 | 纯 DSL 编写，防重复逻辑（如 `hasActedThisRound`、`isFromSystem`、`countConsecutiveHits` 等） |
 | 系统效果 | 20 | `system:101`～`system:705`，覆盖开局、回合、状态联动、属性初值/约束、行动与伤害结算 |
 | 通用词条 | 664 | 技能 376 / 印记 170 / 纹章 45 / 特性 69 / 天气 4 |
@@ -248,20 +248,3 @@ CMD ["node", "server/server.mjs"]
 - [editor/docs/engine-runtime.md](editor/docs/engine-runtime.md)：战斗引擎运行期内核契约
 - [editor/docs/damage-dsl.md](editor/docs/damage-dsl.md)：伤害 8 阶段管线与穿透/防循环矩阵
 - [battle-engine/README.md](battle-engine/README.md)：对战引擎独立启动与核心特性说明
-
-### 阵亡事务事件（onBeforeFaint / onFaint）
-
-- `onBeforeFaint(target)`：实际 HP 从正数扣减到 <=0、既有伤害拦截与锁血阶段结束后、体力写入及 alive=0 之前触发。也允许显式 alive=0 请求进入同一个保命事件。设置 `eventFaint.reviveHp = 正数` 请求保命，按最大体力约束；首个成功请求生效，后续保命词条不再执行。此为保命事务，不把精灵短暂标为阵亡，未发生真实阵亡就不触发 onFaint。
-- `onFaint(target)`：真实 alive 从 1→0 后且本次 HP/伤害事务最终胜负判定之前触发。不能用 reviveHp、alive 或 arena.end 直接复活/抢占判胜；需保命的机制使用前一事件。
-- 两类事件内的 `eventFaint` 为因果快照：sourcePid、targetPid、skillId（实际技能来源；无则0）、sourceBuffId、channel（非伤害直接扣血为 direct）、damage（含溢出扣减）、hpBefore、hpLoss（不含溢出）、critical、round、turn。target=self 是受害者自身持有的效果，target=oppo 是实际伤害来源持有的效果，target=this 为实际来源技能自己的效果。来源不明的 victim 自身事件可读取当前对手，但不会把当前对手误判为击败者。自损不触发自己的击败技能效果。
-- `onFaint` 可使用 `dealHurt(self,oppo,amount,fixed)` 等合法伤害通道触发真实阵亡反击；该伤害仍归入最外层阵亡事务，未允许在 `onBeforeFaint` 发起伤害。
-- 保留已有系统 202/203 的 HP、alive 和对局结果规则。203 的胜负结算延迟至最外层的 HP/伤害事务完成，包含嵌套阵亡、已排队反弹/分摊等；同事务双方全灭为平局。不同独立行动之间继续正常终止。沙盒直接设置 HP 仍绕过战斗事件。
-- 编辑器的事件参数、上下文成员补全、只读验证及词条分组同步支持；战斗测试 `battle-engine/tests/faint-events.test.mjs` 验证保命一次、末只与有替补的阵亡、直接 HP 损失、嵌套阵亡与队列反伤平局、真实配置击败奖励。
-
-### 补充 DSL：克制倍率与命中段威力
-
-- `onSkillAttr(typeRate)`：克制百分比为精确小数，100 = 1 倍。沿用普通属性修饰器（例如 `changeAttr(nlt,100)`）；可改变 0 免疫，强克制不得被下限操作降低。旧战报整数倍率字段保留，预览提供精确值。
-- `onMoveStart(target)`：每个实际命中的逻辑攻击段，在浮动与暴击随机值已选定、该段攻防威力计算前调用；`this` 当前技能，`self` 攻击方持有来源，`oppo` 受击方持有来源。`eventMove.index` 从 1 起，`count` 为连击段数，`critical` 为本段实际 0/1，`sourcePid/targetPid/skillId/typeRate` 只读，`power` 可写。例如 `if(eventMove.critical==0){eventMove.power += 35;}`。预览复用同一纯计算，不重新掷骰或消耗 Lazy 资源。本接口不拆分原 Turn 汇总扣血、动画和伤害后事件。暂只提供段级威力计算，不提供段级副作用。
-
-- `self.consumeBuffOnce(buffId,count)`：仅实际执行技能自身的属性 Lazy 可调用。一次 Turn 内，同一精灵、技能、印记、数量多次请求返回首次足量消耗结果（含失败）；不同 Turn 重新判断。普通 `consumeBuff` 保持原语义。用于同一费用同时改变命中、威力等属性；禁止在预览或先制排序时付费。
-- `onWeatherChange()`：场上存活精灵持有的效果及系统监听真实环境变更，`eventWeatherChange.before/after/sourcePid/skillId` 只读；天气先更新后触发，一致的天气重复设置不触发。初始天气和调试直接赋值不触发技能事件。

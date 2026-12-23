@@ -75,7 +75,7 @@ function callContext(code, cursor) {
 }
 
 function signature(def) {
-  if (def.code === CHANGE_ATTR_FUNCTION) return 'changeAttr(op, amount?, *, value?, lazy?, condition?, description?)';
+  if (def.code === CHANGE_ATTR_FUNCTION) return 'changeAttr(op, amount?, *, value?, lazy?, preview?, condition?, description?)';
   const params = (def.params || []).map((p) => p.key).join(',');
   return `${def.code}(${params})`;
 }
@@ -106,8 +106,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
     ...f,
     blocked: hookCode !== null && (!functionAllowedInHook(f, hookCode) || (policy.registrationBlocked && f.code === CHANGE_ATTR_FUNCTION) || (attrHook
       && !Object.hasOwn(ATTRIBUTE_REGISTRATIONS, f.code) && !skillAttrFunctionAllowed(f, lazy, byCode))
-      || (hookCode === DAMAGE_ATTR_HOOK && f.code === 'splitHurt' && damageStage !== 'split')
-      || (hookCode === DAMAGE_ATTR_HOOK && f.code === 'reflectHurt' && damageStage !== 'shield')),
+      || (hookCode === DAMAGE_ATTR_HOOK && f.code === 'dealHurt' && !['split', 'absorb', 'shield', 'after'].includes(damageStage))),
   }));
   const context = variableContext(code);
   const eventContext = { hookCode, hookless: hookCode === null, object,
@@ -116,11 +115,17 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
 
 
 
+  const findEventGlobal = (owner, type, pos) => {
+    const binding = context.variablesAt(pos).find(v => v.name === owner);
+    if (binding?.builtin) return EVENT_GLOBALS.find(def => def.key === owner && def.type === type);
+    return EVENT_GLOBALS.find(def => def.type === type && def.type !== 'Pet');
+  };
+
   // 成员补全优先于外层函数实参；例如 changeAttr(add, self.hp)。
   const before = maskNonCode(code.slice(0, start));
   const member = context.memberAt(start);
   const memberType = member?.type;
-  const eventGlobal = EVENT_GLOBALS.find(def => def.type === memberType);
+  const eventGlobal = findEventGlobal(member?.owner, memberType, start);
   if (eventGlobal && !eventGlobalAvailable(eventGlobal, eventContext)) return { items: [], start, end };
   if ((memberType === 'SkillContext' || memberType === 'SkillVars') && !skillContext) return { items: [], start, end };
 
@@ -136,17 +141,20 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
     for (const src of sources) {
       for (const m of maskNonCode(src).matchAll(/\bvars\s*\.\s*([A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*)/g)) keys.add(m[1]);
     }
-    const detail = type === 'SkillVars' ? '技能自定义变量，默认 0' : '印记自定义变量，默认 0';
+    const detail = type === 'SkillVars' ? '技能自定义变量，默认 0' : type === 'PetVars' ? '精灵自定义变量，默认 0' : '印记自定义变量，默认 0';
     return [...keys].sort().map(key => ({ key, description: detail }));
   };
   const fields = (isBuffVarsType(memberType) ? runtimeVarsFields(memberType) : variableFields(memberType)).filter(field => !field.legacy);
   if (fields.length) {
     for (const { key, description, params, signature: methodSignature, mutates, blocked } of fields) {
-      const group = memberType === 'Pet' && (key === 'buff' || key === 'hasBuff') ? '印记状态' : memberType === 'Pet' && key === 'skill' ? '技能状态' : memberType === 'Pet' && key === 'item' ? '道具状态' : memberType === 'Pet' && key === 'hasEmblem' ? '纹章状态'
+      const group = memberType === 'Pet' && (key === 'buff' || key === 'hasBuff' || key === 'attachBuff' || key === 'consumeBuff' || key === 'removeBuff') ? '印记状态'
+        : memberType === 'Pet' && key === 'changeState' ? '状态修改'
+          : memberType === 'Pet' && key === 'skill' ? '技能状态' : memberType === 'Pet' && key === 'item' ? '道具状态' : memberType === 'Pet' && key === 'hasEmblem' ? '纹章状态'
         : memberType === 'SkillVars' ? '技能自定义变量'
-          : isBuffVarsType(memberType) ? '印记自定义变量'
-            : memberType.endsWith('EffectSource') ? '效果来源'
-              : { Arena: '战场属性', Pet: '精灵属性', PetStat: '精灵六维数值', PetInit: '精灵初始配置', Skill: '技能状态', Buff: '印记状态', Item: '道具状态', BuffVars: '印记自定义变量', SkillVars: '技能自定义变量', Config: '静态配置', BuffConfig: '印记配置', SkillConfig: '技能配置', MonsterConfig: '精灵配置', CharacterConfig: '性格配置', ItemConfig: '道具配置', SkillContext: '当前技能', EventSkillContext: '待查询技能', EventDamageContext: '当前伤害上下文', EventStateChangeContext: '状态变更上下文', EventFaintContext: '阵亡上下文', EventBuffContext: '印记上下文', EventPetChangeContext: '换场上下文', HurtEvent: '伤害事件记录', AppearedRecord: '出场记录', TurnRecord: '行动记录', CurrentTurnRecord: '当前行动记录' }[memberType];
+          : memberType === 'PetVars' ? '精灵自定义变量'
+            : isBuffVarsType(memberType) ? '印记自定义变量'
+              : memberType.endsWith('EffectSource') ? '效果来源'
+                : { Arena: '战场属性', Pet: '精灵属性', PetStat: '精灵六维数值', PetInit: '精灵初始配置', Skill: '技能状态', Buff: '印记状态', Item: '道具状态', BuffVars: '印记自定义变量', SkillVars: '技能自定义变量', PetVars: '精灵自定义变量', Config: '静态配置', BuffConfig: '印记配置', SkillConfig: '技能配置', MonsterConfig: '精灵配置', CharacterConfig: '性格配置', ItemConfig: '道具配置', SkillContext: '当前技能', EventSkillContext: '待查询技能', EventDamageContext: '当前伤害上下文', EventStateChangeContext: '状态变更上下文', EventBuffContext: '印记上下文', EventPetChangeContext: '换场上下文', HurtEvent: '伤害事件记录', AppearedRecord: '出场记录', TurnRecord: '行动记录', CurrentTurnRecord: '当前行动记录', MoveRecord: '单次行动记录', CurrentMoveRecord: '当前单次行动记录' }[memberType];
       if (params) push({ label: key, insert: key + '(', kind: 'function', group, detail: description,
         signature: methodSignature || `${key}(${params.map(param => param.key).join(',')})`,
         blocked: blocked?.includes(hookCode) || (mutates && attrHook && !lazy) });
@@ -197,7 +205,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
   const eventComparison = before.match(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\.\s*([A-Za-z_$][\w$]*)\s*(?:===?|!==?|=(?!=|>))\s*$/);
   if (eventComparison) {
     const type = context.expressionType(eventComparison[1], eventComparison.index);
-    const def = EVENT_GLOBALS.find(def => def.type === type);
+    const def = findEventGlobal(eventComparison[1], type, eventComparison.index);
     const field = variableFields(type).find(field => field.key === eventComparison[2]);
     const enumType = field?.enumType;
     if (enumType && (type !== 'SkillContext' || skillContext)
@@ -215,7 +223,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
   const ctx = callContext(code, cursor);
   if (ctx) {
     const def = variableFunction(ctx.name, context, ctx.index) || functions.find((d) => d.code === ctx.name);
-    if (def?.namedParams && ctx.argIndex > 0) {
+    if (def?.namedParams && ctx.argIndex >= (def.positionalCount ?? 1)) {
       const curArgBefore = maskNonCode(code.slice(ctx.argStart, start));
       const opAssign = /^\s*(roundOp|countOp|pointOp|valueOp)\s*=(?!=|>)\s*$/.exec(curArgBefore);
       if (opAssign) {
@@ -227,7 +235,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
       }
       if (!curArgBefore.trim()) {
         const prior = code.slice(ctx.open, ctx.argStart - 1) + ')';
-        const used = new Set(readCall(prior, maskNonCode(prior), 0)?.args.slice(1).map(arg => readBuffOption(arg)?.name));
+        const used = new Set(readCall(prior, maskNonCode(prior), 0)?.args.slice(def.positionalCount ?? 1).map(arg => readBuffOption(arg)?.name));
         const hasEquals = /^\s*=(?!=|>)/.test(maskNonCode(code.slice(end)));
         const namedDetails = {
           round: '印记持续回合',
@@ -238,6 +246,8 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
           countOp: '个数 / 层数合并方式（set 覆盖 / add 叠加 / nlt 取较大）',
           pointOp: '点数合并方式（set 覆盖 / add 叠加 / nlt 取较大）',
           valueOp: '数值合并方式（set 覆盖 / add 叠加 / nlt 取较大）',
+          sideEffect: '是否为自身技能明确标记的负作用（1 是，默认 0）',
+          transferred: '是否由转移效果触发（1 是，防互转死循环，默认 0）',
         };
         for (const name of def.namedParams) {
           if (!used.has(name)) push({ label: name, insert: hasEquals ? name : name + ' = ', kind: 'param',
@@ -264,19 +274,23 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
       const optionDetails = {
         value: '只读回调：() => i32 或 (cur) => i32',
         lazy: hookCode === PET_ATTR_HOOK ? '⛔ #onPetAttr 中禁止使用 lazy 写回调' : '写回调：() => AttrResult 或 (cur) => AttrResult',
+        preview: hookCode === PET_ATTR_HOOK ? '⛔ #onPetAttr 中禁止使用 preview 回调' : '只读预览回调（配合 lazy）：() => AttrPreviewResult 或 (cur) => AttrPreviewResult',
         condition: '只读条件：() => boolean 或 (cur) => boolean',
         description: '条件文案：字符串',
+        sideEffect: '是否为自身技能明确标记的负作用（1 是，默认 0）',
       };
+      const hasLazy = used.has('lazy');
       for (const name of CHANGE_ATTR_NAMED_OPTIONS) {
         if (used.has(name)) continue;
         if (hasValueSource && (name === 'value' || name === 'lazy')) continue;
+        if (name === 'preview' && hasValueSource && !hasLazy) continue;
         push({
           label: name,
           insert: hasEquals ? name : name + ' = ',
           kind: 'param',
           group: 'changeAttr 命名参数',
           detail: optionDetails[name],
-          blocked: name === 'lazy' && hookCode === PET_ATTR_HOOK,
+          blocked: (name === 'lazy' || name === 'preview') && hookCode === PET_ATTR_HOOK,
         });
       }
       if (ctx.argIndex > 1) return { items: sortItems(items), start, end };
@@ -290,6 +304,9 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
         category: '伤害细分类别（hurtCategory:*）',
         critical: '本次伤害暴击判定（>= 1 暴击，默认 0）',
         ignoreShield: '是否无视护盾（1 无视，默认 0）',
+        sideEffect: '是否为自身技能明确标记的负作用（1 是，默认 0）',
+        nonLethal: '是否不致死（1 时保底留 1 点体力，默认 0）',
+        split: '是否为平分派生伤害（1 时继承当前伤害属性并入队结算，仅 stage = split）',
       };
       for (const name of DEAL_HURT_NAMED_OPTIONS) {
         if (used.has(name)) continue;
@@ -299,6 +316,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
           kind: 'param',
           group: 'dealHurt 命名参数',
           detail: optionDetails[name],
+          blocked: name === 'split' && hookCode !== null && (hookCode !== DAMAGE_ATTR_HOOK || damageStage !== 'split'),
         });
       }
       if (ctx.argIndex > 4) return { items: sortItems(items), start, end };
@@ -331,7 +349,9 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
 
   Object.assign(builtinDescriptions, Object.fromEntries(EVENT_GLOBALS.map(def => [def.key, def.description])));
   for (const { name, type, shared, builtin } of context.variablesAt(cursor)) {
-    const eventDef = EVENT_GLOBALS.find(def => def.type === type);
+    const eventDef = builtin
+      ? EVENT_GLOBALS.find(def => def.key === name)
+      : EVENT_GLOBALS.find(def => def.type === type && def.type !== 'Pet');
     if (eventDef && !eventGlobalAvailable(eventDef, eventContext)) continue;
     if (type === 'SkillContext' && !skillContext) continue;
 

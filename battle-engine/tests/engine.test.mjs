@@ -34,10 +34,10 @@ console.log('BattleEngine 测试：');
 
 test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.ok(compiled.totalBlocks > 1900);
-  assert.equal(compiled.extFnNames.length, 23);
-  assert.equal(compiled.sources.skill.size, 3327);
-  assert.equal(compiled.sources.buff.size, 361);
-  assert.equal(compiled.sources.system.size, 22);
+  assert.equal(compiled.extFnNames.length, 25);
+  assert.equal(compiled.sources.skill.size, 3348);
+  assert.equal(compiled.sources.buff.size, 366);
+  assert.equal(compiled.sources.system.size, 21);
 });
 
 test('相同随机种子与输入产生完全确定性对战结果', () => {
@@ -56,7 +56,7 @@ test('相同随机种子与输入产生完全确定性对战结果', () => {
   assert.deepEqual(a, b);
 });
 
-test('只读 attr 预览绝不执行 lazy、不推进 RNG、展示 add ? 明细', () => {
+test('只读 attr 预览绝不执行 lazy、不推进 RNG、展示概率预测明细', () => {
   const eng = new BattleEngine({
     configStore: store, compiled, seed: 42,
     leftTeam: { pets: [{ monsterId: 1, skillIds: [10774, 10001] }] },
@@ -65,10 +65,13 @@ test('只读 attr 预览绝不执行 lazy、不推进 RNG、展示 add ? 明细'
   const s0 = eng.getViewState();
   assert.equal(s0.rngCalls, 0);
   const trickSkill = s0.teams[0].active.skills.find(sk => sk.id === 10774);
-  assert.equal(trickSkill.attrs.priority.value, 0);
-  assert.equal(trickSkill.attrs.priority.hasPendingLazy, true);
+  assert.equal(trickSkill.attrs.priority.minValue, 0);
+  assert.equal(trickSkill.attrs.priority.maxValue, 1);
+  assert.equal(trickSkill.attrs.priority.hasPendingLazy, false);
   assert.equal(trickSkill.attrs.priority.modifiers.length, 1);
-  assert.equal(trickSkill.attrs.priority.modifiers[0].formatted, 'add ?');
+  assert.equal(trickSkill.attrs.priority.modifiers[0].predicted, true);
+  assert.equal(trickSkill.attrs.priority.modifiers[0].chance, 25);
+  assert.equal(trickSkill.attrs.priority.modifiers[0].formatted, 'add ~1 (25%)');
   assert.equal(trickSkill.attrs.priority.modifiers[0].sourceLabel, '技能：戏法零式');
   assert.deepEqual(trickSkill.vars, {}, '预览不得写入 skill.vars');
 
@@ -123,10 +126,11 @@ test('消耗印记的 onSkillAttr lazy：预览不消耗印记，实战结算后
   leftPet.anger = 100;
   eng.attachBuff(leftPet, buffId, { count: 3, round: 5 });
 
-  // Preview MUST keep buff intact and show add ?
+  // Preview MUST keep buff intact and predict the power boost via preview callback
   const preview = eng.inspectSkillAttrs(leftPet, sid);
-  assert.equal(preview.power.hasPendingLazy, true);
-  assert.ok(preview.power.modifiers.some(m => m.isLazy && !m.settled && m.formatted === 'add ?'));
+  assert.equal(preview.power.hasPendingLazy, false);
+  assert.ok(preview.power.value > preview.power.base, '带 preview 的消耗印记词条应实时预测威力增量');
+  assert.ok(preview.power.modifiers.some(m => m.isLazy && !m.settled && m.predicted === true && m.formatted.startsWith('add ~')));
   assert.equal(leftPet.buffs.find(b => b.id === buffId)?.count, 3, '只读预览绝不消耗印记');
 
   // Now explicitly settle power (as system:704 does)
@@ -231,7 +235,7 @@ test('主动换场触发 system:401 怒气归零，阵亡触发替补补位，�
 });
 
 test('护盾吸收（buff_absorb_value）按 stage=shield 抵挡伤害并扣减护盾点数', () => {
-  const shieldBuff = demo.buffs.find(b => (b.effects || []).some(e => e.effect === 'buff_absorb_value'));
+  const shieldBuff = demo.buffs.find(b => (b.effects || []).length === 1 && b.effects[0].effect === 'buff_absorb_value');
   assert.ok(shieldBuff);
   const shieldId = Number(shieldBuff.key.split(':')[1]);
 
@@ -362,8 +366,8 @@ test('FightUI 适配器正确生成预估伤害、技能 tips、精灵/特性/�
   assert.ok(skillTip.includes('预估暴击：'), '攻击技能 tips 应展示预估暴击');
   assert.ok(skillTip.includes('预估伤害：'), '攻击技能 tips 应展示预估伤害区间');
   assert.ok(skillTip.includes('暴击'), '可暴击技能应展示暴击预估伤害');
-  assert.ok(skillTip.includes('先制：0（0）'), '应展示有 lazy 修饰的先制属性与括号内 base');
-  assert.ok(skillTip.includes('add：？'), '应展示未结算 lazy 问号行');
+  assert.ok(skillTip.includes('先制：0 ~ 1（0）'), '应展示带概率预测的先制区间与括号内 base');
+  assert.ok(skillTip.includes('add：~1（25%）'), '应展示概率预测明细行');
   assert.ok(!skillTip.includes('无视护盾：'), '仅有 base 且无修饰的属性不应展示');
 
   const trick4 = state.teams[0].active.skills.find(s => s.id === 10772);
@@ -584,7 +588,7 @@ test('FightUI 体力变化事件区分：仅伤害触发 HP_DECREASE，体力直
   assert.equal(dmgFrames[0].event?.change, 55);
 });
 
-test('Skill.enable 由 system:601/602/603 实时计算，驱动 UI 置灰、tips 原因与 system:701 行动过滤', () => {
+test('Skill.enable 由 system:601/602 实时计算，驱动 UI 置灰、tips 原因与 system:701 行动过滤', () => {
   const eng = new BattleEngine({
     configStore: store, compiled, seed: 55,
     leftTeam: { pets: [{ monsterId: 110, normalSkillIds: [10772], ultimateSkillId: 10770, emblems: [], featureId: 0 }] }, // 戏法四式 anger=30, 必杀 anger=100
@@ -593,15 +597,14 @@ test('Skill.enable 由 system:601/602/603 实时计算，驱动 UI 置灰、tips
   const left = eng.getActivePet(1);
   const leftView = eng.makePetView(left);
 
-  // Initial anger is 20 < 30 -> 10772 enable == 0 with reason "怒气不足"
+  // Initial anger is 20 < 30 -> system:601 init sets enable == 0 (base == 0)
   assert.equal(leftView.skill(10772).enable, 0, '怒气不足时 skill.enable 应为 0');
   const s0 = eng.getViewState();
   const sk0 = s0.teams[0].active.skills.find(s => s.id === 10772);
   assert.equal(sk0.attrs.enable.value, 0);
-  assert.equal(sk0.attrs.enable.base, 1);
-  assert.ok(sk0.attrs.enable.modifiers.some(m => m.active && m.op === 'set' && m.value === 0 && m.description === '怒气不足'));
+  assert.equal(sk0.attrs.enable.base, 0);
   const tip0 = buildSkillTipsHtml(sk0);
-  assert.ok(tip0.includes('可用：0（1）') && tip0.includes('怒气不足'), '不可用技能 tips 应展示可用 0(1) 与原因');
+  assert.ok(tip0.includes('可用：0（0）') && tip0.includes('怒气不足'), '不可用技能 tips 应展示可用 0(0) 与怒气不足');
   const arena0 = buildArenaData(s0, store);
   assert.equal(arena0.left.pets[0].skills.find(s => s.id === 10772).enable, false);
 
@@ -830,20 +833,22 @@ test('Lazy 结算生命周期：回合级（priority/anger）跨回合清空，�
   assert.equal(eng.attrPipeline.settledLazy.size, 0, '回合结束后 settledLazy 必须完全清空');
   assert.equal(eng.arena.round, 2);
 
-  // 第 2 回合开始：弱点记号已被消耗，飞流瀑布必须恢复基础威力且展示未结算 lazy 提示（不残留第 1 回合的 +100）
+  // 第 2 回合开始：弱点记号已被消耗，飞流瀑布必须恢复基础威力且 preview 判定未触发（无残留 +100，无虚假 ?）
   const r2Skill = eng.getViewState().teams[0].active.skills.find(s => s.id === 10011);
   assert.equal(r2Skill.attrs.power.value, r2Skill.attrs.power.base, '第 2 回合飞流瀑布不应残留第 1 回合的 lazy 威力加成');
-  assert.equal(r2Skill.attrs.power.hasPendingLazy, true);
+  assert.equal(r2Skill.attrs.power.hasPendingLazy, false, '弱点记号为 0 时 preview 返回 ok:false，不展示虚假 ?');
   assert.ok(r2Skill.attrs.power.modifiers.every(m => !m.isLazy || !m.settled), '第 2 回合所有 lazy 修饰都应回到未结算态');
 
-  // 第 2 回合使用戏法零式（回合级 priority lazy），进入第 3 回合后 priority 也应回到未结算态
+  // 第 2 回合使用戏法零式（回合级 priority lazy），进入第 3 回合后 priority 也应回到未结算概率预测态
   left.anger = 100;
   eng.submitRoundActions({ type: 'skill', skillId: 10774 }, { type: 'pass' });
   assert.equal(eng.arena.round, 3);
   assert.equal(eng.attrPipeline.settledLazy.size, 0, '回合级 priority lazy 在回合结束后必须清空');
   const r3Trick = eng.getViewState().teams[0].active.skills.find(s => s.id === 10774);
-  assert.equal(r3Trick.attrs.priority.value, 0);
-  assert.equal(r3Trick.attrs.priority.hasPendingLazy, true);
+  assert.equal(r3Trick.attrs.priority.minValue, 0);
+  assert.equal(r3Trick.attrs.priority.maxValue, 1);
+  assert.equal(r3Trick.attrs.priority.hasPendingLazy, false);
+  assert.equal(r3Trick.attrs.priority.modifiers[0].chance, 25);
 
   // 显式验证 turn 级 lazy 在 clearTurnLazy 后立即失效
   eng.attachBuff(right, 3000, { count: 1 });
@@ -1130,9 +1135,12 @@ test('system:402 换场清除异常与不良状态，以及 78 个官方特性�
   assert.ok(!firstLeft.buffs.some(b => b.id === 1003), '换场离场后不良状态（中毒）应被移除');
   assert.ok(firstLeft.buffs.some(b => b.id === 3000), '普通印记（弱点记号）不受异常/不良换场清除影响');
 
-  // 全部 78 个官方特性名称完整无占位符，feature:1001 恢复 💠
-  assert.equal(store.features.filter(f=>f.id<=1078).length, 78);
-  for (const f of store.features.filter(f=>f.id<=1078)) {
+  // 全部官方特性名称完整无占位符（含约瑟王 feature:1355），feature:1001 恢复 💠
+  assert.equal(store.features.length, 233);
+  // Preserve upstream's exact 80-official-name guarantee; newly imported unverified trait names remain distinguishable.
+  const upstreamFeatures=store.features.filter(f => (f.id>=1001 && f.id<=1078) || f.id===1122 || f.id===1355);
+  assert.equal(upstreamFeatures.length,80);
+  for (const f of upstreamFeatures) {
     assert.ok(f.name && !f.name.includes('??') && !/^特性\s*\d+$/.test(f.name), `特性 ${f.id} 名称应为正式名称，实际为 ${f.name}`);
   }
   assert.equal(store.featuresById.get(1001)?.name, '终结');
@@ -1141,6 +1149,724 @@ test('system:402 换场清除异常与不良状态，以及 78 个官方特性�
   assert.equal(store.featuresById.get(1049)?.name, '破地');
   assert.equal(store.featuresById.get(1051)?.name, '异能');
   assert.equal(store.featuresById.get(1078)?.name, '飞翔');
+});
+
+test('changeAttr preview：确定性预测（飞流瀑布/护盾/斗战之魂）、区间预测（种子爆弹/小猪别动队）与实战 lazy 隔离', () => {
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 2026,
+    leftTeam: {
+      pets: [{
+        monsterId: 3,
+        level: 100,
+        normalSkillIds: [10011, 10035, 10566, 11432],
+        emblems: [],
+        featureId: 0,
+      }],
+    },
+    rightTeam: {
+      pets: [{
+        monsterId: 6,
+        level: 100,
+        mhp: 2000,
+        hp: 2000,
+        normalSkillIds: [10026],
+        emblems: [],
+        featureId: 0,
+      }],
+    },
+  });
+  const left = eng.getActivePet(1);
+  const right = eng.getActivePet(2);
+  left.anger = 50;
+
+  // 1. 飞流瀑布：对手 0 层弱点记号 -> 隐藏预测行、无 ?
+  let state = eng.getViewState();
+  let waterfall = state.teams[0].active.skills.find(s => s.id === 10011);
+  assert.equal(waterfall.attrs.power.value, 100);
+  assert.equal(waterfall.attrs.power.hasPendingLazy, false);
+  assert.equal(waterfall.damagePreview.attack.hasAttrLazy, false);
+  assert.equal(waterfall.damagePreview.attack.hasDamageLazy, false);
+  const dmg0 = waterfall.damagePreview.attack.max;
+  const tips0 = buildSkillTipsHtml(waterfall);
+  assert.ok(!tips0.includes('威力：'), '0 层弱点记号时不展示冗余威力明细');
+  assert.ok(!tips0.includes('？'), '无不可预测 lazy 时不展示问号');
+
+  // 2. 给对手挂 2 层弱点记号 -> 飞流瀑布预测威力 200，橙色 add：~100，预估伤害同步提高，且不消耗印记
+  eng.attachBuff(right, 3000, { count: 2 });
+  state = eng.getViewState();
+  waterfall = state.teams[0].active.skills.find(s => s.id === 10011);
+  assert.equal(waterfall.attrs.power.value, 200);
+  assert.equal(waterfall.attrs.power.hasPendingLazy, false);
+  assert.equal(waterfall.damagePreview.attack.hasAttrLazy, false);
+  assert.ok(waterfall.damagePreview.attack.max > dmg0 * 1.5, '预估伤害应按预测威力 200 计算');
+  assert.equal(right.buffs.find(b => b.id === 3000)?.count, 2, 'preview 绝不消耗弱点记号');
+  const tips2 = buildSkillTipsHtml(waterfall);
+  assert.ok(tips2.includes('威力：200（100）'), `应展示预测威力 200，实际: ${tips2}`);
+  assert.ok(tips2.includes("<font color='#FFB347'>add：~100</font>"), `应以橙色展示 add：~100，实际: ${tips2}`);
+  assert.ok(!tips2.includes('？'), '可预测时伤害行不应带问号');
+
+  // 3. 区间预测：种子爆弹（连击 2~3）与小猪别动队（固定伤害 30~70）
+  const seedBomb = state.teams[0].active.skills.find(s => s.id === 10035);
+  assert.equal(seedBomb.attrs.combo.minValue, 2);
+  assert.equal(seedBomb.attrs.combo.maxValue, 3);
+  assert.equal(seedBomb.attrs.combo.hasPendingLazy, false);
+  assert.equal(seedBomb.damagePreview.attack.hasAttrLazy, false);
+  assert.ok(seedBomb.damagePreview.attack.max > seedBomb.damagePreview.attack.min * 1.5, '连击 2~3 区间应展开到伤害上下界');
+  const seedTips = buildSkillTipsHtml(seedBomb);
+  assert.ok(seedTips.includes('连击：2 ~ 3（1）'), `应展示连击区间，实际: ${seedTips}`);
+  assert.ok(seedTips.includes("<font color='#FFB347'>set：~2~3</font>"), `应展示橙色 set：~2~3，实际: ${seedTips}`);
+  assert.ok(!seedTips.includes('？'), '区间预测完成时不应带问号');
+
+  const pigTeam = state.teams[0].active.skills.find(s => s.id === 10566);
+  assert.equal(pigTeam.damagePreview.bonuses.length, 1);
+  assert.equal(pigTeam.damagePreview.bonuses[0].min, 30);
+  assert.equal(pigTeam.damagePreview.bonuses[0].max, 70);
+  assert.equal(pigTeam.damagePreview.bonuses[0].hasPendingLazy, false);
+  const pigTips = buildSkillTipsHtml(pigTeam);
+  assert.ok(pigTips.includes('附加固定伤害：30 ~ 70'), `应展示固伤区间，实际: ${pigTips}`);
+  assert.ok(pigTips.includes("<font color='#FFB347'>add：~30~70</font>"), `应展示橙色 add：~30~70，实际: ${pigTips}`);
+  assert.ok(!pigTips.includes('？'));
+
+  // 4. 斗战之魂（消耗剩余怒气附加固伤）：当前怒气 50 - 技能消耗 20 = 预测附加 30 固伤，不扣怒气
+  const battleSoul = state.teams[0].active.skills.find(s => s.id === 11432);
+  assert.equal(battleSoul.damagePreview.bonuses.length, 1);
+  assert.equal(battleSoul.damagePreview.bonuses[0].min, 30);
+  assert.equal(battleSoul.damagePreview.bonuses[0].max, 30);
+  assert.equal(battleSoul.damagePreview.bonuses[0].hasPendingLazy, false);
+  assert.equal(left.anger, 50, 'preview 绝不扣减自身怒气');
+
+  // 5. 对手挂脂肪护盾 80 点：攻击伤害与附加固伤预览同步扣减护盾，且不消耗护盾点数
+  const dmgBeforeShield = waterfall.damagePreview.attack.max;
+  eng.attachBuff(right, 4000, { point: 80 });
+  state = eng.getViewState();
+  waterfall = state.teams[0].active.skills.find(s => s.id === 10011);
+  assert.equal(waterfall.damagePreview.attack.max, Math.max(dmgBeforeShield - 80, 0), '护盾 preview 应直接从预估伤害扣除 80');
+  assert.equal(waterfall.damagePreview.attack.hasDamageLazy, false);
+  assert.equal(right.buffs.find(b => b.id === 4000)?.point, 80, '护盾 preview 绝不消耗 buff.point');
+  const shieldTips = buildSkillTipsHtml(waterfall);
+  assert.ok(shieldTips.includes("<font color='#FFB347'>sub：~80</font>"), `应展示橙色护盾扣减 sub：~80，实际: ${shieldTips}`);
+
+  // 6. 对手挂吸收草（final ~0）：伤害预览归 0 且无问号
+  eng.attachBuff(right, 3026, { round: 2 });
+  state = eng.getViewState();
+  waterfall = state.teams[0].active.skills.find(s => s.id === 10011);
+  assert.equal(waterfall.damagePreview.attack.min, 0);
+  assert.equal(waterfall.damagePreview.attack.max, 0);
+  assert.equal(waterfall.damagePreview.attack.hasDamageLazy, false);
+  eng.removeBuff(right, 3026);
+  eng.removeBuff(right, 4000);
+
+  // 7. 实战结算必须仍走 lazy（消耗弱点记号并真正享受 +100 威力）
+  eng.submitRoundActions({ type: 'skill', skillId: 10011 }, { type: 'pass' });
+  assert.equal(right.buffs.find(b => b.id === 3000)?.count ?? 0, 0, '实战执行必须走 lazy 消耗掉对手弱点记号');
+  assert.ok(eng.logs.some(l => l.kind === 'lazy' && l.text.includes('飞流瀑布') && l.text.includes('add 100')));
+});
+
+test('changeAttr preview chance（概率触发角标、动态叠加至 100% 确定态、无 preview 仍回退 ?）', () => {
+  // 1. 概率词条：雷神天明闪 (11189, 10% +300%), 流星拳 (10277, 50% + buff:03048 + emblem:300019), 空间束缚 (13370, 50% 怒气=0), 戏法零式 (10774, 25% 先制+1)
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 101,
+    leftTeam: {
+      pets: [{
+        monsterId: 3, level: 100,
+        normalSkillIds: [11189, 10277, 13370, 10774],
+        emblems: [300019], featureId: 0,
+      }],
+    },
+    rightTeam: {
+      pets: [{ monsterId: 6, level: 100, mhp: 3000, hp: 3000, normalSkillIds: [10026], emblems: [], featureId: 0 }],
+    },
+  });
+  const left = eng.getActivePet(1);
+  let state = eng.getViewState();
+
+  const thunder = state.teams[0].active.skills.find(s => s.id === 11189);
+  assert.equal(thunder.damagePreview.attack.hasDamageLazy, false);
+  assert.ok(thunder.damagePreview.attack.max > thunder.damagePreview.attack.min * 3, '10% +300% 应展开到预估伤害上限');
+  const thunderTips = buildSkillTipsHtml(thunder);
+  assert.ok(thunderTips.includes("<font color='#FFB347'>addPct：~300%（10%）</font>"), `tips=${thunderTips}`);
+  assert.ok(!thunderTips.includes('？'));
+
+  const meteor = state.teams[0].active.skills.find(s => s.id === 10277);
+  assert.equal(meteor.attrs.combo.minValue, 1);
+  assert.equal(meteor.attrs.combo.maxValue, 2);
+  assert.equal(meteor.attrs.combo.modifiers[0].chance, 55, '50% 基础 + 5% 纹章 = 55%');
+  const meteorTips1 = buildSkillTipsHtml(meteor);
+  assert.ok(meteorTips1.includes('连击：1 ~ 2（1）'), `tips=${meteorTips1}`);
+  assert.ok(meteorTips1.includes("<font color='#FFB347'>set：~2（55%）</font>"), `tips=${meteorTips1}`);
+
+  // 叠加 buff:03048 value=45 -> 总概率 100%，自动收成确定值 2 连击且不带概率角标
+  eng.attachBuff(left, 3048, { value: 45, round: 3 });
+  state = eng.getViewState();
+  const meteor100 = state.teams[0].active.skills.find(s => s.id === 10277);
+  assert.equal(meteor100.attrs.combo.value, 2);
+  assert.equal(meteor100.attrs.combo.minValue, undefined);
+  assert.equal(meteor100.attrs.combo.modifiers[0].chance, undefined);
+  const meteorTips100 = buildSkillTipsHtml(meteor100);
+  assert.ok(meteorTips100.includes('连击：2（1）'), `tips=${meteorTips100}`);
+  assert.ok(meteorTips100.includes("<font color='#FFB347'>set：~2</font>"), `tips=${meteorTips100}`);
+
+  const spaceBind = state.teams[0].active.skills.find(s => s.id === 13370);
+  assert.equal(spaceBind.attrs.anger.minValue, 0);
+  assert.equal(spaceBind.attrs.anger.maxValue, spaceBind.attrs.anger.base);
+  const spaceTips = buildSkillTipsHtml(spaceBind);
+  assert.ok(spaceTips.includes("<font color='#FFB347'>set：~0（50%）</font>"), `tips=${spaceTips}`);
+
+  // 2. 无 preview 的自定义 lazy 仍安全回退 ?
+  const customDemo = structuredClone(demo);
+  const testSkill = customDemo.skills.find(s => s.key === 'skill:10001');
+  testSkill.effects = [{
+    hook: 'onSkillAttr',
+    args: { target: 'this', attr: 'power' },
+    code: 'changeAttr(add, lazy = () => rand100(50) ? { ok: true, value: 40 } : { ok: false });',
+  }];
+  const customWs = loadWasmWorkspace(customDemo, staticConfig);
+  const customEng = new BattleEngine({
+    configStore: customWs.configStore, compiled: customWs.compiled, seed: 1,
+    leftTeam: { pets: [{ monsterId: 1, level: 100, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const unpreviewed = customEng.getViewState().teams[0].active.skills[0];
+  assert.equal(unpreviewed.attrs.power.hasPendingLazy, true);
+  assert.equal(unpreviewed.attrs.power.modifiers[0].formatted, 'add ?');
+  assert.ok(buildSkillTipsHtml(unpreviewed).includes("<font color='#FFB347'>add：？</font>"));
+});
+
+test('蓝虎鲸连续命中（疯狂连冲/全力冲撞/踏浪冲击/硬甲冲顶）与连续使用（吸收草/穿击波）精确按同技能连续回合判定', () => {
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20260101,
+    leftTeam: {
+      pets: [{
+        monsterId: 29, level: 100,
+        normalSkillIds: [10172, 10166, 10175, 10168],
+        emblems: [], featureId: 0,
+      }],
+    },
+    rightTeam: {
+      pets: [{
+        monsterId: 6, level: 100, mhp: 5000, hp: 5000,
+        normalSkillIds: [10026], emblems: [], featureId: 0,
+      }],
+    },
+  });
+  const left = eng.getActivePet(1);
+  const right = eng.getActivePet(2);
+  // 附带必中标记确保疯狂连冲(90命中)测试期稳定命中
+  eng.attachBuff(left, 3042, { round: 10 }); // 若非必中也可靠种子，先给足够怒气
+  left.anger = 100;
+
+  // R1 初始：疯狂连冲 combo=3，全力冲撞 power=90
+  let leftSkills = eng.getViewState().teams[0].active.skills;
+  assert.equal(leftSkills.find(s => s.id === 10172).attrs.combo.value, 3);
+  assert.equal(leftSkills.find(s => s.id === 10166).attrs.power.value, 90);
+
+  // R1 使用疯狂连冲命中 -> 应打 3 下
+  eng.submitRoundActions({ type: 'skill', skillId: 10172 }, { type: 'pass' });
+  const r1Rec = eng.getViewState().turnRecords.find(r => r.round === 1 && r.movePid === left.pid);
+  assert.equal(r1Rec.hit, 1);
+  assert.equal(r1Rec.combo, 3, '第 1 次使用疯狂连冲应连击 3 次');
+
+  // R2 预览：疯狂连冲立刻降为 2 连击；而全力冲撞/踏浪冲击仍不受疯狂连冲串台影响！
+  left.anger = 100;
+  leftSkills = eng.getViewState().teams[0].active.skills;
+  assert.equal(leftSkills.find(s => s.id === 10172).attrs.combo.value, 2, '第 2 次连续使用疯狂连冲前预览应为 2 连击');
+  assert.equal(leftSkills.find(s => s.id === 10166).attrs.power.value, 90, '其他技能全力冲撞不应继承疯狂连冲的连击计数');
+
+  // R2 再次使用疯狂连冲 -> 实战应打 2 下
+  eng.submitRoundActions({ type: 'skill', skillId: 10172 }, { type: 'pass' });
+  const r2Rec = eng.getViewState().turnRecords.find(r => r.round === 2 && r.movePid === left.pid);
+  assert.equal(r2Rec.hit, 1);
+  assert.equal(r2Rec.combo, 2, '第 2 次连续命中疯狂连冲应连击 2 次');
+
+  // R3 预览 & 实战：疯狂连冲降为 1 连击（最多 -2）
+  left.anger = 100;
+  assert.equal(eng.getViewState().teams[0].active.skills.find(s => s.id === 10172).attrs.combo.value, 1);
+  eng.submitRoundActions({ type: 'skill', skillId: 10172 }, { type: 'pass' });
+  const r3Rec = eng.getViewState().turnRecords.find(r => r.round === 3 && r.movePid === left.pid);
+  assert.equal(r3Rec.combo, 1, '第 3 次连续命中疯狂连冲应连击 1 次');
+
+  // 挂星之力 (3036) 后免疫负作用 -> 疯狂连冲立刻恢复 3 连击
+  eng.attachBuff(left, 3036, { round: 5 });
+  assert.equal(eng.getViewState().teams[0].active.skills.find(s => s.id === 10172).attrs.combo.value, 3, '星之力应免疫疯狂连冲连击-1负作用');
+  eng.removeBuff(left, 3036);
+
+  // R4 改用全力冲撞 -> 打断疯狂连冲连续命中；R5 疯狂连冲恢复 3 连击，全力冲撞变为 80 威力
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10166 }, { type: 'pass' });
+  leftSkills = eng.getViewState().teams[0].active.skills;
+  assert.equal(leftSkills.find(s => s.id === 10172).attrs.combo.value, 3, '换技能后疯狂连冲恢复 3 连击');
+  assert.equal(leftSkills.find(s => s.id === 10166).attrs.power.value, 80, '全力冲撞第 2 次应预览为 80 威力');
+
+  // 验证吸收草 (10076)：第 1 次获得吸收草，第 2 次连续使用无效（吸收草持续 1 回合，按回合日志校验施加与拦截）
+  const eng2 = new BattleEngine({
+    configStore: store, compiled, seed: 7,
+    leftTeam: { pets: [{ monsterId: 15, level: 100, normalSkillIds: [10076, 10083], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const l2 = eng2.getActivePet(1);
+  l2.anger = 100;
+  eng2.submitRoundActions({ type: 'skill', skillId: 10076 }, { type: 'pass' });
+  assert.ok(eng2.logs.some(l => l.round === 1 && l.text.includes('获得印记「吸收草」')), '第 1 次使用吸收草应获得印记');
+  l2.anger = 100;
+  eng2.submitRoundActions({ type: 'skill', skillId: 10076 }, { type: 'pass' });
+  assert.ok(!eng2.logs.some(l => l.round === 2 && l.text.includes('获得印记「吸收草」')), '第 2 次连续使用吸收草必须无效');
+  // 顺便验证强化冲击 (10083) 在使用过吸收草后不串台（第 1 次不加命中），连续使用第 2 次才加 25% 命中
+  assert.equal(eng2.getViewState().teams[0].active.skills.find(s => s.id === 10083).attrs.accuracyRate.value, 70);
+  l2.anger = 100;
+  eng2.submitRoundActions({ type: 'skill', skillId: 10083 }, { type: 'pass' });
+  assert.equal(eng2.getViewState().teams[0].active.skills.find(s => s.id === 10083).attrs.accuracyRate.value, 95, '连续使用强化冲击第 2 次应预览 +25% 命中率');
+});
+
+test('pet.changeState 可选方法：返回值、sideEffect 透传、只读保护与心灵转换/吸怒修正', () => {
+  const customDemo = structuredClone(demo);
+  // 1. skill:10001 带 sideEffect = 1 的自降物攻，skill:10002 不带 sideEffect 的自降物攻，按实际返回值调整 hp
+  const s1 = customDemo.skills.find(s => s.key === 'skill:10001');
+  s1.effects = [{
+    hook: 'onSkillDefault',
+    args: { target: 'this', when: 'hit' },
+    code: 'const diff = self.changeState(atk, sub, 2, sideEffect = 1); if (diff != 0) { self.hp += diff * 10; }',
+  }];
+  const s2 = customDemo.skills.find(s => s.key === 'skill:10002');
+  s2.effects = [{
+    hook: 'onSkillDefault',
+    args: { target: 'this', when: 'hit' },
+    code: 'const diff = self.changeState(atk, sub, 2); if (diff != 0) { self.hp += diff * 10; }',
+  }];
+  // skill:10003 在 preview 中错误调用 changeState，应被只读保护拦截且不改状态
+  const s3 = customDemo.skills.find(s => s.key === 'skill:10003');
+  s3.effects = [{
+    hook: 'onSkillAttr',
+    args: { target: 'this', attr: 'power' },
+    code: 'changeAttr(add, lazy = () => ({ ok: true, value: 10 }), preview = () => { self.changeState(anger, sub, 15); return { ok: true, value: 10 }; });',
+  }];
+  // 自定义印记 buff:09901：仅免疫 sideEffect > 0 的物攻下降；buff:09902：受到的怒气扣除减半
+  customDemo.buffs.push(
+    {
+      key: 'buff:09901', name: '免疫自降负作用', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
+      roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set',
+      effects: [{
+        hook: 'onStateChange',
+        args: { target: 'self', attr: 'atk', op: 'sub', phase: 'before' },
+        code: 'changeAttr(final, 0, condition = () => eventStateChange.sideEffect > 0);',
+      }],
+    },
+    {
+      key: 'buff:09902', name: '扣怒减半', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
+      roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set',
+      effects: [{
+        hook: 'onStateChange',
+        args: { target: 'self', attr: 'anger', op: 'sub', phase: 'before' },
+        code: 'changeAttr(subPct, 50);',
+      }],
+    },
+  );
+
+  const customWs = loadWasmWorkspace(customDemo, staticConfig);
+  const eng = new BattleEngine({
+    configStore: customWs.configStore, compiled: customWs.compiled, seed: 2026,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10001, 10002, 10003, 10741], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const left = eng.getActivePet(1);
+  const right = eng.getActivePet(2);
+
+  // 只读预览保护：getViewState() 不得执行 preview 里的 changeState(anger, sub, 15)
+  left.anger = 50;
+  const view = eng.getViewState();
+  assert.equal(left.anger, 50, 'preview 中调用 changeState 必须被只读保护中止且不修改状态');
+  assert.equal(view.teams[0].active.skills.find(s => s.id === 10003).attrs.power.hasPendingLazy, true);
+
+  // sideEffect 透传验证：挂载 buff:09901 后，10001 (sideEffect=1) 被拦截且 diff=0；10002 (sideEffect=0) 照常扣 2 级且 diff=-2
+  eng.attachBuff(left, 9901, { round: 5 });
+  const hp0 = left.hp;
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10001 }, { type: 'pass' });
+  assert.equal(left.atkStage, 0, 'sideEffect = 1 应透传给 eventStateChange.sideEffect 并被免疫拦截');
+  assert.equal(left.hp, hp0, '被拦截时 changeState 应返回 0');
+
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10002 }, { type: 'pass' });
+  assert.equal(left.atkStage, -2, '未传 sideEffect 时默认 0，不被 sideEffect 免疫拦截');
+  assert.equal(left.hp, hp0 - 20, 'changeState 应返回实际差值 -2，使 hp 同步减少 20');
+
+  // 扣怒减半 + 同感音调 (10741)：40 点音波经减半实际只扣对手 20 点怒气，攻方只吸收 20 点
+  eng.attachBuff(right, 3050, { point: 40, round: 3 });
+  eng.attachBuff(right, 9902, { round: 3 });
+  left.anger = 50;
+  right.anger = 60;
+  eng.submitRoundActions({ type: 'skill', skillId: 10741 }, { type: 'pass' });
+  const r3Logs = eng.logs.filter(l => l.round === 3).map(l => l.text);
+  assert.ok(r3Logs.some(t => t.includes('sub 20，同感音调')), `对手受扣怒减半应只扣 20 怒气; logs=${JSON.stringify(r3Logs)}`);
+  assert.ok(r3Logs.some(t => t.includes('add 20，同感音调')), `攻方应只吸收实际扣除的 20 怒气而非 40; logs=${JSON.stringify(r3Logs)}`);
+
+  // 心灵转换 (10373) 与免疫弱化 (3031) / 无法强化 (3121) 联动验证
+  const engT = new BattleEngine({
+    configStore: store, compiled, seed: 7,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10373], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const lt = engT.getActivePet(1);
+  const rt = engT.getActivePet(2);
+  engT.attachBuff(rt, 3031, { round: 5 }); // 免疫弱化
+  lt.anger = 100;
+  lt.atkStage = -2;
+  rt.atkStage = 1;
+  engT.submitRoundActions({ type: 'skill', skillId: 10373 }, { type: 'pass' });
+  assert.equal(lt.atkStage, 0);
+  assert.equal(rt.atkStage, 1, '免疫弱化应拦截心灵转换转移的弱化');
+  engT.removeBuff(rt, 3031);
+  engT.attachBuff(rt, 3121, { round: 5 }); // 无法强化
+  lt.anger = 100;
+  lt.atkStage = -2;
+  engT.submitRoundActions({ type: 'skill', skillId: 10373 }, { type: 'pass' });
+  assert.equal(rt.atkStage, -1, '无法强化不得误拦截心灵转换转移的弱化');
+});
+
+test('统一 sideEffect = 1 与 onPetAttr(immuneSideEffect)：星之力解耦拦截全部 4 类原语与蓝虎鲸 5 技能', () => {
+  // 1. 真实配置：星之力 (buff:03036) 拦截搏命一击(dealHurt)、硬甲冲顶(attachBuff)、踏浪冲击(onDamageAttr)、全力冲撞/疯狂连冲(onSkillAttr)，但不拦截普通自损拼命头槌(10128)
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20260101,
+    leftTeam: {
+      pets: [{
+        monsterId: 29, level: 100,
+        normalSkillIds: [10166, 10168, 10173, 10175],
+        ultimateSkillId: 10128,
+        emblems: [], featureId: 0,
+      }],
+    },
+    rightTeam: {
+      pets: [{
+        monsterId: 6, level: 100, mhp: 5000, hp: 5000,
+        normalSkillIds: [10026], emblems: [], featureId: 0,
+      }],
+    },
+  });
+  const left = eng.getActivePet(1);
+  const leftView = eng.makePetView(left);
+  eng.attachBuff(left, 3042, { round: 20 }); // 必中
+
+  // 踏浪冲击 (10175)：先打 1 次，R2 预览有 -10% 伤害修正；挂星之力 (3036) 后，预估伤害恢复且不再带 subPct 10% 修正
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10175 }, { type: 'pass' });
+  const dmgBeforeStar = eng.getViewState().teams[0].active.skills.find(s => s.id === 10175).damagePreview.attack;
+  assert.ok(dmgBeforeStar.modifiers.some(m => m.op === 'subPct' && m.value === 10), '无星之力时踏浪冲击连续命中预览应含 subPct 10%');
+
+  eng.attachBuff(left, 3036, { round: 20 }); // 星之力 -> immuneSideEffect = 1
+  const dmgWithStar = eng.getViewState().teams[0].active.skills.find(s => s.id === 10175).damagePreview.attack;
+  assert.ok(!dmgWithStar.modifiers.some(m => m.op === 'subPct' && m.value === 10), '挂星之力后踏浪冲击预览应跳过 sideEffect=1 的减伤修正');
+  assert.ok(dmgWithStar.max > dmgBeforeStar.max, '挂星之力后踏浪冲击预估伤害应回升');
+
+  // 搏命一击 (10173, sideEffect=1) 在星之力下无自损；拼命头槌 (10128, 普通自损 sideEffect=0) 在星之力下依然承受自损！
+  const hpBefore10173 = left.hp;
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10173 }, { type: 'pass' });
+  assert.equal(left.hp, hpBefore10173, '星之力应免疫搏命一击（sideEffect=1）的自损伤害');
+
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10128 }, { type: 'pass' });
+  assert.ok(left.hp < hpBefore10173, '星之力不得免疫未标负作用的普通自损技能（拼命头槌）');
+
+  // 硬甲冲顶 (10168, attachBuff sideEffect=1) 连续命中在星之力下不挂 buff:03001
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10168 }, { type: 'pass' });
+  left.anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 10168 }, { type: 'pass' });
+  assert.equal(leftView.hasBuff(3001), false, '星之力下硬甲冲顶连续命中不应附加受伤增加');
+
+  // 2. 自定义验证：施法方持有星之力也能免疫 oppo.changeState(..., sideEffect = 1)，且 eventBuff.sideEffect / eventDamage.sideEffect 正常透传
+  const customDemo = structuredClone(demo);
+  const s1 = customDemo.skills.find(s => s.key === 'skill:10001');
+  s1.effects = [{
+    hook: 'onSkillDefault',
+    args: { target: 'this', when: 'hit' },
+    code: 'oppo.changeState(atk, add, 2, sideEffect = 1); self.attachBuff(buff:03001, value = 10, sideEffect = 1); dealHurt(self, self, 40, recoil, sideEffect = 1);',
+  }];
+  customDemo.buffs.push(
+    {
+      key: 'buff:09911', name: '负作用印记拦截测试', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
+      roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set',
+      effects: [{
+        hook: 'onBuffChange',
+        args: { target: 'self', when: 'attach', attr: 'blocked', phase: 'before' },
+        code: 'changeAttr(final, 1, condition = () => eventBuff.sideEffect > 0);',
+      }],
+    },
+    {
+      key: 'buff:09912', name: '负作用自损减半测试', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0,
+      roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set',
+      effects: [{
+        hook: 'onDamageAttr',
+        args: { target: 'self', direction: 'taken', channel: 'recoil', stage: 'calculate' },
+        code: 'changeAttr(subPct, 50, condition = () => eventDamage.sideEffect > 0);',
+      }],
+    },
+  );
+  const customWs = loadWasmWorkspace(customDemo, staticConfig);
+  const cEng = new BattleEngine({
+    configStore: customWs.configStore, compiled: customWs.compiled, seed: 11,
+    leftTeam: { pets: [{ monsterId: 3, level: 100, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [10026], emblems: [], featureId: 0 }] },
+  });
+  const cl = cEng.getActivePet(1);
+  const cr = cEng.getActivePet(2);
+  const clView = cEng.makePetView(cl);
+
+  // 无星之力时：挂载细粒度监听 buff:09911 & buff:09912 -> 校验 eventBuff.sideEffect 与 eventDamage.sideEffect 透传
+  cEng.attachBuff(cl, 9911, { round: 5 });
+  cEng.attachBuff(cl, 9912, { round: 5 });
+  const cHp0 = cl.hp;
+  cl.anger = 100;
+  cEng.submitRoundActions({ type: 'skill', skillId: 10001 }, { type: 'pass' });
+  assert.equal(cr.atkStage, 2, '无星之力时 oppo.changeState(sideEffect=1) 正常生效');
+  assert.equal(clView.hasBuff(3001), false, 'eventBuff.sideEffect = 1 应透传给 onBuffChange 拦截');
+  assert.equal(cl.hp, cHp0 - 20, 'eventDamage.sideEffect = 1 应透传给 onDamageAttr 使 40 点自损减半为 20');
+
+  // 挂上星之力 (3036)：施法方 immuneSideEffect = 1，连给对手的 oppo.changeState(atk, add, 2, sideEffect=1) 与自损全部免疫
+  cEng.removeBuff(cl, 9911);
+  cEng.removeBuff(cl, 9912);
+  cEng.attachBuff(cl, 3036, { round: 5 });
+  const cHp1 = cl.hp;
+  cr.atkStage = 0;
+  cl.anger = 100;
+  cEng.submitRoundActions({ type: 'skill', skillId: 10001 }, { type: 'pass' });
+  assert.equal(cr.atkStage, 0, '施法方持有星之力时，oppo.changeState(sideEffect=1) 也应被免疫');
+  assert.equal(clView.hasBuff(3001), false, '星之力免疫 attachBuff(sideEffect=1)');
+  assert.equal(cl.hp, cHp1, '星之力免疫 dealHurt(sideEffect=1)');
+});
+
+test('约瑟王/碧珞新机制 WASM 端到端：typeRate 预览同步、canSwitch、印记元属性、stage=after、selfTeam 与 nonLethal', () => {
+  const customDemo = structuredClone(demo);
+  const customStatic = structuredClone(staticConfig);
+  customStatic.skills.push(
+    { id: 99101, name: '克制保底测试', category: 1, type1: 4, power: 100, anger: 0, combo: 1, accuracy: 100, critical: 0, priority: 0 },
+    { id: 99102, name: '后置吸血测试', category: 1, type1: 1, power: 250, anger: 0, combo: 1, accuracy: 100, critical: 0, priority: 0 },
+    { id: 99103, name: '不致死自损测试', category: 4, type1: 1, power: 0, anger: 0, combo: 1, accuracy: 100, critical: 0, priority: 0 },
+  );
+  customStatic.buffs.push(
+    { id: 19921, name: '锁场测试', elapse: 1, defaultRound: 3, maxCount: 0, maxPoint: 0, roundMerge: 'set', countMerge: 'set', pointMerge: 'add', valueMerge: 'set' },
+    { id: 19922, name: '王权全队光环测试', elapse: 0, defaultRound: 1, maxCount: 6, maxPoint: 0, roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set', polarity: 1, dispellable: 0, copyable: 0 },
+  );
+  customDemo.skills.push(
+    { key: 'skill:99101', name: '克制保底测试', tips: '克制保底 175%', effects: [{ hook: 'onSkillAttr', args: { target: 'this', attr: 'typeRate', phase: 'modify' }, code: 'changeAttr(nlt, 175);' }] },
+    { key: 'skill:99102', name: '后置吸血测试', tips: '', effects: [{ hook: 'onDamageAttr', args: { target: 'this', direction: 'dealt', channel: 'attack', stage: 'after' }, code: 'if (eventDamage.actualDamage > 0) { self.hp += eventDamage.actualDamage / 2; }' }] },
+    { key: 'skill:99103', name: '不致死自损测试', tips: '', effects: [{ hook: 'onSkillDefault', args: { target: 'this', when: 'hit' }, code: 'dealHurt(self, self, 9999, recoil, nonLethal = 1);' }] },
+  );
+  customDemo.buffs.push(
+    { key: 'buff:19921', name: '锁场测试', tips: '', effects: [{ hook: 'onPetAttr', args: { target: 'oppo', attr: 'canSwitch', phase: 'modify' }, code: 'changeAttr(set, 0);' }] },
+    { key: 'buff:19922', name: '王权全队光环测试', tips: '', effects: [{ hook: 'onPetAttr', args: { target: 'selfTeam', attr: 'atk', phase: 'modify' }, code: 'changeAttr(add, buff.count * 40);' }] },
+  );
+  const ws = loadWasmWorkspace(customDemo, customStatic);
+  const eng = new BattleEngine({
+    configStore: ws.configStore,
+    compiled: ws.compiled,
+    seed: 2026,
+    leftTeam: {
+      pets: [
+        { monsterId: 6, level: 100, mhp: 1000, hp: 500, normalSkillIds: [99101, 99102, 99103], emblems: [], featureId: 0 },
+        { monsterId: 3, level: 100, normalSkillIds: [10001], emblems: [], featureId: 0 },
+      ],
+    },
+    rightTeam: {
+      pets: [
+        { monsterId: 3, level: 100, mhp: 500, hp: 120, normalSkillIds: [10001], emblems: [], featureId: 0 },
+        { monsterId: 6, level: 100, normalSkillIds: [10023], emblems: [], featureId: 0 },
+      ],
+    },
+  });
+
+  // typeRate preview + FightUI tips
+  const vs0 = eng.getViewState();
+  const sk = vs0.teams[0].active.skills.find(s => s.id === 99101);
+  assert.equal(sk.attrs.typeRate.base, 50);
+  assert.equal(sk.attrs.typeRate.value, 175);
+  assert.match(buildSkillTipsHtml(sk), /克制系数：175%（50%）/);
+
+  // canSwitch lock on voluntary switch
+  assert.equal(vs0.teams[0].active.canSwitch, true);
+  eng.attachBuff(201, 19921, { round: 3 });
+  assert.equal(eng.getViewState().teams[0].active.canSwitch, false);
+  assert.throws(() => eng.submitRoundActions({ type: 'switch', toPid: 102 }, { type: 'pass' }), /无法主动换场/);
+
+  // Benched pet team aura + buff metadata
+  const atkBefore = eng.inspectPetAttrs(101).atk.value;
+  eng.attachBuff(102, 19922, { count: 2 });
+  assert.equal(eng.inspectPetAttrs(101).atk.value, atkBefore + 80);
+  const bMeta = eng.getViewState().teams[0].pets.find(p => p.pid === 102).buffs.find(b => b.id === 19922);
+  assert.deepEqual([bMeta.polarity, bMeta.dispellable, bMeta.copyable], [1, 0, 0]);
+
+  // stage=after actualDamage (clamped to 120 HP -> heals 60 -> 560)
+  eng.submitRoundActions({ type: 'skill', skillId: 99102 }, { type: 'pass' });
+  assert.equal(eng.getActivePet(1).hp, 560);
+  eng.submitFaintSwitch(2, 202);
+
+  // nonLethal=1 recoil leaves 1 HP
+  eng.submitRoundActions({ type: 'skill', skillId: 99103 }, { type: 'pass' });
+  assert.equal(eng.getActivePet(1).hp, 1);
+  assert.equal(eng.getActivePet(1).alive, 1);
+});
+
+test('约瑟王 (999) 实装端到端：双纹章、特性 1355（35 怒气/外部状态免疫）、王权全队光环、王灵羽蔑宙与普世度天', () => {
+  const eng = new BattleEngine({
+    configStore: store,
+    compiled,
+    seed: 999,
+    weatherId: 20001,
+    leftTeam: {
+      pets: [
+        { monsterId: 999, level: 100, normalSkillIds: [14321, 14332, 17165, 17167], ultimateSkillId: 17168 },
+        { monsterId: 3, level: 100, normalSkillIds: [10001], emblems: [], featureId: 0 },
+      ],
+    },
+    rightTeam: {
+      pets: [
+        { monsterId: 999, level: 100, mhp: 5000, hp: 5000, normalSkillIds: [14324], emblems: [], featureId: 0 },
+      ],
+    },
+  });
+  const vs0 = eng.getViewState();
+  const ysw = vs0.teams[0].active;
+  assert.equal(ysw.anger, 35, '约瑟王开局怒气不低于 35 点（设计效果）');
+  assert.deepEqual(ysw.emblems.map(e => e.id), [300355, 700191]);
+  assert.ok(ysw.buffs.some(b => b.id === 11474 && b.count === 1), '王权纹章开局赋予 1 层王权');
+  const ult = ysw.skills.find(s => s.id === 17168);
+  assert.equal(ult.attrs.typeRate.base, 75);
+  assert.equal(ult.attrs.typeRate.value, 175);
+  assert.match(buildSkillTipsHtml(ult), /克制系数：175%（75%）/);
+
+  // 普世度天 (17165): 3 回合无法强化、无法恢复体力、造成伤害降低 25%
+  eng.submitRoundActions({ type: 'skill', skillId: 17165 }, { type: 'pass' });
+  const right = eng.getActivePet(2);
+  assert.ok(eng.makePetView(right).hasBuff(11472));
+  assert.ok(eng.getActivePet(1).anger >= 35, '使用技能后怒气仍不低于 35 点');
+
+  // 王灵羽蔑宙 (17168): 清除环境 + 必杀后怒气仍 >= 35
+  eng.getActivePet(1).anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 17168 }, { type: 'pass' });
+  assert.equal(eng.getViewState().weather, null, '王灵羽蔑宙应清除环境');
+  assert.ok(eng.getActivePet(1).anger >= 35);
+});
+
+test('卡多斯 (248) 端到端：预知未来多 Move 行动、单帧动画、劲风前 4 次增伤与 25% 复活 1 次', () => {
+  const eng = new BattleEngine({
+    configStore: store,
+    compiled,
+    seed: 248,
+    leftTeam: {
+      pets: [{
+        monsterId: 248,
+        level: 100,
+        mhp: 1000,
+        hp: 1000,
+        normalSkillIds: [11538, 11530, 11533, 11541],
+        ultimateSkillId: 11537,
+      }],
+    },
+    rightTeam: {
+      pets: [{
+        monsterId: 6,
+        level: 100,
+        mhp: 10000,
+        hp: 10000,
+        normalSkillIds: [10023],
+        emblems: [],
+        featureId: 0,
+      }],
+    },
+  });
+  eng.getActivePet(1).anger = 100;
+  eng.submitRoundActions({ type: 'skill', skillId: 11538 }, { type: 'pass' });
+  const vs1 = eng.getViewState();
+  const sk11530 = vs1.teams[0].active.skills.find(s => s.id === 11530);
+  assert.equal(sk11530.attrs.moveCount.value, 2, '预知未来使攻击技能 moveCount +1');
+  assert.match(buildSkillTipsHtml(sk11530), /行动次数：2（1）/);
+
+  // 1 Turn 执行 2 次 Move：风切立刻触发连续使用 2 次弱化对手物防，且只消耗 1 次怒气、只给 1 次命中回怒
+  eng.getActivePet(1).anger = 60;
+  eng.submitRoundActions({ type: 'skill', skillId: 11530 }, { type: 'pass' });
+  assert.equal(eng.getActivePet(2).defStage, -1);
+  assert.equal(eng.getActivePet(1).anger, 70);
+  assert.ok(!eng.makePetView(eng.getActivePet(1)).hasBuff(3300), '攻击后预知未来移除');
+});
+
+test('统一 dealHurt：平分（split = 1）、盾反/吸收反弹（reflect）与防互相反弹循环', () => {
+  // 1. 迷惑 (3003 -> buff_split_damage -> dealHurt(..., split = 1)): 双方各承受一半且不递归平分
+  {
+    const eng = new BattleEngine({
+      configStore: store, compiled, seed: 3003,
+      leftTeam: { pets: [{ monsterId: 6, mhp: 1000, hp: 1000, normalSkillIds: [10023], emblems: [], featureId: 0 }] },
+      rightTeam: { pets: [{ monsterId: 3, mhp: 1000, hp: 1000, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    });
+    const left = eng.getActivePet(1);
+    const right = eng.getActivePet(2);
+    eng.attachBuff(left, 3003, { round: 2 });
+    eng.attachBuff(right, 3003, { round: 2 });
+    eng.dealHurt(left, right, 100, 'attack', { category: 1 });
+    assert.equal(right.hp, 950, '迷惑平分后目标仅受到一半伤害');
+    assert.equal(left.hp, 950, '迷惑平分后施法者分摊另一半伤害且不二次平分');
+  }
+
+  // 2. 尘手势 (3132 -> shield reflect) + 空步 (3679 -> absorb reflect) 互相反弹防循环
+  {
+    const eng = new BattleEngine({
+      configStore: store, compiled, seed: 3132,
+      leftTeam: { pets: [{ monsterId: 6, mhp: 1000, hp: 1000, normalSkillIds: [10023], emblems: [], featureId: 0 }] },
+      rightTeam: { pets: [{ monsterId: 3, mhp: 1000, hp: 1000, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    });
+    const left = eng.getActivePet(1);
+    const right = eng.getActivePet(2);
+    eng.attachBuff(left, 3679, { round: 2 });  // 吸收并反弹 35%
+    eng.attachBuff(right, 3132, { round: 2 }); // 物攻抵挡并反弹 50%
+    eng.dealHurt(left, right, 100, 'attack', { category: 1 });
+    assert.equal(right.hp, 950, '尘手势抵挡 50% 物攻，受击方只掉 50');
+    // 反弹的 50 点伤害会被 left 身上的空步 absorb 吸收 35% (17.5 -> 32 掉血)，但因源伤害 reflected=1 绝不二次反弹回 right
+    assert.equal(right.hp, 950, '空步吸收反弹伤害时绝不向对方二次反弹');
+    assert.ok(left.hp < 1000 && left.hp > 950, `尘手势反弹 50 点经空步吸收 35% 后施法者掉血（当前 hp=${left.hp}）`);
+  }
+
+  // 3. 念动反射 (4008 -> onSkillDefault reflect) 实战反弹 1/4 伤害
+  {
+    const eng = new BattleEngine({
+      configStore: store, compiled, seed: 4008,
+      leftTeam: { pets: [{ monsterId: 6, mhp: 1000, hp: 1000, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+      rightTeam: { pets: [{ monsterId: 3, mhp: 1000, hp: 1000, normalSkillIds: [10001], emblems: [], featureId: 0 }] },
+    });
+    const left = eng.getActivePet(1);
+    const right = eng.getActivePet(2);
+    eng.attachBuff(right, 4008, { round: 3 });
+    eng.submitRoundActions({ type: 'skill', skillId: 10001 }, { type: 'pass' });
+    const rightLost = 1000 - right.hp;
+    assert.ok(rightLost > 0, '左方攻击应命中造成伤害');
+    assert.equal(1000 - left.hp, Math.floor(rightLost / 4), '念动反射应通过统一 dealHurt(..., reflect) 反弹 1/4 伤害');
+  }
+});
+
+test('双字段 flavor + 多行 tips 拼接渲染与天气本系精灵（STAB）增伤校验', () => {
+  // 1. 飞流瀑布 (10011) 同时含浪漫 flavor 与多行 tips，且不改 FightUI 由适配层拼成双色 HTML
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20001, weatherId: 20001, // 晴天（草/光精灵本系 +35%）
+    leftTeam: { pets: [{ monsterId: 3, normalSkillIds: [10011, 10035], emblems: [], featureId: 0 }] }, // 迪兰特（水系）带草系技能 10035
+    rightTeam: { pets: [{ monsterId: 9, normalSkillIds: [10035], emblems: [], featureId: 0 }] }, // 拉奥叶（草系）带草系技能 10035
+  });
+  const s = eng.getViewState();
+  const sk10011 = s.teams[0].active.skills.find(sk => sk.id === 10011);
+  assert.equal(sk10011.flavor, '从上倾下瀑布攻击对手');
+  assert.ok(sk10011.tips.includes('\n'), '飞流瀑布多行 tips 应保留换行');
+  const html = buildSkillTipsHtml(sk10011);
+  assert.ok(
+    html.startsWith(`<font color='#94A3B8'>从上倾下瀑布攻击对手</font><br><font color='#E2E8F0'>【💠】清空弱点记号<br>每个增加50点威力</font>`),
+    `SkillTip 应先柔和展示 flavor 再换行展示多行 tips，实际：${html}`
+  );
+  // 2. 160 个原改服【数字】命中前缀均已清理，且无空印记 tips / 烈日 bug 备注
+  assert.ok(!store.skillsById.get(10015).tips.includes('【85】'));
+  assert.ok(!store.weathersById.get(20022).tips.includes('bug'));
+  assert.ok([...store.buffsById.values()].every(b => b.tips.trim().length > 0), '所有印记均应有非空说明');
+
+  // 3. 晴天下，仅草/光精灵使用本系技能享受 35% 增伤，水系精灵使用草系技能 10035 不享受晴天加成
+  const waterUsingGrass = s.teams[0].active.skills.find(sk => sk.id === 10035);
+  const grassUsingGrass = s.teams[1].active.skills.find(sk => sk.id === 10035);
+  const hasSunnyMod = (sk) => (sk.damagePreview?.attack?.modifiers || []).some(m => m.active && m.op === 'addPct' && m.value === 35);
+  assert.equal(hasSunnyMod(waterUsingGrass), false, '水系精灵使用草系技能不应享受晴天本系增伤');
+  assert.equal(hasSunnyMod(grassUsingGrass), true, '草系精灵使用草系技能应享受晴天 35% 本系增伤');
 });
 
 console.log(`\n✓ 全部 ${passed} 项 BattleEngine 核心测试通过 ✅`);

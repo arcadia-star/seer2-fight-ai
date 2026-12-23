@@ -118,6 +118,8 @@ pub struct AttachBuffOpts {
     pub point_op: Option<String>,
     #[serde(default)]
     pub value_op: Option<String>,
+    #[serde(default)]
+    pub side_effect: i32,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -142,6 +144,9 @@ pub struct BuffInst {
     pub count_merge: String,
     pub point_merge: String,
     pub value_merge: String,
+    pub polarity: i32,
+    pub dispellable: i32,
+    pub copyable: i32,
     pub source_pid: i32,
     pub round: i32,
     pub count: i32,
@@ -174,6 +179,7 @@ pub struct PetState {
     pub items: Vec<ItemInst>,
     pub skill_ids: Vec<i32>,
     pub skill_vars: HashMap<i32, HashMap<String, i32>>,
+    pub vars: HashMap<String, i32>,
     pub buffs: Vec<BuffInst>,
     pub alive: i32,
     pub hp: i32,
@@ -215,10 +221,28 @@ pub struct TurnRecord {
     pub type_rate: i32,
 }
 
-#[derive(Debug, Clone)]
-pub struct HurtRecord {
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveRecord {
     pub round: i32,
     pub turn: i32,
+    pub move_index: i32,
+    pub move_count: i32,
+    pub move_pid: i32,
+    pub enemy_pid: i32,
+    pub skill: i32,
+    pub selected_skill: i32,
+    pub category: i32,
+    pub attack_damage: i32,
+    pub damage: i32,
+    pub hit: i32,
+    pub combo: i32,
+    pub critical: i32,
+    pub type_rate: i32,
+}
+
+#[derive(Debug, Clone)]
+pub struct HurtRecord {
     pub target_pid: i32,
     pub source_pid: i32,
     pub source_buff_id: i32,
@@ -247,6 +271,8 @@ pub struct ArenaState {
     pub appeared_records: Vec<AppearedRecord>,
     pub turn_records: Vec<TurnRecord>,
     pub current_turn_record: Option<TurnRecord>,
+    pub move_records: Vec<MoveRecord>,
+    pub current_move_record: Option<MoveRecord>,
     pub event_records: Vec<HurtRecord>,
     pub source_stack: Vec<EffectSource>,
 }
@@ -278,7 +304,6 @@ pub struct ActiveSkillAction {
 #[derive(Debug, Clone)]
 pub struct DamageItem {
     pub source_pid: i32,
-    pub source_skill_id: i32,
     pub target_pid: i32,
     pub source_buff_id: i32,
     pub source_label: String,
@@ -289,6 +314,8 @@ pub struct DamageItem {
     pub ignore_shield: i32,
     pub reflected: i32,
     pub split: i32,
+    pub side_effect: i32,
+    pub non_lethal: i32,
     pub base_damage: f64,
 }
 
@@ -304,6 +331,7 @@ pub struct EventSkillData {
 pub struct EventBuffData {
     pub id: i32,
     pub target_pid: i32,
+    pub source_pid: i32,
     pub before_round: i32,
     pub before_count: i32,
     pub before_point: i32,
@@ -317,6 +345,10 @@ pub struct EventBuffData {
     pub reason: String,
     pub abnormal: i32,
     pub negative: i32,
+    pub side_effect: i32,
+    pub polarity: i32,
+    pub dispellable: i32,
+    pub copyable: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -331,48 +363,21 @@ pub struct EventDamageData {
     pub ignore_shield: i32,
     pub reflected: i32,
     pub split: i32,
+    pub side_effect: i32,
+    pub non_lethal: i32,
     pub base_damage: i32,
     pub raw_damage: i32,
     pub damage: i32,
+    pub actual_damage: i32,
 }
 
 #[derive(Debug, Clone)]
-pub struct EventMoveData {
-    pub source_pid: i32,
-    pub target_pid: i32,
-    pub skill_id: i32,
-    pub index: i32,
-    pub count: i32,
-    pub critical: i32,
-    pub type_rate: f64,
-    pub power: f64,
-}
-#[derive(Debug, Clone)]
-pub struct EventWeatherChangeData {
-    pub before: i32,
-    pub after: i32,
-    pub source_pid: i32,
-    pub skill_id: i32,
-}
-/// Causal snapshot of a pending or committed faint.
-#[derive(Debug, Clone)]
-pub struct EventFaintData {
-    pub source_pid: i32,
-    pub target_pid: i32,
-    pub skill_id: i32,
-    pub source_buff_id: i32,
-    pub channel: String,
-    pub damage: i32,
-    pub hp_before: i32,
-    pub hp_loss: i32,
-    pub critical: i32,
-    pub round: i32,
-    pub turn: i32,
-}
-#[derive(Debug, Clone)]
 pub struct EventStateChangeData {
     pub before: i32,
+    pub source_pid: i32,
+    pub amount: i32,
     pub side_effect: i32,
+    pub transferred: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -393,6 +398,9 @@ pub struct BuffCtxData {
     pub count_merge: String,
     pub point_merge: String,
     pub value_merge: String,
+    pub polarity: i32,
+    pub dispellable: i32,
+    pub copyable: i32,
     pub source_pid: i32,
     pub snapshot_max_count: Option<i32>,
     pub snapshot_max_point: Option<i32>,
@@ -459,6 +467,16 @@ impl AttrOp {
             AttrOp::SubPct => cur * (100.0 - val).max(0.0) / 100.0,
         }
     }
+
+    pub fn apply_range(self, cur_min: f64, cur_max: f64, op_min: f64, op_max: f64) -> (f64, f64) {
+        let v1 = self.apply(cur_min, op_min);
+        let v2 = self.apply(cur_min, op_max);
+        let v3 = self.apply(cur_max, op_min);
+        let v4 = self.apply(cur_max, op_max);
+        let lo = v1.min(v2).min(v3).min(v4);
+        let hi = v1.max(v2).max(v3).max(v4);
+        (lo, hi)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -515,6 +533,45 @@ pub fn format_modifier_value(op: AttrOp, value: Option<NumVal>, is_lazy: bool, s
     }
 }
 
+pub fn format_predicted_modifier_value(
+    op: AttrOp,
+    value: Option<NumVal>,
+    value_min: Option<NumVal>,
+    value_max: Option<NumVal>,
+    chance: Option<i32>,
+) -> String {
+    let val_str = match (value_min, value_max) {
+        (Some(lo), Some(hi)) => format!("~{}~{}", lo.to_display_string(), hi.to_display_string()),
+        _ => match value {
+            Some(v) => format!("~{}", v.to_display_string()),
+            None => "?".to_string(),
+        },
+    };
+    let base = match op {
+        AttrOp::Add => format!("add {}", val_str),
+        AttrOp::Sub => format!("sub {}", val_str),
+        AttrOp::Set => format!("set {}", val_str),
+        AttrOp::Mul => format!("mul {}", val_str),
+        AttrOp::Nlt => format!("nlt {}", val_str),
+        AttrOp::Ngt => format!("ngt {}", val_str),
+        AttrOp::Final => format!("final {}", val_str),
+        AttrOp::AddPct => format!("addPct {}%", val_str),
+        AttrOp::SubPct => format!("subPct {}%", val_str),
+    };
+    match chance {
+        Some(c) => format!("{} ({}%)", base, c),
+        None => base,
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum PreviewEvalResult {
+    Aborted,
+    Inactive,
+    Value { val: f64, chance: Option<i32> },
+    Range { lo: f64, hi: f64, chance: Option<i32> },
+}
+
 pub fn make_source_label(kind: SourceKind, name: &str) -> String {
     format!("{}：{}", kind.cn_label(), name)
 }
@@ -524,8 +581,16 @@ pub fn make_source_label(kind: SourceKind, name: &str) -> String {
 pub struct AttrModifierRecord {
     pub op: String,
     pub value: Option<NumVal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value_min: Option<NumVal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value_max: Option<NumVal>,
     pub is_lazy: bool,
     pub settled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub predicted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chance: Option<i32>,
     pub active: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ok: Option<bool>,
@@ -554,6 +619,7 @@ pub struct Candidate {
     pub owner_pid: Option<i32>,
     pub self_pid: Option<i32>,
     pub oppo_pid: Option<i32>,
+    pub event_target_pid: Option<i32>,
     pub skill_id: Option<i32>,
     pub buff_ctx: Option<BuffCtxData>,
     pub instance_key: String,
@@ -565,15 +631,13 @@ pub struct BlockEnv {
     pub self_pid: Option<i32>,
     pub oppo_pid: Option<i32>,
     pub owner_pid: Option<i32>,
+    pub event_target_pid: Option<i32>,
     pub skill_id: Option<i32>,
     pub buff_ctx: Option<BuffCtxData>,
     pub event_skill: Option<EventSkillData>,
     pub event_buff: Option<EventBuffData>,
     pub event_damage: Option<EventDamageData>,
     pub event_state_change: Option<EventStateChangeData>,
-    pub event_faint: Option<EventFaintData>,
-    pub event_move: Option<EventMoveData>,
-    pub event_weather_change: Option<EventWeatherChangeData>,
     pub event_pet_change: Option<EventPetChangeData>,
     pub has_action_event: bool,
     pub source_obj: EffectSource,
@@ -593,9 +657,11 @@ pub struct AttrReg {
     pub amount: Option<f64>,
     pub value_fn: Option<ClosureData>,
     pub lazy_fn: Option<ClosureData>,
+    pub preview_fn: Option<ClosureData>,
     pub condition_fn: Option<ClosureData>,
     pub description: String,
     pub is_lazy: bool,
+    pub side_effect: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -625,9 +691,9 @@ pub struct SettledLazyRecord {
 #[derive(Debug, Clone)]
 pub struct AttrCalcResult {
     pub value: i32,
+    pub min_value: Option<i32>,
+    pub max_value: Option<i32>,
     pub base: i32,
-    pub exact_value: f64,
-    pub exact_base: f64,
     pub modifiers: Vec<AttrModifierRecord>,
     pub has_pending_lazy: bool,
     pub pending_lazy: Vec<PendingLazyEntry>,
@@ -758,6 +824,7 @@ pub enum Value {
     BuffViewRef { pid: i32, buff_id: i32 },
     ItemViewRef { pid: i32, item_id: i32 },
     SkillVarsRef { pid: i32, skill_id: i32 },
+    PetVarsRef { pid: i32 },
     BuffVarsInstRef { pid: i32, inst_id: u64 },
     BuffVarsByIdRef { pid: i32, buff_id: i32 },
     BuffVarsSnapshot(HashMap<String, i32>),
@@ -767,15 +834,14 @@ pub enum Value {
     EventBuff(EventBuffData),
     EventDamage(EventDamageData),
     EventStateChange(EventStateChangeData),
-    EventFaint(EventFaintData),
-    EventMove(EventMoveData),
-    EventWeatherChange(EventWeatherChangeData),
     EventPetChange(EventPetChangeData),
     CurrentAction,
     ActionEvent,
     Arena,
     CurrentTurnRecord,
     TurnRecord(TurnRecord),
+    CurrentMoveRecord,
+    MoveRecord(MoveRecord),
     AppearedRecord(AppearedRecord),
     HurtRecord(HurtRecord),
     SourceEntry(EffectSource),

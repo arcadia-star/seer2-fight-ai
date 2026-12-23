@@ -63,7 +63,7 @@ const ws = createWorkspace({
 
 check('demo effects use the unified schema', () => {
   const skillGroup = {
-    onTurnStart: 'turn-start-this', onMoveStart: 'move-start-this', onFaint: 'faint-this', onBeforeFaint: 'before-faint-this',
+    onTurnStart: 'turn-start-this',
     onSkillAttr: 'skill-attribute-this', onSkillDefault: 'skill-default-this',
     onDamageAttr: 'damage-attribute-this', onPetAttr: 'pet-attribute-this',
   };

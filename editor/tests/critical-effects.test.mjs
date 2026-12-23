@@ -76,4 +76,4 @@ for (const [id, effect, N, preceding, expected] of fixtures) {
     assert.ok(!/skill\.id|skill:\d+|let s\b/.test(preview), 'Preview removes branches belonging to other skills');
     assert.deepEqual(execute(99999, instance, 1, 100, false), expected(100), '二星词条不再绑定技能 ID');
 }
-console.log('✓ 本轮次暴击：5 个技能的暴击触发、引用顺序及裁剪预览通过');
+console.log('✓ 本轮次暴击：8 个技能的暴击触发、引用顺序及裁剪预览通过');

@@ -1,4 +1,4 @@
-import { h, field, button, textInput } from './dom.js';
+import { h, field, button, textInput, textareaInput } from './dom.js';
 import { openModal } from './modal.js';
 import { OBJECT_KINDS, allEffects } from '../model.js';
 
@@ -19,7 +19,10 @@ export function openObjectEditor(store, objectKey) {
   body.append(
     field('名称', textInput(draft.name || '', (value) => { draft.name = value; }, { placeholder: '例如 拍打' })),
     field('唯一标识', keyInput),
-    field('说明', textInput(draft.tips || '', (value) => { draft.tips = value; })),
+    object.kind !== 'system'
+      ? field('风味描述（可选）', textInput(draft.flavor || '', (value) => { draft.flavor = value; }, { placeholder: '例如 冲向对手进行拍打攻击' }))
+      : null,
+    field('说明（实际效果）', textareaInput(draft.tips || '', (value) => { draft.tips = value; }, { rows: 3 })),
     error,
   );
   modal.body.append(body);

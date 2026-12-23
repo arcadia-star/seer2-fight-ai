@@ -22,8 +22,8 @@ assert.deepEqual(APPEARED_RECORD_FIELDS.map(field=>[field.key,field.type]),[['ro
 assert.ok(APPEARED_RECORD_FIELDS.every(field=>!field.operators));
 assert.ok(TURN_RECORD_FIELDS.every(field=>field.type==='i32'));
 assert.equal(TURN_RECORD_FIELDS.some(field=>field.operators),false);
-assert.deepEqual(ARENA_FIELDS.filter(f => !f.operators).slice(-3).map(field=>[field.key,field.type]),[
-  ['turnRecords','TurnRecord[]'],['eventRecords','(HurtEvent | any)[]'],['sourceStack','EffectSource[]'],
+assert.deepEqual(ARENA_FIELDS.filter(f => !f.operators).slice(-5).map(field=>[field.key,field.type]),[
+  ['turnRecords','TurnRecord[]'],['currentMoveRecord','CurrentMoveRecord'],['moveRecords','MoveRecord[]'],['eventRecords','(HurtEvent | any)[]'],['sourceStack','EffectSource[]'],
 ]);
 assert.deepEqual(ARENA_FIELDS.slice(-3).map(field=>[field.key,field.type]),[
   ['weatherId','number'],['end','i32'],['nextMovePid','i32'],
@@ -33,6 +33,8 @@ assert.match(BUILTIN_FUNCTIONS_TS,/declare function max\(a: i32, b: i32\): i32;/
 assert.match(BUILTIN_FUNCTIONS_TS,/declare function rand100\(rate: i32\): boolean;/);
 assert.match(VARIABLES_TS,/readonly turnRecords: TurnRecord\[\];/);
 assert.match(VARIABLES_TS,/readonly currentTurnRecord: CurrentTurnRecord \| null;/);
+assert.match(VARIABLES_TS,/readonly moveRecords: MoveRecord\[\];/);
+assert.match(VARIABLES_TS,/readonly currentMoveRecord: CurrentMoveRecord \| null;/);
 assert.match(VARIABLES_TS,/readonly appearedRecords: AppearedRecord\[\];/);
 assert.match(VARIABLES_TS,/export interface AppearedRecord \{\n    readonly round: i32;[^\n]*\n    readonly pid: i32;/);
 assert.match(VARIABLES_TS,/readonly eventRecords: \(HurtEvent \| any\)\[\];/);
@@ -93,7 +95,7 @@ assert.deepEqual(new Set(labels('const record = arena.turnRecords[0]; record.cat
   new Set([1, 2, 4, 80, 81].map(category => `skillCategory:${category}`)));
 assert.ok(labels('const source = arena.sourceStack[0]; source.buff == ').every(label=>label.startsWith('buff:')));
 assert.deepEqual(HURT_EVENT_FIELDS.map(field=>field.key),['targetPid','sourcePid','sourceBuffId','channel','category','petTypes','critical','damage','blocked']);
-assert.deepEqual(new Set(labels('eventDamage.','onDamageAttr')),new Set(['sourcePid','targetPid','sourceBuffId','channel','category','petTypes','critical','ignoreShield','reflected','split','baseDamage','rawDamage','damage']));
+assert.deepEqual(new Set(labels('eventDamage.','onDamageAttr')),new Set(['sourcePid','targetPid','sourceBuffId','channel','category','petTypes','critical','ignoreShield','reflected','split','sideEffect','nonLethal','baseDamage','rawDamage','damage','actualDamage']));
 for(const operator of ['=','+=','-='])assert.ok(check(`eventDamage.rawDamage ${operator} 10;`,'onDamageAttr').some(item=>item.message.includes('只读')));
 assert.ok(check('const event = eventDamage; event.rawDamage = 10;','onDamageAttr').some(item=>item.message.includes('只读')));
 assert.ok(check('eventDamage.targetPid = 1;','onDamageAttr').some(item=>item.message.includes('只读')));
@@ -253,7 +255,19 @@ sysContext.self.hp = 100; sysContext.eventDamage.damage = 150;
 runSystem('system:301');
 assert.equal(sysContext.self.hp, -50, 'system:301 deducts HP allowing negative values');
 assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'apply' }, code: 'changeAttr(add, 10);' })).some(i => i.severity === 'error'), 'changeAttr forbidden in stage = apply');
+assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'after' }, code: 'changeAttr(add, 10);' })).some(i => i.severity === 'error'), 'changeAttr forbidden in stage = after');
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'this', direction: 'dealt', channel: 'attack', stage: 'after' }, code: 'if (eventDamage.actualDamage > 0) { self.hp += eventDamage.actualDamage / 2; dealHurt(self, oppo, 20, fixed); }' })), [], 'stage = after allows state writes, actualDamage, and dealHurt');
+assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'apply' }, code: 'dealHurt(self, oppo, 20, fixed);' })).some(i => i.severity === 'error'), 'dealHurt forbidden in stage = apply');
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'absorb' }, code: 'changeAttr(sub, lazy = (cur) => { dealHurt(self, oppo, cur, reflect); return { ok: true, value: cur }; });' })), [], 'dealHurt(reflect) allowed in stage = absorb');
+assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'absorb' }, code: 'changeAttr(sub, lazy = (cur) => { dealHurt(self, oppo, cur, fixed); return { ok: true, value: cur }; });' })).some(i => i.severity === 'error'), 'non-reflect dealHurt forbidden in stage = absorb');
+assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'dealt', channel: 'any', stage: 'after' }, code: 'dealHurt(self, self, 10, fixed, split = 1);' })).some(i => i.severity === 'error'), 'dealHurt(split = 1) forbidden outside stage = split');
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'calculate' }, code: 'changeAttr(add, 10);' })), []);
 assert.ok(validateBlock(ws, null, createBlock({ hook: 'onDamageAttr', args: { target: 'self', direction: 'taken', channel: 'any', stage: 'calculate' }, code: 'self.hp -= 10;' })).some(i => i.severity === 'error'), 'direct state write still forbidden in stage = calculate');
+assert.deepEqual(new Set(labels('eventStateChange.', 'onStateChange')), new Set(['before', 'sourcePid', 'amount', 'sideEffect', 'transferred']));
+assert.deepEqual(new Set(labels('eventBuff.', 'onBuffChange')), new Set(['id', 'targetPid', 'sourcePid', 'beforeRound', 'beforeCount', 'beforePoint', 'beforeValue', 'round', 'count', 'point', 'value', 'maxCount', 'maxPoint', 'polarity', 'dispellable', 'copyable', 'reason', 'abnormal', 'negative', 'sideEffect']));
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: { target: 'selfTeam', attr: 'atk', phase: 'modify' }, code: 'if (eventTarget.pid != self.pid) { changeAttr(add, 40); }' })), [], 'selfTeam + eventTarget valid in onPetAttr');
+assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetChange', args: { target: 'oppoTeam', when: 'out', reason: 'faint' }, code: 'self.attachBuff(buff:03001, count = 1);' })), [], 'oppoTeam valid in onPetChange');
+assert.ok(validateBlock(ws, null, createBlock({ hook: 'onGameStart', args: {}, code: 'const p = eventTarget.pid;' })).some(i => i.severity === 'error'), 'eventTarget blocked in non-targeted onGameStart');
 // system:401 deducts anger on switch out
 sysContext.self.anger = 35;
 runSystem('system:401');

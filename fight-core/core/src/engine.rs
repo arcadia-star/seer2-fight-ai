@@ -5,17 +5,18 @@ use crate::config::{
 use crate::eval::{eval_closure, eval_program, EvalFrame};
 use crate::model::{
     ActionContextData, ActionEventData, ActiveSkillAction, AppearedRecord, AttachBuffOpts,
-    AttrCacheEntry, AttrCalcResult, AttrModifierRecord, AttrReg, BattleAction, BattlePhase,
+    AttrCacheEntry, AttrCalcResult, AttrModifierRecord, AttrOp, AttrReg, BattleAction, BattlePhase,
     BattleTimelineEvent, BlockEnv, BuffCtxData, BuffInst, BuffProtocolSnapshot, Candidate,
-    ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData, EventPetChangeData,
-    EventSkillData, EventStateChangeData, EventFaintData, EventMoveData, EventWeatherChangeData, ExtraHpRecord, HurtRecord, ItemInst, LogEntry, NumVal,
-    PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState, SettledLazyRecord, StatBlock,
-    StateSyncSnapshot, TurnRecord, TurnSnapshot, Value, EXTRA_HP_KIND_BUFF,
-    EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL, EXTRA_HP_KIND_PERCENT,
-    EXTRA_HP_KIND_PURE, EXTRA_HP_KIND_RECOIL, EXTRA_HP_KIND_REFLECT, EXTRA_HP_KIND_SPLIT,
-    SYNC_REASON_ROUND_END, SYNC_REASON_ROUND_START, SYNC_REASON_SWITCH, SYNC_REASON_TURN_END,
-    TIMELINE_PHASE_ROUND_END, TIMELINE_PHASE_ROUND_START, TIMELINE_PHASE_TURN,
-    format_modifier_value, make_source_label,
+    ClosureData, ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData,
+    EventPetChangeData, EventSkillData, EventStateChangeData, ExtraHpRecord, HurtRecord, ItemInst,
+    LogEntry, MoveRecord, NumVal, PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState,
+    PreviewEvalResult, SettledLazyRecord, StatBlock, StateSyncSnapshot, TurnRecord, TurnSnapshot,
+    Value,
+    EXTRA_HP_KIND_BUFF, EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL,
+    EXTRA_HP_KIND_PERCENT, EXTRA_HP_KIND_PURE, EXTRA_HP_KIND_RECOIL, EXTRA_HP_KIND_REFLECT,
+    EXTRA_HP_KIND_SPLIT, SYNC_REASON_ROUND_END, SYNC_REASON_ROUND_START, SYNC_REASON_SWITCH,
+    SYNC_REASON_TURN_END, TIMELINE_PHASE_ROUND_END, TIMELINE_PHASE_ROUND_START,
+    TIMELINE_PHASE_TURN, format_modifier_value, format_predicted_modifier_value, make_source_label,
 };
 use crate::rng::DeterministicRng;
 use crate::view::{BattleSetup, ReplayActionRecord, UiMoveHpChange, UiTimelineEvent};
@@ -131,6 +132,10 @@ fn is_round_scoped_skill_attr(attr: &str) -> bool {
     matches!(attr, "enable" | "priority" | "anger")
 }
 
+fn is_turn_scoped_skill_attr(attr: &str) -> bool {
+    matches!(attr, "moveCount")
+}
+
 #[derive(Debug, Clone)]
 pub struct PetSetupSpec {
     pub potential: i32,
@@ -221,16 +226,6 @@ pub struct BattleEngine {
     pub(crate) active_skill_for_action: Option<ActiveSkillAction>,
     replaying_skills: HashSet<i32>,
     last_hp_loss_capture: Option<HpLossCapture>,
-    hp_faint_context: Option<EventFaintData>,
-    active_faint_event: Option<EventFaintData>,
-    active_move_event: Option<EventMoveData>,
-    active_weather_change: Option<EventWeatherChangeData>,
-    // Explicit skill-local opt-in shared cost, scoped to exactly one executed turn.
-    shared_turn_consumptions: HashMap<(i32, i32, i32, i32), i32>,
-    faint_revival: Option<(i32, i32)>,
-    pre_faint_pids: HashSet<i32>,
-    faint_transaction_depth: usize,
-    deferred_end_pid: Option<i32>,
     current_executing_source: Option<EffectSource>,
 
     // AttrPipeline state (read-only + two-phase lazy cache)
@@ -279,6 +274,8 @@ impl BattleEngine {
                 appeared_records: Vec::new(),
                 turn_records: Vec::new(),
                 current_turn_record: None,
+                move_records: Vec::new(),
+                current_move_record: None,
                 event_records: Vec::new(),
                 source_stack: Vec::new(),
             },
@@ -301,15 +298,6 @@ impl BattleEngine {
             active_skill_for_action: None,
             replaying_skills: HashSet::new(),
             last_hp_loss_capture: None,
-            hp_faint_context: None,
-            active_faint_event: None,
-            active_move_event: None,
-            active_weather_change: None,
-            shared_turn_consumptions: HashMap::new(),
-            faint_revival: None,
-            pre_faint_pids: HashSet::new(),
-            faint_transaction_depth: 0,
-            deferred_end_pid: None,
             current_executing_source: None,
             attr_cache: HashMap::new(),
             attr_init_stack: HashSet::new(),
@@ -546,11 +534,14 @@ impl BattleEngine {
             let emblems = match &spec.emblems {
                 Some(list) => list.iter().copied().filter(|&x| x > 0).collect(),
                 None => {
+                    let mut list = Vec::new();
                     if monster.emblem_id > 0 {
-                        vec![monster.emblem_id]
-                    } else {
-                        vec![]
+                        list.push(monster.emblem_id);
                     }
+                    if monster.emblem2_id > 0 && !list.contains(&monster.emblem2_id) {
+                        list.push(monster.emblem2_id);
+                    }
+                    list
                 }
             };
             let items: Vec<ItemInst> = spec
@@ -600,6 +591,7 @@ impl BattleEngine {
                 items,
                 skill_ids,
                 skill_vars: HashMap::new(),
+                vars: HashMap::new(),
                 buffs: Vec::new(),
                 alive: 1,
                 hp: 0,
@@ -789,14 +781,29 @@ impl BattleEngine {
                 self.phase.as_str()
             ));
         }
+        let actions = [(1, left_action), (2, right_action)];
+
+        // Pre-validate voluntary switches against `canSwitch` before recording history
+        for (team, act) in &actions {
+            if let BattleAction::Switch { .. } = act {
+                if let Some(opid) = self.active_pid(*team) {
+                    let (alive, name) = self
+                        .pet(opid)
+                        .map(|p| (p.alive > 0, p.name.clone()))
+                        .unwrap_or((false, String::new()));
+                    if alive && self.read_pet_attr(opid, "canSwitch").value <= 0 {
+                        return Err(format!("{} 当前无法主动换场", name));
+                    }
+                }
+            }
+        }
+
         self.action_history.push(ReplayActionRecord::Round {
-            left: left_action.clone(),
-            right: right_action.clone(),
+            left: actions[0].1.clone(),
+            right: actions[1].1.clone(),
         });
         self.round_turn_snapshots.clear();
         self.timeline.clear();
-
-        let actions = [(1, left_action), (2, right_action)];
 
         // 1. Voluntary switches first (left then right)
         self.timeline_phase = TIMELINE_PHASE_ROUND_START;
@@ -972,6 +979,15 @@ impl BattleEngine {
         let Some(in_name) = in_info else {
             return Err(format!("无效的换场目标 pid={}", to_pid));
         };
+        if reason == "switch" {
+            if let Some(opid) = out_pid {
+                let alive = self.pet(opid).map(|p| p.alive > 0).unwrap_or(false);
+                if alive && self.read_pet_attr(opid, "canSwitch").value <= 0 {
+                    self.push_log("switch", format!("{} 当前无法主动换场，换场取消", out_name));
+                    return Ok(());
+                }
+            }
+        }
 
         let side_label = if team == 1 { "左方" } else { "右方" };
         let out_prefix = if out_name.is_empty() {
@@ -1188,7 +1204,7 @@ impl BattleEngine {
                 self.active_skill_for_action = Some(ActiveSkillAction {
                     pid: actor_pid,
                     skill_id: action_skill_id,
-                    log_name: skill_log_name,
+                    log_name: skill_log_name.clone(),
                 });
                 self.invalidate_attr_cache();
                 if self.record_ui_timeline {
@@ -1206,7 +1222,102 @@ impl BattleEngine {
                     });
                 }
 
-                self.execute_skill_default(actor_pid, target_pid, action_skill_id);
+                let move_count = self
+                    .read_or_settle_skill_attr(actor_pid, action_skill_id, "moveCount")
+                    .max(1);
+                if move_count > 1 {
+                    self.push_log(
+                        "action",
+                        format!(
+                            "{} 的「{}」将连续行动 {} 次",
+                            actor_name, skill_log_name, move_count
+                        ),
+                    );
+                }
+
+                for move_idx in 1..=move_count {
+                    if self.is_game_ended() {
+                        break;
+                    }
+                    let actor_alive = self.pet(actor_pid).map(|p| p.alive > 0).unwrap_or(false);
+                    let target_alive = self.pet(target_pid).map(|p| p.alive > 0).unwrap_or(false);
+                    if !actor_alive || !target_alive {
+                        break;
+                    }
+                    if move_count > 1 {
+                        self.push_log(
+                            "action",
+                            format!(
+                                "— 第 {}/{} 次行动：{} 使用「{}」",
+                                move_idx, move_count, actor_name, skill_log_name
+                            ),
+                        );
+                    }
+
+                    self.arena.current_move_record = Some(MoveRecord {
+                        round: self.arena.round,
+                        turn: self.arena.turn,
+                        move_index: move_idx,
+                        move_count,
+                        move_pid: actor_pid,
+                        enemy_pid: target_pid,
+                        skill: action_skill_id,
+                        selected_skill: selected_skill_id,
+                        category: final_skill_cfg.category,
+                        attack_damage: -1,
+                        damage: -1,
+                        hit: -1,
+                        combo: -1,
+                        critical: -1,
+                        type_rate: 100,
+                    });
+                    self.current_action_event = Some(ActionEventData {
+                        target_pid,
+                        skill_id: action_skill_id,
+                        blocked: 0,
+                    });
+                    self.current_action = Some(self.make_action_context(actor_pid, action_skill_id));
+                    self.clear_move_lazy();
+
+                    // Move 1. onMoveStart
+                    self.fire_turn_hook("onMoveStart", actor_pid, Some(target_pid), true);
+
+                    let move_ae = self.current_action_event.clone().unwrap_or(ActionEventData {
+                        target_pid,
+                        skill_id: action_skill_id,
+                        blocked: 0,
+                    });
+                    let move_target = if move_ae.target_pid > 0 {
+                        move_ae.target_pid
+                    } else {
+                        target_pid
+                    };
+                    let move_skill = if move_ae.skill_id > 0 {
+                        move_ae.skill_id
+                    } else {
+                        action_skill_id
+                    };
+                    if move_skill != action_skill_id {
+                        self.current_action = Some(self.make_action_context(actor_pid, move_skill));
+                    }
+
+                    // Move 2. onSkillDefault
+                    if !self.is_game_ended() {
+                        if move_ae.blocked != 0 {
+                            self.push_log("action", format!("{} 本次行动被拦截", actor_name));
+                        } else {
+                            self.execute_skill_default(actor_pid, move_target, move_skill);
+                        }
+                    }
+
+                    // Move 3. onMoveEnd
+                    if !self.is_game_ended() {
+                        self.fire_turn_hook("onMoveEnd", actor_pid, Some(move_target), false);
+                    }
+
+                    self.archive_move_record();
+                    self.clear_move_lazy();
+                }
 
                 self.active_skill_for_action = None;
                 self.invalidate_attr_cache();
@@ -1290,7 +1401,14 @@ impl BattleEngine {
         })
     }
 
+    fn archive_move_record(&mut self) {
+        if let Some(rec) = self.arena.current_move_record.take() {
+            self.arena.move_records.push(rec);
+        }
+    }
+
     fn archive_turn_record(&mut self) {
+        self.archive_move_record();
         if let Some(rec) = self.arena.current_turn_record.take() {
             self.arena.turn_records.push(rec);
         }
@@ -1314,9 +1432,15 @@ impl BattleEngine {
 
         let (did_hit, combo) = self
             .arena
-            .current_turn_record
+            .current_move_record
             .as_ref()
             .map(|r| (r.hit > 0, r.combo.max(1)))
+            .or_else(|| {
+                self.arena
+                    .current_turn_record
+                    .as_ref()
+                    .map(|r| (r.hit > 0, r.combo.max(1)))
+            })
             .unwrap_or((false, 1));
         let actor_name = self
             .pet(actor_pid)
@@ -1327,10 +1451,14 @@ impl BattleEngine {
         if !did_hit {
             self.push_log("action", format!("{} 的「{}」未命中！", actor_name, skill_name));
         } else {
-            self.push_log(
-                "action",
-                format!("{} 的「{}」命中（连击 {}）", actor_name, skill_name, combo),
-            );
+            if combo > 1 {
+                self.push_log(
+                    "action",
+                    format!("{} 的「{}」命中（连击 {}）", actor_name, skill_name, combo),
+                );
+            } else {
+                self.push_log("action", format!("{} 的「{}」命中", actor_name, skill_name));
+            }
             // Phase B1: system:704 (attack damage)
             let sys704 = self.collect_system_blocks("onSkillDefault", |b| b.source_id == 704);
             for b in sys704 {
@@ -1381,6 +1509,8 @@ impl BattleEngine {
                     0,
                     0,
                     0,
+                    0,
+                    0,
                 );
             }
             if self.is_game_ended() {
@@ -1404,9 +1534,15 @@ impl BattleEngine {
         // Phase C: External onSkillDefault blocks matching `when`
         let is_crit = self
             .arena
-            .current_turn_record
+            .current_move_record
             .as_ref()
             .map(|r| r.critical > 0)
+            .or_else(|| {
+                self.arena
+                    .current_turn_record
+                    .as_ref()
+                    .map(|r| r.critical > 0)
+            })
             .unwrap_or(false);
         let mut allowed_whens: Vec<&str> = vec!["any", if did_hit { "hit" } else { "miss" }];
         if did_hit && is_crit {
@@ -1482,6 +1618,7 @@ impl BattleEngine {
                 owner_pid: Some(actor_pid),
                 self_pid: Some(actor_pid),
                 oppo_pid: Some(target_pid),
+                event_target_pid: Some(actor_pid),
                 skill_id: Some(skill_id),
                 buff_ctx: None,
                 instance_key: format!("replay:{}:{}", actor_pid, block.id),
@@ -1535,12 +1672,28 @@ impl BattleEngine {
         self.attr_cache.clear();
     }
 
+    pub fn clear_move_lazy(&mut self) {
+        let move_scopes: Vec<String> = self
+            .settled_by_scope
+            .keys()
+            .filter(|k| k.starts_with("move:"))
+            .cloned()
+            .collect();
+        for scope in move_scopes {
+            if let Some(entries) = self.settled_by_scope.remove(&scope) {
+                for ek in entries {
+                    self.settled_lazy.remove(&ek);
+                }
+            }
+        }
+        self.invalidate_attr_cache();
+    }
+
     pub fn clear_turn_lazy(&mut self) {
-        self.shared_turn_consumptions.clear();
         let turn_scopes: Vec<String> = self
             .settled_by_scope
             .keys()
-            .filter(|k| k.starts_with("turn:"))
+            .filter(|k| k.starts_with("turn:") || k.starts_with("move:"))
             .cloned()
             .collect();
         for scope in turn_scopes {
@@ -1554,7 +1707,6 @@ impl BattleEngine {
     }
 
     pub fn clear_round_lazy(&mut self) {
-        self.shared_turn_consumptions.clear();
         self.settled_lazy.clear();
         self.settled_by_scope.clear();
         self.invalidate_attr_cache();
@@ -1563,10 +1715,21 @@ impl BattleEngine {
     fn scope_key_for(&self, pid: i32, skill_id: i32, attr: &str) -> String {
         if is_round_scoped_skill_attr(attr) {
             format!("round:{}:pet:{}:skill:{}:{}", self.arena.round, pid, skill_id, attr)
-        } else {
+        } else if is_turn_scoped_skill_attr(attr) {
             format!(
                 "turn:{}:{}:pet:{}:skill:{}:{}",
                 self.arena.round, self.arena.turn, pid, skill_id, attr
+            )
+        } else {
+            let move_idx = self
+                .arena
+                .current_move_record
+                .as_ref()
+                .map(|m| m.move_index)
+                .unwrap_or(0);
+            format!(
+                "move:{}:{}:{}:pet:{}:skill:{}:{}",
+                self.arena.round, self.arena.turn, move_idx, pid, skill_id, attr
             )
         }
     }
@@ -1616,8 +1779,12 @@ impl BattleEngine {
                     applied.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
                         value: Some(val),
+                        value_min: None,
+                        value_max: None,
                         is_lazy: false,
                         settled: true,
+                        predicted: None,
+                        chance: None,
                         active: true,
                         ok: None,
                         reason: None,
@@ -1641,6 +1808,13 @@ impl BattleEngine {
         (cur, applied)
     }
 
+    pub fn is_immune_side_effect(&mut self, pid: Option<i32>) -> bool {
+        let Some(p) = pid.filter(|&id| id > 0) else {
+            return false;
+        };
+        self.read_pet_attr(p, "immuneSideEffect").value > 0
+    }
+
     pub fn read_pet_attr(&mut self, pid: i32, attr: &str) -> AttrCalcResult {
         let cache_key = format!("pet:{}:{}", pid, attr);
         if let Some(cached) = self.attr_cache.get(&cache_key) {
@@ -1648,9 +1822,9 @@ impl BattleEngine {
                 AttrCacheEntry::Final(res) => res.clone(),
                 AttrCacheEntry::Computing { initial } => AttrCalcResult {
                     value: initial.floor() as i32,
+                    min_value: None,
+                    max_value: None,
                     base: initial.floor() as i32,
-                    exact_value: *initial,
-                    exact_base: *initial,
                     modifiers: vec![],
                     has_pending_lazy: false,
                     pending_lazy: vec![],
@@ -1661,9 +1835,9 @@ impl BattleEngine {
             self.push_log("error", format!("检测到属性初始值循环依赖：{}", cache_key));
             return AttrCalcResult {
                 value: 0,
+                min_value: None,
+                max_value: None,
                 base: 0,
-                exact_value: 0.0,
-                exact_base: 0.0,
                 modifiers: vec![],
                 has_pending_lazy: false,
                 pending_lazy: vec![],
@@ -1783,8 +1957,12 @@ impl BattleEngine {
                     modifiers.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
                         value: preview_val,
+                        value_min: None,
+                        value_max: None,
                         is_lazy: false,
                         settled: false,
+                        predicted: None,
+                        chance: None,
                         active: false,
                         ok: None,
                         reason: None,
@@ -1815,8 +1993,12 @@ impl BattleEngine {
                 modifiers.push(AttrModifierRecord {
                     op: reg.op.as_str().to_string(),
                     value: Some(shown),
+                    value_min: None,
+                    value_max: None,
                     is_lazy: false,
                     settled: true,
+                    predicted: None,
+                    chance: None,
                     active: true,
                     ok: None,
                     reason: None,
@@ -1837,9 +2019,9 @@ impl BattleEngine {
 
         let res = AttrCalcResult {
             value: cur.floor() as i32,
+            min_value: None,
+            max_value: None,
             base: initial.floor() as i32,
-            exact_value: cur,
-            exact_base: initial,
             modifiers,
             has_pending_lazy: false,
             pending_lazy: vec![],
@@ -1849,6 +2031,133 @@ impl BattleEngine {
         res
     }
 
+    pub(crate) fn eval_attr_preview(
+        &mut self,
+        source_obj: &EffectSource,
+        pf: &ClosureData,
+        cur: f64,
+    ) -> PreviewEvalResult {
+        let prev_aborted = self.read_only_aborted;
+        self.read_only_aborted = false;
+        let res = self.run_closure_with_source(source_obj, pf, vec![Value::Num(cur)]);
+        let aborted = self.read_only_aborted;
+        self.read_only_aborted = prev_aborted;
+        if aborted {
+            return PreviewEvalResult::Aborted;
+        }
+        match res {
+            Value::Obj(map) => {
+                let ok = map.get("ok").map(|v| v.is_truthy()).unwrap_or(false);
+                if !ok {
+                    return PreviewEvalResult::Inactive;
+                }
+                let chance = if let Some(ch_v) = map.get("chance") {
+                    let c = ch_v.as_f64();
+                    if !c.is_finite() {
+                        return PreviewEvalResult::Aborted;
+                    }
+                    let ci = c.floor() as i32;
+                    if ci <= 0 {
+                        return PreviewEvalResult::Inactive;
+                    } else if ci >= 100 {
+                        None
+                    } else {
+                        Some(ci)
+                    }
+                } else {
+                    None
+                };
+                if let (Some(min_v), Some(max_v)) = (map.get("min"), map.get("max")) {
+                    let a = min_v.as_f64();
+                    let b = max_v.as_f64();
+                    if !a.is_finite() || !b.is_finite() {
+                        return PreviewEvalResult::Aborted;
+                    }
+                    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+                    if (hi - lo).abs() <= 1e-9 {
+                        PreviewEvalResult::Value { val: lo, chance }
+                    } else {
+                        PreviewEvalResult::Range { lo, hi, chance }
+                    }
+                } else if let Some(val_v) = map.get("value") {
+                    let n = val_v.as_f64();
+                    if !n.is_finite() {
+                        PreviewEvalResult::Aborted
+                    } else {
+                        PreviewEvalResult::Value { val: n, chance }
+                    }
+                } else {
+                    PreviewEvalResult::Aborted
+                }
+            }
+            _ => PreviewEvalResult::Aborted,
+        }
+    }
+
+    pub(crate) fn eval_attr_preview_endpoints(
+        &mut self,
+        source_obj: &EffectSource,
+        pf: &ClosureData,
+        op: AttrOp,
+        cur_min: f64,
+        cur_max: f64,
+    ) -> Option<Option<(f64, f64, f64, f64, Option<i32>)>> {
+        // Returns:
+        // - None => Aborted (fallback to ?)
+        // - Some(None) => Inactive ({ ok: false } or chance <= 0)
+        // - Some(Some((next_min, next_max, op_min, op_max, chance))) => Active
+        let r_lo = self.eval_attr_preview(source_obj, pf, cur_min);
+        let r_hi = if (cur_max - cur_min).abs() > 1e-9 {
+            self.eval_attr_preview(source_obj, pf, cur_max)
+        } else {
+            r_lo
+        };
+        if matches!(r_lo, PreviewEvalResult::Aborted) || matches!(r_hi, PreviewEvalResult::Aborted)
+        {
+            return None;
+        }
+        if matches!(r_lo, PreviewEvalResult::Inactive)
+            && matches!(r_hi, PreviewEvalResult::Inactive)
+        {
+            return Some(None);
+        }
+        let apply_one = |c: f64, r: PreviewEvalResult| -> ((f64, f64), Option<(f64, f64)>, Option<i32>) {
+            match r {
+                PreviewEvalResult::Inactive | PreviewEvalResult::Aborted => ((c, c), None, None),
+                PreviewEvalResult::Value { val, chance } => {
+                    let out = op.apply(c, val);
+                    let bounds = if chance.is_some() {
+                        (c.min(out), c.max(out))
+                    } else {
+                        (out, out)
+                    };
+                    (bounds, Some((val, val)), chance)
+                }
+                PreviewEvalResult::Range { lo, hi, chance } => {
+                    let (a, b) = op.apply_range(c, c, lo, hi);
+                    let bounds = if chance.is_some() {
+                        (c.min(a).min(b), c.max(a).max(b))
+                    } else {
+                        (a, b)
+                    };
+                    (bounds, Some((lo, hi)), chance)
+                }
+            }
+        };
+        let (out_lo, op_lo, ch_lo) = apply_one(cur_min, r_lo);
+        let (out_hi, op_hi, ch_hi) = apply_one(cur_max, r_hi);
+        let next_min = out_lo.0.min(out_lo.1).min(out_hi.0).min(out_hi.1);
+        let next_max = out_lo.0.max(out_lo.1).max(out_hi.0).max(out_hi.1);
+        let (disp_min, disp_max) = match (op_lo, op_hi) {
+            (Some((a1, b1)), Some((a2, b2))) => (a1.min(a2), b1.max(b2)),
+            (Some((a1, b1)), None) => (a1, b1),
+            (None, Some((a2, b2))) => (a2, b2),
+            (None, None) => return Some(None),
+        };
+        let chance_opt = ch_lo.or(ch_hi);
+        Some(Some((next_min, next_max, disp_min, disp_max, chance_opt)))
+    }
+
     pub fn read_skill_attr(
         &mut self,
         pid: i32,
@@ -1856,17 +2165,41 @@ impl BattleEngine {
         attr: &str,
         skip_cache: bool,
     ) -> AttrCalcResult {
+        self.read_skill_attr_with_mode(pid, skill_id, attr, skip_cache, false)
+    }
+
+    pub fn read_skill_attr_preview(
+        &mut self,
+        pid: i32,
+        skill_id: i32,
+        attr: &str,
+    ) -> AttrCalcResult {
+        self.read_skill_attr_with_mode(pid, skill_id, attr, false, true)
+    }
+
+    fn read_skill_attr_with_mode(
+        &mut self,
+        pid: i32,
+        skill_id: i32,
+        attr: &str,
+        skip_cache: bool,
+        eval_preview: bool,
+    ) -> AttrCalcResult {
         let scope_key = self.scope_key_for(pid, skill_id, attr);
-        let cache_key = format!("skill:{}:{}:{}", pid, skill_id, attr);
+        let cache_key = if eval_preview {
+            format!("skill_preview:{}:{}:{}", pid, skill_id, attr)
+        } else {
+            format!("skill:{}:{}:{}", pid, skill_id, attr)
+        };
         if !skip_cache {
             if let Some(cached) = self.attr_cache.get(&cache_key) {
                 return match cached {
                     AttrCacheEntry::Final(res) => res.clone(),
                     AttrCacheEntry::Computing { initial } => AttrCalcResult {
                         value: initial.floor() as i32,
+                        min_value: None,
+                        max_value: None,
                         base: initial.floor() as i32,
-                        exact_value: *initial,
-                        exact_base: *initial,
                         modifiers: vec![],
                         has_pending_lazy: false,
                         pending_lazy: vec![],
@@ -1881,9 +2214,9 @@ impl BattleEngine {
             );
             return AttrCalcResult {
                 value: 0,
+                min_value: None,
+                max_value: None,
                 base: 0,
-                exact_value: 0.0,
-                exact_base: 0.0,
                 modifiers: vec![],
                 has_pending_lazy: false,
                 pending_lazy: vec![],
@@ -1891,7 +2224,14 @@ impl BattleEngine {
         }
 
         self.read_only_depth += 1;
-        let res = self.read_skill_attr_inner(pid, skill_id, attr, &scope_key, &cache_key);
+        let res = self.read_skill_attr_inner(
+            pid,
+            skill_id,
+            attr,
+            &scope_key,
+            &cache_key,
+            eval_preview,
+        );
         self.read_only_depth -= 1;
         res
     }
@@ -1903,6 +2243,7 @@ impl BattleEngine {
         attr: &str,
         scope_key: &str,
         cache_key: &str,
+        eval_preview: bool,
     ) -> AttrCalcResult {
         let event_skill = self.make_event_skill_context(skill_id);
         self.attr_init_stack.insert(cache_key.to_string());
@@ -1914,12 +2255,7 @@ impl BattleEngine {
             initial = match attr {
                 "category" => cfg.category as f64,
                 "type1" => cfg.type1 as f64,
-                "typeRate" => {
-                    if let Some(p) = self.skill_attr_target_pid(pid, skill_id, attr).and_then(|t| self.pet(t)) {
-                        let r1 = self.type_rate(cfg.type1, p.type1) as f64;
-                        if p.type2 > 0 { r1 * self.type_rate(cfg.type1, p.type2) as f64 / 100.0 } else { r1 }
-                    } else { 100.0 }
-                },
+                "moveCount" => 1.0,
                 _ => 0.0,
             };
         }
@@ -1971,9 +2307,12 @@ impl BattleEngine {
 
         let clamp_cands = self.collect_skill_attr_candidates(pid, skill_id, attr, "clamp");
         let modify_cands = self.collect_skill_attr_candidates(pid, skill_id, attr, "modify");
-        let (mut cur, _) = self.apply_clamps(&clamp_cands, initial, Some(event_skill.clone()));
+        let (init_clamped, _) = self.apply_clamps(&clamp_cands, initial, Some(event_skill.clone()));
+        let mut cur_min = init_clamped;
+        let mut cur_max = init_clamped;
         let mut modifiers = Vec::new();
         let mut pending_lazy = Vec::new();
+        let mut has_unpreviewed_lazy = false;
         let mut matched_settled_keys = HashSet::new();
 
         for cand in &modify_cands {
@@ -1997,17 +2336,28 @@ impl BattleEngine {
                     if let Some(settled) = self.settled_lazy.get(&entry_key).cloned() {
                         matched_settled_keys.insert(entry_key);
                         if settled.ok {
-                            cur = reg.op.apply(cur, settled.value);
-                            let (clamped_val, clamped_mods) =
-                                self.apply_clamps(&clamp_cands, cur, Some(event_skill.clone()));
-                            cur = clamped_val;
+                            let (n_min, n_max) =
+                                reg.op.apply_range(cur_min, cur_max, settled.value, settled.value);
+                            let (c_min, mods_min) =
+                                self.apply_clamps(&clamp_cands, n_min, Some(event_skill.clone()));
+                            let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                                self.apply_clamps(&clamp_cands, n_max, Some(event_skill.clone()))
+                            } else {
+                                (c_min, vec![])
+                            };
+                            cur_min = c_min.min(c_max);
+                            cur_max = c_min.max(c_max);
                             let shown = NumVal::display_operand(reg.op, settled.value);
                             let formatted = format_modifier_value(reg.op, Some(shown), true, true);
                             modifiers.push(AttrModifierRecord {
                                 op: reg.op.as_str().to_string(),
                                 value: Some(shown),
+                                value_min: None,
+                                value_max: None,
                                 is_lazy: true,
                                 settled: true,
+                                predicted: None,
+                                chance: None,
                                 active: true,
                                 ok: Some(true),
                                 reason: None,
@@ -2022,14 +2372,18 @@ impl BattleEngine {
                                 description: reg.description.clone(),
                                 formatted,
                             });
-                            modifiers.extend(clamped_mods);
+                            modifiers.extend(if !mods_max.is_empty() { mods_max } else { mods_min });
                         } else {
                             let formatted = format_modifier_value(reg.op, None, true, false);
                             modifiers.push(AttrModifierRecord {
                                 op: reg.op.as_str().to_string(),
                                 value: None,
+                                value_min: None,
+                                value_max: None,
                                 is_lazy: true,
                                 settled: true,
+                                predicted: None,
+                                chance: None,
                                 active: false,
                                 ok: Some(false),
                                 reason: Some(settled.reason.clone()),
@@ -2050,17 +2404,142 @@ impl BattleEngine {
 
                     // Unsettled lazy: strictly DO NOT execute lazy_fn inside read-only!
                     let cond_ok = match &reg.condition_fn {
-                        Some(cf) => self
-                            .run_closure_with_source(&cand.source_obj, cf, vec![Value::Num(cur)])
-                            .is_truthy(),
+                        Some(cf) => {
+                            let ok_lo = self
+                                .run_closure_with_source(
+                                    &cand.source_obj,
+                                    cf,
+                                    vec![Value::Num(cur_min)],
+                                )
+                                .is_truthy();
+                            if ok_lo || (cur_max - cur_min).abs() <= 1e-9 {
+                                ok_lo
+                            } else {
+                                self.run_closure_with_source(
+                                    &cand.source_obj,
+                                    cf,
+                                    vec![Value::Num(cur_max)],
+                                )
+                                .is_truthy()
+                            }
+                        }
                         None => true,
                     };
+
+                    if cond_ok && eval_preview {
+                        if let Some(pf) = reg.preview_fn.clone() {
+                            match self.eval_attr_preview_endpoints(
+                                &cand.source_obj,
+                                &pf,
+                                reg.op,
+                                cur_min,
+                                cur_max,
+                            ) {
+                                Some(Some((n_min, n_max, op_min, op_max, chance_opt))) => {
+                                    let (c_min, mods_min) = self.apply_clamps(
+                                        &clamp_cands,
+                                        n_min,
+                                        Some(event_skill.clone()),
+                                    );
+                                    let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                                        self.apply_clamps(
+                                            &clamp_cands,
+                                            n_max,
+                                            Some(event_skill.clone()),
+                                        )
+                                    } else {
+                                        (c_min, vec![])
+                                    };
+                                    cur_min = c_min.min(c_max);
+                                    cur_max = c_min.max(c_max);
+                                    let is_range = (op_max - op_min).abs() > 1e-9;
+                                    let (val_opt, vmin_opt, vmax_opt) = if is_range {
+                                        (
+                                            None,
+                                            Some(NumVal::display_operand(reg.op, op_min)),
+                                            Some(NumVal::display_operand(reg.op, op_max)),
+                                        )
+                                    } else {
+                                        (Some(NumVal::display_operand(reg.op, op_min)), None, None)
+                                    };
+                                    let formatted = format_predicted_modifier_value(
+                                        reg.op, val_opt, vmin_opt, vmax_opt, chance_opt,
+                                    );
+                                    modifiers.push(AttrModifierRecord {
+                                        op: reg.op.as_str().to_string(),
+                                        value: val_opt,
+                                        value_min: vmin_opt,
+                                        value_max: vmax_opt,
+                                        is_lazy: true,
+                                        settled: false,
+                                        predicted: Some(true),
+                                        chance: chance_opt,
+                                        active: true,
+                                        ok: Some(true),
+                                        reason: None,
+                                        is_clamp: None,
+                                        condition_passed: Some(true),
+                                        changed: None,
+                                        stage: None,
+                                        source_kind: cand.block.source_kind.as_str().to_string(),
+                                        source_id: cand.block.source_id,
+                                        source_name: cand.block.source_name.clone(),
+                                        source_label,
+                                        description: reg.description.clone(),
+                                        formatted,
+                                    });
+                                    modifiers.extend(if !mods_max.is_empty() {
+                                        mods_max
+                                    } else {
+                                        mods_min
+                                    });
+                                    continue;
+                                }
+                                Some(None) => {
+                                    let formatted =
+                                        format_modifier_value(reg.op, None, true, false);
+                                    modifiers.push(AttrModifierRecord {
+                                        op: reg.op.as_str().to_string(),
+                                        value: None,
+                                        value_min: None,
+                                        value_max: None,
+                                        is_lazy: true,
+                                        settled: false,
+                                        predicted: Some(true),
+                                        chance: None,
+                                        active: false,
+                                        ok: Some(false),
+                                        reason: None,
+                                        is_clamp: None,
+                                        condition_passed: Some(true),
+                                        changed: None,
+                                        stage: None,
+                                        source_kind: cand.block.source_kind.as_str().to_string(),
+                                        source_id: cand.block.source_id,
+                                        source_name: cand.block.source_name.clone(),
+                                        source_label,
+                                        description: reg.description.clone(),
+                                        formatted,
+                                    });
+                                    continue;
+                                }
+                                None => {
+                                    // Preview aborted (e.g. accidental write/RNG): fallback to ?
+                                }
+                            }
+                        }
+                    }
+
                     let formatted = format_modifier_value(reg.op, None, true, false);
                     modifiers.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
                         value: None,
+                        value_min: None,
+                        value_max: None,
                         is_lazy: true,
                         settled: false,
+                        predicted: None,
+                        chance: None,
                         active: cond_ok,
                         ok: None,
                         reason: None,
@@ -2076,12 +2555,13 @@ impl BattleEngine {
                         formatted,
                     });
                     if cond_ok {
+                        has_unpreviewed_lazy = true;
                         pending_lazy.push(PendingLazyEntry {
                             entry_key,
                             scope_key: scope_key.to_string(),
                             cand: cand.clone(),
                             reg,
-                            cur_before: cur,
+                            cur_before: cur_min,
                             source_label,
                             event_skill: event_skill.clone(),
                         });
@@ -2091,9 +2571,25 @@ impl BattleEngine {
 
                 // Non-lazy modifier
                 let cond_ok = match &reg.condition_fn {
-                    Some(cf) => self
-                        .run_closure_with_source(&cand.source_obj, cf, vec![Value::Num(cur)])
-                        .is_truthy(),
+                    Some(cf) => {
+                        let ok_lo = self
+                            .run_closure_with_source(
+                                &cand.source_obj,
+                                cf,
+                                vec![Value::Num(cur_min)],
+                            )
+                            .is_truthy();
+                        if ok_lo || (cur_max - cur_min).abs() <= 1e-9 {
+                            ok_lo
+                        } else {
+                            self.run_closure_with_source(
+                                &cand.source_obj,
+                                cf,
+                                vec![Value::Num(cur_max)],
+                            )
+                            .is_truthy()
+                        }
+                    }
                     None => true,
                 };
                 if !cond_ok {
@@ -2106,8 +2602,12 @@ impl BattleEngine {
                     modifiers.push(AttrModifierRecord {
                         op: reg.op.as_str().to_string(),
                         value: preview_val,
+                        value_min: None,
+                        value_max: None,
                         is_lazy: false,
                         settled: false,
+                        predicted: None,
+                        chance: None,
                         active: false,
                         ok: None,
                         reason: None,
@@ -2124,23 +2624,81 @@ impl BattleEngine {
                     });
                     continue;
                 }
-                let operand = if let Some(val_fn) = &reg.value_fn {
-                    self.run_closure_with_source(&cand.source_obj, val_fn, vec![Value::Num(cur)])
+                let (n_min, n_max, op_lo, op_hi) = if let Some(val_fn) = &reg.value_fn {
+                    let v_lo = self
+                        .run_closure_with_source(
+                            &cand.source_obj,
+                            val_fn,
+                            vec![Value::Num(cur_min)],
+                        )
+                        .as_f64();
+                    let v_hi = if (cur_max - cur_min).abs() > 1e-9 {
+                        self.run_closure_with_source(
+                            &cand.source_obj,
+                            val_fn,
+                            vec![Value::Num(cur_max)],
+                        )
                         .as_f64()
+                    } else {
+                        v_lo
+                    };
+                    let out_lo = reg.op.apply(cur_min, v_lo);
+                    let out_hi = reg.op.apply(cur_max, v_hi);
+                    (
+                        out_lo.min(out_hi),
+                        out_lo.max(out_hi),
+                        v_lo.min(v_hi),
+                        v_lo.max(v_hi),
+                    )
                 } else {
-                    reg.amount.unwrap_or(0.0)
+                    let operand = reg.amount.unwrap_or(0.0);
+                    let (a, b) = reg.op.apply_range(cur_min, cur_max, operand, operand);
+                    (a, b, operand, operand)
                 };
-                cur = reg.op.apply(cur, operand);
-                let (clamped_val, clamped_mods) =
-                    self.apply_clamps(&clamp_cands, cur, Some(event_skill.clone()));
-                cur = clamped_val;
-                let shown = NumVal::display_operand(reg.op, operand);
-                let formatted = format_modifier_value(reg.op, Some(shown), false, true);
+                let (c_min, mods_min) =
+                    self.apply_clamps(&clamp_cands, n_min, Some(event_skill.clone()));
+                let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                    self.apply_clamps(&clamp_cands, n_max, Some(event_skill.clone()))
+                } else {
+                    (c_min, vec![])
+                };
+                cur_min = c_min.min(c_max);
+                cur_max = c_min.max(c_max);
+                let is_range = (op_hi - op_lo).abs() > 1e-9;
+                let (val_opt, vmin_opt, vmax_opt, formatted) = if is_range {
+                    let lo_n = NumVal::display_operand(reg.op, op_lo);
+                    let hi_n = NumVal::display_operand(reg.op, op_hi);
+                    let suffix = if matches!(reg.op, AttrOp::AddPct | AttrOp::SubPct) {
+                        "%"
+                    } else {
+                        ""
+                    };
+                    (
+                        None,
+                        Some(lo_n),
+                        Some(hi_n),
+                        format!(
+                            "{} {}~{}{}",
+                            reg.op.as_str(),
+                            lo_n.to_display_string(),
+                            hi_n.to_display_string(),
+                            suffix
+                        ),
+                    )
+                } else {
+                    let shown = NumVal::display_operand(reg.op, op_lo);
+                    let fmt = format_modifier_value(reg.op, Some(shown), false, true);
+                    (Some(shown), None, None, fmt)
+                };
                 modifiers.push(AttrModifierRecord {
                     op: reg.op.as_str().to_string(),
-                    value: Some(shown),
+                    value: val_opt,
+                    value_min: vmin_opt,
+                    value_max: vmax_opt,
                     is_lazy: false,
                     settled: true,
+                    predicted: None,
+                    chance: None,
                     active: true,
                     ok: None,
                     reason: None,
@@ -2155,7 +2713,7 @@ impl BattleEngine {
                     description: reg.description.clone(),
                     formatted,
                 });
-                modifiers.extend(clamped_mods);
+                modifiers.extend(if !mods_max.is_empty() { mods_max } else { mods_min });
             }
         }
 
@@ -2171,17 +2729,30 @@ impl BattleEngine {
             }
             if let Some(settled) = self.settled_lazy.get(&ek).cloned() {
                 if settled.ok {
-                    cur = settled.op.apply(cur, settled.value);
-                    let (clamped_val, clamped_mods) =
-                        self.apply_clamps(&clamp_cands, cur, Some(event_skill.clone()));
-                    cur = clamped_val;
+                    let (n_min, n_max) =
+                        settled
+                            .op
+                            .apply_range(cur_min, cur_max, settled.value, settled.value);
+                    let (c_min, mods_min) =
+                        self.apply_clamps(&clamp_cands, n_min, Some(event_skill.clone()));
+                    let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                        self.apply_clamps(&clamp_cands, n_max, Some(event_skill.clone()))
+                    } else {
+                        (c_min, vec![])
+                    };
+                    cur_min = c_min.min(c_max);
+                    cur_max = c_min.max(c_max);
                     let shown = NumVal::display_operand(settled.op, settled.value);
                     let formatted = format_modifier_value(settled.op, Some(shown), true, true);
                     modifiers.push(AttrModifierRecord {
                         op: settled.op.as_str().to_string(),
                         value: Some(shown),
+                        value_min: None,
+                        value_max: None,
                         is_lazy: true,
                         settled: true,
+                        predicted: None,
+                        chance: None,
                         active: true,
                         ok: Some(true),
                         reason: None,
@@ -2196,18 +2767,25 @@ impl BattleEngine {
                         description: settled.description.clone(),
                         formatted,
                     });
-                    modifiers.extend(clamped_mods);
+                    modifiers.extend(if !mods_max.is_empty() { mods_max } else { mods_min });
                 }
             }
         }
 
+        let min_i = cur_min.floor() as i32;
+        let max_i = cur_max.floor() as i32;
+        let (min_value, max_value) = if min_i != max_i {
+            (Some(min_i), Some(max_i))
+        } else {
+            (None, None)
+        };
         let res = AttrCalcResult {
-            value: cur.floor() as i32,
+            value: min_i,
+            min_value,
+            max_value,
             base: initial.floor() as i32,
-            exact_value: cur,
-            exact_base: initial,
             modifiers,
-            has_pending_lazy: !pending_lazy.is_empty(),
+            has_pending_lazy: has_unpreviewed_lazy,
             pending_lazy,
         };
         self.attr_cache
@@ -2303,14 +2881,6 @@ impl BattleEngine {
         self.read_skill_attr(pid, skill_id, attr, true)
     }
 
-    pub fn read_or_settle_skill_attr_exact(&mut self, pid: i32, skill_id: i32, attr: &str) -> f64 {
-        if self.is_read_only() {
-            self.read_skill_attr(pid, skill_id, attr, false).exact_value
-        } else {
-            self.settle_skill_attr(pid, skill_id, attr).exact_value
-        }
-    }
-
     pub fn read_or_settle_skill_attr(&mut self, pid: i32, skill_id: i32, attr: &str) -> i32 {
         if self.is_read_only() {
             self.read_skill_attr(pid, skill_id, attr, false).value
@@ -2330,6 +2900,20 @@ impl BattleEngine {
         raw_amount: f64,
         side_effect: i32,
     ) -> i32 {
+        self.change_pet_state_ext(pid, attr, op, raw_amount, side_effect, 0, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn change_pet_state_ext(
+        &mut self,
+        pid: i32,
+        attr: &str,
+        op: &str,
+        raw_amount: f64,
+        side_effect: i32,
+        transferred: i32,
+        source_pid: Option<i32>,
+    ) -> i32 {
         if self.is_read_only() {
             self.mark_read_only_abort();
             return 0;
@@ -2338,9 +2922,15 @@ impl BattleEngine {
         if let Some(src) = &pushed {
             self.arena.source_stack.push(src.clone());
         }
-        self.faint_transaction_depth += 1;
-        let diff = self.change_pet_state_inner(pid, attr, op, raw_amount, side_effect);
-        self.finish_faint_transaction();
+        let diff = self.change_pet_state_inner(
+            pid,
+            attr,
+            op,
+            raw_amount,
+            side_effect,
+            transferred,
+            source_pid,
+        );
         if pushed.is_some() {
             self.arena.source_stack.pop();
         }
@@ -2384,6 +2974,7 @@ impl BattleEngine {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn change_pet_state_inner(
         &mut self,
         pid: i32,
@@ -2391,14 +2982,20 @@ impl BattleEngine {
         op: &str,
         raw_amount: f64,
         side_effect: i32,
+        transferred: i32,
+        source_pid: Option<i32>,
     ) -> i32 {
         let Some(before) = self.get_pet_state_field(pid, attr) else {
             return 0;
         };
         let mut effective = raw_amount;
-        let state_ctx = EventStateChangeData {
+        let src_pid_val = source_pid.or_else(|| self.current_source_pid()).unwrap_or(0);
+        let mut state_ctx = EventStateChangeData {
             before,
+            source_pid: src_pid_val,
+            amount: raw_amount.floor() as i32,
             side_effect,
+            transferred,
         };
 
         // 1. `phase = before`
@@ -2513,40 +3110,7 @@ impl BattleEngine {
             }
         }
 
-        let mut after = candidate.floor() as i32;
-        let mut hp_faint = None;
-        if self.initialized && attr == "hp" && before > 0 && after <= 0
-            && self.pet(pid).map(|p| p.alive > 0).unwrap_or(false)
-        {
-            let ev = self.make_faint_event(pid, before, after);
-            let rescue = self.fire_before_faint(&ev);
-            if self.pet(pid).is_none_or(|p| p.alive <= 0) { return 0; }
-            if let Some(revive_hp) = rescue { after = revive_hp; }
-            else { hp_faint = Some(ev); }
-        }
-        // A committed faint is not a resurrection hook. Preserve legacy alive
-        // writes outside this transaction, while new hooks may only request
-        // positive HP in onBeforeFaint.
-        if attr == "alive" && before <= 0 && after > 0 && self.active_faint_event.is_some() {
-            return 0;
-        }
-        let mut committed_faint = None;
-        if self.initialized && attr == "alive" && before > 0 && after <= 0 {
-            let hp_event = self.hp_faint_context.clone().filter(|ev| ev.target_pid == pid);
-            let ev = hp_event.clone().unwrap_or_else(|| {
-                let hp = self.pet(pid).map(|p| p.hp).unwrap_or(0);
-                self.make_faint_event(pid, hp, hp)
-            });
-            // HP-lethal writes already fired the pre-hook; direct alive=0 can rescue too.
-            if hp_event.is_none() {
-                if let Some(revive_hp) = self.fire_before_faint(&ev) {
-                    self.change_pet_state(pid, "hp", "set", revive_hp as f64, 0);
-                    return 0;
-                }
-            }
-            if self.pet(pid).map(|p| p.alive > 0).unwrap_or(false) { committed_faint = Some(ev); }
-            else { return 0; }
-        }
+        let after = candidate.floor() as i32;
         self.set_pet_state_field(pid, attr, after);
         self.invalidate_attr_cache();
 
@@ -2698,13 +3262,12 @@ impl BattleEngine {
             }
         }
 
-        if let Some(ev) = committed_faint {
-            self.deferred_end_pid = Some(pid);
-            self.fire_faint(&ev);
-        }
-        let prev_hp_faint = self.hp_faint_context.take();
-        self.hp_faint_context = hp_faint;
         if after != before && !self.is_game_ended() {
+            state_ctx.amount = match op {
+                "add" => after - before,
+                "sub" => before - after,
+                _ => after - before,
+            };
             let after_cands = self.collect_state_change_candidates(pid, attr, op, "after");
             for cand in after_cands {
                 if self.is_game_ended() {
@@ -2714,13 +3277,6 @@ impl BattleEngine {
                     && cand.block.source_kind == SourceKind::System
                     && cand.block.source_id == 203
                 {
-                    continue;
-                }
-                if self.faint_transaction_depth > 0
-                    && cand.block.source_kind == SourceKind::System
-                    && cand.block.source_id == 203
-                {
-                    self.deferred_end_pid = Some(pid);
                     continue;
                 }
                 if !self.is_candidate_still_valid(&cand) {
@@ -2739,188 +3295,7 @@ impl BattleEngine {
             }
         }
 
-        self.hp_faint_context = prev_hp_faint;
         after - before
-    }
-
-    fn make_faint_event(&self, pid: i32, hp_before: i32, after: i32) -> EventFaintData {
-        let source = self.current_executing_source.as_ref().or_else(|| self.arena.source_stack.last());
-        let actual_damage = source.is_some_and(|s| s.kind == SourceKind::System && s.id == 301);
-        let dmg = self.current_damage_ctx.as_ref().filter(|d| actual_damage && d.target_pid == pid);
-        let source_pid = dmg.map(|d| d.source_pid).or_else(|| source.map(|s| {
-            if s.kind == SourceKind::Buff {
-                self.pet(s.pid).and_then(|p| p.buffs.iter().find(|b| b.id == s.id && !b.removed))
-                    .map(|b| b.source_pid).unwrap_or(0)
-            } else { s.pid }
-        })).unwrap_or(0);
-        let source_skill = source.filter(|s| s.kind == SourceKind::Skill && s.pid == source_pid)
-            .or_else(|| self.arena.source_stack.iter().rev().find(|s| s.kind == SourceKind::Skill && s.pid == source_pid));
-        let skill_id = dmg.map(|d| d.source_skill_id).unwrap_or_else(|| source_skill.map(|s| s.id).unwrap_or(0));
-        EventFaintData {
-            source_pid, target_pid: pid, skill_id,
-            source_buff_id: dmg.map(|d| d.source_buff_id).or_else(|| source.filter(|s| s.kind == SourceKind::Buff).map(|s| s.id)).unwrap_or(0),
-            channel: dmg.map(|d| d.channel.clone()).unwrap_or_else(|| "direct".to_string()),
-            damage: hp_before.saturating_sub(after).max(0),
-            hp_before, hp_loss: hp_before.max(0).saturating_sub(after.max(0)).max(0),
-            critical: dmg.map(|d| d.critical).unwrap_or(0),
-            round: self.arena.round, turn: self.arena.turn,
-        }
-    }
-
-    // Existing system:203 is still the winner rule, but is run only after the
-    // root damage/HP transaction (including nested death/reflect/split work).
-    fn finish_faint_transaction(&mut self) {
-        self.faint_transaction_depth -= 1;
-        if self.faint_transaction_depth > 0 { return; }
-        if let Some(pid) = self.deferred_end_pid.take() {
-            let candidates = self.collect_state_change_candidates(pid, "alive", "set", "after");
-            for cand in candidates.into_iter().filter(|c| c.block.source_kind == SourceKind::System && c.block.source_id == 203) {
-                self.run_candidate(&cand, None, None, None, Some(EventStateChangeData { before: 1, side_effect: 0 }), None, false, None);
-            }
-        }
-    }
-
-    pub fn move_power(&self, ev: &EventMoveData) -> f64 {
-        self.active_move_event.as_ref().filter(|cur| cur.source_pid == ev.source_pid && cur.target_pid == ev.target_pid && cur.skill_id == ev.skill_id && cur.index == ev.index).map(|cur| cur.power).unwrap_or(ev.power)
-    }
-
-    pub fn set_move_power(&mut self, ev: &EventMoveData, power: f64) {
-        if let Some(cur) = self.active_move_event.as_mut().filter(|cur| cur.source_pid == ev.source_pid && cur.target_pid == ev.target_pid && cur.skill_id == ev.skill_id && cur.index == ev.index) {
-            if power.is_finite() { cur.power = power.max(0.0); }
-        }
-    }
-
-    pub fn begin_move(&mut self, index: i32, count: i32, critical: i32, power: f64, type_rate: f64) -> f64 {
-        if self.is_read_only() || self.active_move_event.is_some() || !self.current_executing_source.as_ref().is_some_and(|s| s.kind == SourceKind::System && s.id == 704) { return power; }
-        let Some(active) = self.active_skill_for_action.clone() else { return power; };
-        let Some(target) = self.current_action_event.as_ref().map(|a| a.target_pid).filter(|&p| p > 0) else { return power; };
-        self.resolve_move_power(active.pid, target, active.skill_id, index, count, critical, power, type_rate)
-    }
-
-    pub(crate) fn resolve_move_power(&mut self, source: i32, victim: i32, skill_id: i32, index: i32, count: i32, critical: i32, power: f64, type_rate: f64) -> f64 {
-        let ev = EventMoveData { source_pid: source, target_pid: victim, skill_id, index, count, critical, power, type_rate };
-        let mut out = Vec::new();
-        for (owner, other, target) in [(source, victim, "self"), (victim, source, "oppo")] {
-            for entry in self.collect_pet_owned_sources(owner) {
-                for b in &entry.src.blocks {
-                    if b.hook == "onMoveStart" && b.args.target == target {
-                        out.push(Candidate { block: Arc::clone(b), owner_pid: Some(owner), self_pid: Some(owner),
-                            oppo_pid: Some(other), skill_id: None, buff_ctx: entry.buff_ctx.clone(),
-                            instance_key: format!("{}:{}:{}:{}", entry.kind.as_str(), owner, entry.instance_id, b.id),
-                            source_obj: entry.source_obj.clone() });
-                    }
-                }
-            }
-        }
-        if let Some(src) = self.compiled.get_source(SourceKind::Skill, skill_id) {
-            for b in &src.blocks {
-                if b.hook == "onMoveStart" && b.args.target == "this" {
-                    out.push(Candidate { block: Arc::clone(b), owner_pid: Some(source), self_pid: Some(source),
-                        oppo_pid: Some(victim), skill_id: Some(skill_id), buff_ctx: None,
-                        instance_key: format!("skill:{}:{}:{}", source, skill_id, b.id),
-                        source_obj: EffectSource { kind: SourceKind::Skill, id: skill_id, pid: source } });
-                }
-            }
-        }
-        for b in self.collect_system_blocks("onMoveStart", |_| true) {
-            out.push(self.make_system_candidate(b, Some(source), Some(victim)));
-        }
-        let prev = self.active_move_event.replace(ev.clone());
-        // Both previews and live per-segment modifiers are read-only except for eventMove.power.
-        // This keeps turn-level state, Lazy resource consumption and aggregate damage unchanged.
-        let old_abort = self.read_only_aborted;
-        self.enter_read_only();
-        for cand in out {
-            if !self.is_candidate_still_valid(&cand) { continue; }
-            self.read_only_aborted = false;
-            let before = self.move_power(&ev);
-            self.run_candidate(&cand, None, None, None, None, None, false, None);
-            if self.read_only_aborted { self.set_move_power(&ev, before); }
-        }
-        self.exit_read_only();
-        self.read_only_aborted = old_abort;
-        let result = self.move_power(&ev);
-        self.active_move_event = prev;
-        result
-    }
-
-    fn collect_faint_candidates(&self, hook: &str, ev: &EventFaintData) -> Vec<Candidate> {
-        let victim = ev.target_pid;
-        let source = if ev.source_pid > 0 && self.pet(ev.source_pid).is_some() { Some(ev.source_pid) } else { None };
-        let mut out = Vec::new();
-        for (owner, other, target) in [(Some(victim), source.filter(|&p| p != victim).or_else(|| self.opponent_pid(victim)), "self"),
-                                      (source.filter(|&p| p != victim), Some(victim), "oppo")] {
-            let Some(owner) = owner else { continue; };
-            for entry in self.collect_pet_owned_sources(owner) {
-                for b in &entry.src.blocks {
-                    if b.hook == hook && b.args.target == target {
-                        out.push(Candidate { block: Arc::clone(b), owner_pid: Some(owner), self_pid: Some(owner),
-                            oppo_pid: other, skill_id: None, buff_ctx: entry.buff_ctx.clone(),
-                            instance_key: format!("{}:{}:{}:{}", entry.kind.as_str(), owner, entry.instance_id, b.id),
-                            source_obj: entry.source_obj.clone() });
-                    }
-                }
-            }
-        }
-        if let Some(owner) = source.filter(|&p| p != victim) {
-            if let Some(src) = self.compiled.get_source(SourceKind::Skill, ev.skill_id) {
-                for b in &src.blocks {
-                    if b.hook == hook && b.args.target == "this" {
-                        out.push(Candidate { block: Arc::clone(b), owner_pid: Some(owner), self_pid: Some(owner),
-                            oppo_pid: Some(victim), skill_id: Some(ev.skill_id), buff_ctx: None,
-                            instance_key: format!("skill:{}:{}:{}", owner, ev.skill_id, b.id),
-                            source_obj: EffectSource { kind: SourceKind::Skill, id: ev.skill_id, pid: owner } });
-                    }
-                }
-            }
-        }
-        for b in self.collect_system_blocks(hook, |_| true) {
-            out.push(self.make_system_candidate(b, Some(victim), source));
-        }
-        out
-    }
-
-    pub fn request_faint_revival(&mut self, pid: i32, hp: f64) {
-        if self.is_read_only() { self.mark_read_only_abort(); return; }
-        let allowed = self.faint_revival.is_some_and(|(p, cur)| p == pid && cur <= 0)
-            && self.current_executing_source.is_some()
-            && self.active_faint_event.as_ref().is_some_and(|ev| ev.target_pid == pid);
-        if allowed {
-            let max_hp = self.pet(pid).map(|p| p.mhp).unwrap_or(0);
-            let hp = (hp.floor() as i32).clamp(0, max_hp.max(0));
-            if hp > 0 { self.faint_revival = Some((pid, hp)); }
-        }
-    }
-
-    pub fn faint_revival_hp(&self, pid: i32) -> i32 {
-        self.faint_revival.filter(|(p, _)| *p == pid).map(|(_, hp)| hp).unwrap_or(0)
-    }
-
-    fn fire_before_faint(&mut self, ev: &EventFaintData) -> Option<i32> {
-        if !self.pre_faint_pids.insert(ev.target_pid) { return None; }
-        let prev_event = self.active_faint_event.replace(ev.clone());
-        let prev_rescue = self.faint_revival.replace((ev.target_pid, 0));
-        for cand in self.collect_faint_candidates("onBeforeFaint", ev) {
-            if !self.is_candidate_still_valid(&cand) { continue; }
-            self.run_candidate(&cand, None, None, None, None, None, false, None);
-            if self.faint_revival_hp(ev.target_pid) > 0 { break; }
-        }
-        let hp = self.faint_revival_hp(ev.target_pid);
-        self.faint_revival = prev_rescue;
-        self.active_faint_event = prev_event;
-        self.pre_faint_pids.remove(&ev.target_pid);
-        (hp > 0).then_some(hp)
-    }
-
-    fn fire_faint(&mut self, ev: &EventFaintData) {
-        let prev_event = self.active_faint_event.replace(ev.clone());
-        let prev_rescue = self.faint_revival.take();
-        for cand in self.collect_faint_candidates("onFaint", ev) {
-            if !self.is_candidate_still_valid(&cand) { continue; }
-            self.run_candidate(&cand, None, None, None, None, None, false, None);
-        }
-        self.faint_revival = prev_rescue;
-        self.active_faint_event = prev_event;
     }
 
     // =========================================================================
@@ -2943,9 +3318,23 @@ impl BattleEngine {
         max_point: i32,
         reason: &str,
     ) -> EventBuffData {
+        let (source_pid, polarity, dispellable, copyable) = self
+            .pet(pid)
+            .and_then(|p| p.buffs.iter().find(|b| b.id == buff_id && !b.removed))
+            .map(|b| (b.source_pid, b.polarity, b.dispellable, b.copyable))
+            .unwrap_or_else(|| {
+                let cfg = self.buff_cfg(buff_id);
+                (
+                    0,
+                    cfg.default_polarity(),
+                    cfg.default_dispellable(),
+                    cfg.default_copyable(),
+                )
+            });
         EventBuffData {
             id: buff_id,
             target_pid: pid,
+            source_pid,
             before_round,
             before_count,
             before_point,
@@ -2959,6 +3348,10 @@ impl BattleEngine {
             reason: reason.to_string(),
             abnormal: if (1..=999).contains(&buff_id) { 1 } else { 0 },
             negative: if (1000..=1999).contains(&buff_id) { 1 } else { 0 },
+            side_effect: 0,
+            polarity,
+            dispellable,
+            copyable,
         }
     }
 
@@ -3076,12 +3469,44 @@ impl BattleEngine {
         let existing = self
             .pet(target_pid)
             .and_then(|p| p.buffs.iter().find(|b| b.id == buff_id && !b.removed))
-            .map(|b| (b.instance_id, b.round, b.count, b.point, b.value));
+            .map(|b| {
+                (
+                    b.instance_id,
+                    b.round,
+                    b.count,
+                    b.point,
+                    b.value,
+                    b.polarity,
+                    b.dispellable,
+                    b.copyable,
+                )
+            });
         let is_new = existing.is_none();
-        let (live_inst_id, before_round, before_count, before_point, before_value) = match existing {
-            Some((iid, r, c, pt, v)) => (Some(iid), r, c, pt, v),
-            None => (None, 0, 0, 0, 0),
+        let (
+            live_inst_id,
+            before_round,
+            before_count,
+            before_point,
+            before_value,
+            existing_polarity,
+            existing_dispellable,
+            existing_copyable,
+        ) = match existing {
+            Some((iid, r, c, pt, v, pol, disp, cop)) => {
+                (Some(iid), r, c, pt, v, pol, disp, cop)
+            }
+            None => (
+                None,
+                0,
+                0,
+                0,
+                0,
+                cfg.default_polarity(),
+                cfg.default_dispellable(),
+                cfg.default_copyable(),
+            ),
         };
+        let src_pid_val = source_pid.unwrap_or(target_pid);
         let reason = if is_new { "attach" } else { "refresh" };
 
         let has_count = opts.count.is_some();
@@ -3152,7 +3577,7 @@ impl BattleEngine {
         };
 
         // 1. Immunity / block check (`attr = 'blocked'`)
-        let base_ev = self.make_event_buff(
+        let mut base_ev = self.make_event_buff(
             target_pid,
             buff_id,
             before_round,
@@ -3167,6 +3592,8 @@ impl BattleEngine {
             cfg.max_point,
             reason,
         );
+        base_ev.source_pid = src_pid_val;
+        base_ev.side_effect = opts.side_effect;
         let blocked = self.run_buff_before_attr(
             target_pid,
             buff_id,
@@ -3181,12 +3608,13 @@ impl BattleEngine {
             return 0;
         }
 
-        // 2. Resolve dynamic `maxCount` and `maxPoint`
+        // 2. Resolve dynamic `maxCount`, `maxPoint`, and meta (`polarity` / `dispellable` / `copyable`)
+        let cap_when = if is_new { "attach" } else { "change" };
         let max_count = self
             .run_buff_before_attr(
                 target_pid,
                 buff_id,
-                "attach",
+                cap_when,
                 "maxCount",
                 cfg.max_count,
                 &base_ev,
@@ -3197,18 +3625,53 @@ impl BattleEngine {
             .run_buff_before_attr(
                 target_pid,
                 buff_id,
-                "attach",
+                cap_when,
                 "maxPoint",
                 cfg.max_point,
                 &base_ev,
                 live_inst_id,
             )
             .max(0);
+        let (polarity, dispellable, copyable) = if is_new {
+            let pol = self.run_buff_before_attr(
+                target_pid,
+                buff_id,
+                "attach",
+                "polarity",
+                cfg.default_polarity(),
+                &base_ev,
+                live_inst_id,
+            );
+            base_ev.polarity = pol;
+            let disp = self.run_buff_before_attr(
+                target_pid,
+                buff_id,
+                "attach",
+                "dispellable",
+                cfg.default_dispellable(),
+                &base_ev,
+                live_inst_id,
+            );
+            base_ev.dispellable = disp;
+            let cop = self.run_buff_before_attr(
+                target_pid,
+                buff_id,
+                "attach",
+                "copyable",
+                cfg.default_copyable(),
+                &base_ev,
+                live_inst_id,
+            );
+            base_ev.copyable = cop;
+            (pol, disp, cop)
+        } else {
+            (existing_polarity, existing_dispellable, existing_copyable)
+        };
 
         // 3. Resolve `count`, `point`, `value`
         let mut next_count = before_count;
         if count_touched {
-            let count_ev = self.make_event_buff(
+            let mut count_ev = self.make_event_buff(
                 target_pid,
                 buff_id,
                 before_round,
@@ -3223,6 +3686,11 @@ impl BattleEngine {
                 max_point,
                 reason,
             );
+            count_ev.source_pid = src_pid_val;
+            count_ev.side_effect = opts.side_effect;
+            count_ev.polarity = polarity;
+            count_ev.dispellable = dispellable;
+            count_ev.copyable = copyable;
             next_count = self
                 .run_buff_before_attr(
                     target_pid,
@@ -3238,11 +3706,13 @@ impl BattleEngine {
                 self.push_log("buff", format!("{} 未获得印记「{}」", pet_name, cfg.name));
                 return 0;
             }
+        } else if !is_new && max_count > 0 && next_count > max_count {
+            next_count = max_count;
         }
 
         let mut next_point = before_point;
         if has_point {
-            let point_ev = self.make_event_buff(
+            let mut point_ev = self.make_event_buff(
                 target_pid,
                 buff_id,
                 before_round,
@@ -3257,6 +3727,11 @@ impl BattleEngine {
                 max_point,
                 reason,
             );
+            point_ev.source_pid = src_pid_val;
+            point_ev.side_effect = opts.side_effect;
+            point_ev.polarity = polarity;
+            point_ev.dispellable = dispellable;
+            point_ev.copyable = copyable;
             next_point = self.run_buff_before_attr(
                 target_pid,
                 buff_id,
@@ -3270,11 +3745,13 @@ impl BattleEngine {
                 self.push_log("buff", format!("{} 未获得印记「{}」", pet_name, cfg.name));
                 return 0;
             }
+        } else if !is_new && max_point > 0 && next_point > max_point {
+            next_point = max_point;
         }
 
         let mut next_value = before_value;
         if has_value {
-            let value_ev = self.make_event_buff(
+            let mut value_ev = self.make_event_buff(
                 target_pid,
                 buff_id,
                 before_round,
@@ -3289,6 +3766,11 @@ impl BattleEngine {
                 max_point,
                 reason,
             );
+            value_ev.source_pid = src_pid_val;
+            value_ev.side_effect = opts.side_effect;
+            value_ev.polarity = polarity;
+            value_ev.dispellable = dispellable;
+            value_ev.copyable = copyable;
             next_value = self.run_buff_before_attr(
                 target_pid,
                 buff_id,
@@ -3301,7 +3783,7 @@ impl BattleEngine {
         }
 
         // 4. Resolve `round` (on new attach, system:204 fills defaultRound when <= 0; on refresh, runs `when = 'change'`)
-        let round_ev = self.make_event_buff(
+        let mut round_ev = self.make_event_buff(
             target_pid,
             buff_id,
             before_round,
@@ -3316,6 +3798,11 @@ impl BattleEngine {
             max_point,
             reason,
         );
+        round_ev.source_pid = src_pid_val;
+        round_ev.side_effect = opts.side_effect;
+        round_ev.polarity = polarity;
+        round_ev.dispellable = dispellable;
+        round_ev.copyable = copyable;
         let next_round = self
             .run_buff_before_attr(
                 target_pid,
@@ -3343,7 +3830,10 @@ impl BattleEngine {
                 count_merge: cfg.count_merge.clone(),
                 point_merge: cfg.point_merge.clone(),
                 value_merge: cfg.value_merge.clone(),
-                source_pid: source_pid.unwrap_or(target_pid),
+                polarity,
+                dispellable,
+                copyable,
+                source_pid: src_pid_val,
                 round: next_round,
                 count: next_count,
                 point: next_point,
@@ -3390,7 +3880,7 @@ impl BattleEngine {
         self.invalidate_attr_cache();
 
         // 5. Fire `onBuffChange(after)`: `start` (if new) and `change`
-        let after_ev = self.make_event_buff(
+        let mut after_ev = self.make_event_buff(
             target_pid,
             buff_id,
             before_round,
@@ -3405,6 +3895,11 @@ impl BattleEngine {
             max_point,
             reason,
         );
+        after_ev.source_pid = src_pid_val;
+        after_ev.side_effect = opts.side_effect;
+        after_ev.polarity = polarity;
+        after_ev.dispellable = dispellable;
+        after_ev.copyable = copyable;
         if is_new && !self.is_game_ended() {
             self.fire_buff_after_hook(target_pid, buff_id, Some(inst_id), "start", &after_ev, None);
         }
@@ -3413,20 +3908,6 @@ impl BattleEngine {
             self.fire_buff_after_hook(target_pid, buff_id, Some(inst_id), "change", &after_ev, None);
         }
         1
-    }
-
-    pub fn consume_buff_once(&mut self, target_pid: i32, buff_id: i32, count: i32) -> i32 {
-        if self.is_read_only() { self.mark_read_only_abort(); return 0; }
-        let Some(active) = self.active_skill_for_action.as_ref() else { return 0; };
-        // Only an explicitly selected/executing skill can pay its own shared cost.
-        if count <= 0 || target_pid != active.pid || !self.current_executing_source.as_ref().is_some_and(|s| s.kind == SourceKind::Skill && s.id == active.skill_id && s.pid == active.pid) { return 0; }
-        let key = (target_pid, active.skill_id, buff_id, count);
-        if let Some(result) = self.shared_turn_consumptions.get(&key) { return *result; }
-        // Guard reentrant buff-change callbacks, even when the real cost fails.
-        self.shared_turn_consumptions.insert(key, 0);
-        let result = self.consume_buff(target_pid, buff_id, ConsumeBuffOpts {count:Some(count), point:None});
-        self.shared_turn_consumptions.insert(key, result);
-        result
     }
 
     pub fn consume_buff(&mut self, target_pid: i32, buff_id: i32, opts: ConsumeBuffOpts) -> i32 {
@@ -3972,6 +4453,9 @@ impl BattleEngine {
                 count_merge: inst.count_merge.clone(),
                 point_merge: inst.point_merge.clone(),
                 value_merge: inst.value_merge.clone(),
+                polarity: inst.polarity,
+                dispellable: inst.dispellable,
+                copyable: inst.copyable,
                 source_pid: inst.source_pid,
                 snapshot_max_count: Some(inst.max_count),
                 snapshot_max_point: Some(inst.max_point),
@@ -4055,6 +4539,8 @@ impl BattleEngine {
         ignore_shield: i32,
         reflected_opt: i32,
         split: i32,
+        side_effect: i32,
+        non_lethal: i32,
     ) -> i32 {
         if self.is_read_only() {
             self.mark_read_only_abort();
@@ -4067,7 +4553,86 @@ impl BattleEngine {
             return 0;
         }
 
-        if channel == "buff" && source_buff_id == 0 {
+        if split != 0 {
+            let Some(cur) = self.current_damage_ctx.clone() else {
+                return 0;
+            };
+            if cur.split != 0 {
+                return 0;
+            }
+            let src_label = {
+                let l = self.infer_non_system_source_label("");
+                if l.is_empty() {
+                    cur.source_label
+                } else {
+                    l
+                }
+            };
+            let base = raw_amount.max(0.0);
+            let ch = if channel.is_empty() {
+                cur.channel
+            } else {
+                channel.to_string()
+            };
+            self.damage_queue.push_back(DamageItem {
+                source_pid: cur.source_pid,
+                target_pid: tgt_pid,
+                source_buff_id: if source_buff_id > 0 {
+                    source_buff_id
+                } else {
+                    cur.source_buff_id
+                },
+                source_label: src_label,
+                channel: ch,
+                category: category_opt.unwrap_or(cur.category),
+                pet_types: cur.pet_types,
+                critical: if critical != 0 { critical } else { cur.critical },
+                ignore_shield: if ignore_shield != 0 {
+                    ignore_shield
+                } else {
+                    cur.ignore_shield
+                },
+                reflected: if reflected_opt != 0 || channel == "reflect" {
+                    1
+                } else {
+                    cur.reflected
+                },
+                split: 1,
+                side_effect: if side_effect != 0 {
+                    side_effect
+                } else {
+                    cur.side_effect
+                },
+                non_lethal: if non_lethal != 0 {
+                    non_lethal
+                } else {
+                    cur.non_lethal
+                },
+                base_damage: base,
+            });
+            return base.floor() as i32;
+        }
+
+        let reflected = if reflected_opt != 0 || channel == "reflect" {
+            1
+        } else {
+            0
+        };
+        if reflected != 0 {
+            if let Some(cur) = &self.current_damage_ctx {
+                if cur.reflected != 0 || cur.split != 0 {
+                    return 0;
+                }
+                if cur.source_pid > 0 && Some(cur.source_pid) == source_pid {
+                    return 0;
+                }
+            }
+            if Some(tgt_pid) == source_pid {
+                return 0;
+            }
+        }
+
+        if (channel == "buff" || channel == "reflect") && source_buff_id == 0 {
             let top = self
                 .current_executing_source
                 .as_ref()
@@ -4107,12 +4672,6 @@ impl BattleEngine {
             vec![]
         };
 
-        let reflected = if reflected_opt != 0 || channel == "reflect" {
-            1
-        } else {
-            0
-        };
-
         let damage_source_label = if channel == "buff" && source_buff_id > 0 {
             self.source_name(SourceKind::Buff, source_buff_id)
         } else if channel == "attack" {
@@ -4134,17 +4693,8 @@ impl BattleEngine {
             }
         };
 
-        // Record causal skill identity at queue insertion; reflection and passive
-        // effects must never borrow the current actor's skill merely by timing.
-        let src = self.current_executing_source.as_ref();
-        let source_skill_id = if let Some(s) = src.filter(|s| s.kind == SourceKind::Skill && Some(s.pid) == source_pid) {
-            s.id
-        } else if channel == "attack" || (src.is_none() && matches!(channel, "fixed" | "percent" | "pure")) {
-            self.active_skill_for_action.as_ref().filter(|a| Some(a.pid) == source_pid).map(|a| a.skill_id).unwrap_or(0)
-        } else { 0 };
         let item = DamageItem {
             source_pid: source_pid.unwrap_or(0),
-            source_skill_id,
             target_pid: tgt_pid,
             source_buff_id,
             source_label: damage_source_label,
@@ -4154,16 +4704,23 @@ impl BattleEngine {
             critical,
             ignore_shield,
             reflected,
-            split,
+            split: 0,
+            side_effect,
+            non_lethal,
             base_damage: raw_amount.max(0.0),
         };
+
+        if reflected != 0 && self.current_damage_ctx.is_some() {
+            let ret = item.base_damage.floor() as i32;
+            self.damage_queue.push_back(item);
+            return ret;
+        }
 
         let pushed = self.current_executing_source.clone();
         if let Some(src) = &pushed {
             self.arena.source_stack.push(src.clone());
         }
 
-        self.faint_transaction_depth += 1;
         let actual_lost = self.settle_single_damage(item);
 
         if !self.draining_damage_queue && !self.damage_queue.is_empty() {
@@ -4181,108 +4738,7 @@ impl BattleEngine {
         if pushed.is_some() {
             self.arena.source_stack.pop();
         }
-        self.finish_faint_transaction();
         actual_lost
-    }
-
-    pub fn reflect_hurt(
-        &mut self,
-        self_pid: Option<i32>,
-        oppo_pid: Option<i32>,
-        src_buff_id: i32,
-        amount: f64,
-    ) -> i32 {
-        if self.is_read_only() {
-            self.mark_read_only_abort();
-            return 0;
-        }
-        if let Some(cur) = &self.current_damage_ctx {
-            if cur.reflected != 0 || cur.split != 0 {
-                return 0;
-            }
-        }
-        let tgt_pid = self
-            .current_damage_ctx
-            .as_ref()
-            .map(|c| c.source_pid)
-            .filter(|&p| p > 0)
-            .or(oppo_pid);
-        let Some(tgt_pid) = tgt_pid else {
-            return 0;
-        };
-        if Some(tgt_pid) == self_pid {
-            return 0;
-        }
-        let src_label = self.infer_non_system_source_label("");
-        let base = amount.max(0.0);
-        if self.current_damage_ctx.is_some() {
-            self.damage_queue.push_back(DamageItem {
-                source_pid: self_pid.unwrap_or(0),
-                source_skill_id: 0,
-                target_pid: tgt_pid,
-                source_buff_id: src_buff_id,
-                source_label: src_label,
-                channel: "reflect".to_string(),
-                category: 21,
-                pet_types: vec![],
-                critical: 0,
-                ignore_shield: 0,
-                reflected: 1,
-                split: 0,
-                base_damage: base,
-            });
-            base.floor() as i32
-        } else {
-            self.deal_hurt(
-                self_pid,
-                Some(tgt_pid),
-                base,
-                "reflect",
-                src_buff_id,
-                Some(21),
-                0,
-                0,
-                1,
-                0,
-            )
-        }
-    }
-
-    pub fn split_hurt(&mut self, tgt_pid: Option<i32>, amount: f64) -> i32 {
-        if self.is_read_only() {
-            self.mark_read_only_abort();
-            return 0;
-        }
-        let Some(tgt) = tgt_pid else {
-            return 0;
-        };
-        let Some(cur) = self.current_damage_ctx.clone() else {
-            return 0;
-        };
-        if cur.split != 0 {
-            return 0;
-        }
-        let src_label = {
-            let l = self.infer_non_system_source_label("");
-            if l.is_empty() { cur.source_label } else { l }
-        };
-        let base = amount.max(0.0);
-        self.damage_queue.push_back(DamageItem {
-            source_pid: cur.source_pid,
-            source_skill_id: cur.source_skill_id,
-            target_pid: tgt,
-            source_buff_id: cur.source_buff_id,
-            source_label: src_label,
-            channel: cur.channel,
-            category: cur.category,
-            pet_types: cur.pet_types,
-            critical: cur.critical,
-            ignore_shield: cur.ignore_shield,
-            reflected: cur.reflected,
-            split: 1,
-            base_damage: base,
-        });
-        base.floor() as i32
     }
 
     fn settle_single_damage(&mut self, item: DamageItem) -> i32 {
@@ -4311,9 +4767,12 @@ impl BattleEngine {
             ignore_shield: item.ignore_shield,
             reflected: item.reflected,
             split: item.split,
+            side_effect: item.side_effect,
+            non_lethal: item.non_lethal,
             base_damage: item.base_damage.floor() as i32,
             raw_damage: raw_dmg.floor() as i32,
             damage: fin_dmg.floor() as i32,
+            actual_damage: 0,
         };
 
         let prev_dmg_ctx = self.current_damage_ctx.replace(item.clone());
@@ -4427,8 +4886,6 @@ impl BattleEngine {
 
                 // Always finalize damage record (even if fatal hit set arena.end != 0)
                 self.arena.event_records.push(HurtRecord {
-                    round: self.arena.round,
-                    turn: self.arena.turn,
                     target_pid: item.target_pid,
                     source_pid: item.source_pid,
                     source_buff_id: item.source_buff_id,
@@ -4448,6 +4905,17 @@ impl BattleEngine {
                         rec.damage = rec.damage.max(0) + actual_lost;
                         if item.channel == "attack" {
                             rec.attack_damage = rec.attack_damage.max(0) + actual_lost;
+                        }
+                    }
+                }
+                if let Some(mrec) = &mut self.arena.current_move_record {
+                    if item.target_pid == mrec.enemy_pid
+                        && item.channel != "recoil"
+                        && item.channel != "reflect"
+                    {
+                        mrec.damage = mrec.damage.max(0) + actual_lost;
+                        if item.channel == "attack" {
+                            mrec.attack_damage = mrec.attack_damage.max(0) + actual_lost;
                         }
                     }
                 }
@@ -4596,6 +5064,30 @@ impl BattleEngine {
                 }
 
                 result_lost = actual_lost;
+
+                if actual_lost > 0 && !self.is_game_ended() {
+                    let mut after_ev = make_ev(raw_damage, final_damage);
+                    after_ev.actual_damage = actual_lost;
+                    let after_cands = self.collect_damage_candidates(&item, "after");
+                    for cand in after_cands {
+                        if self.is_game_ended() {
+                            break;
+                        }
+                        if !self.is_candidate_still_valid(&cand) {
+                            continue;
+                        }
+                        self.run_candidate(
+                            &cand,
+                            None,
+                            None,
+                            Some(after_ev.clone()),
+                            None,
+                            None,
+                            false,
+                            None,
+                        );
+                    }
+                }
                 break;
             }
 
@@ -4674,6 +5166,11 @@ impl BattleEngine {
                 if cur < 0.0 {
                     cur = 0.0;
                 }
+            } else if stage == "survive" && item.non_lethal > 0 {
+                let cur_hp = self.pet(item.target_pid).map(|p| p.hp).unwrap_or(0);
+                if cur_hp > 0 {
+                    cur = cur.min((cur_hp - 1).max(0) as f64);
+                }
             }
         }
 
@@ -4715,6 +5212,7 @@ impl BattleEngine {
             owner_pid: None,
             self_pid,
             oppo_pid,
+            event_target_pid: self_pid,
             skill_id: None,
             buff_ctx: None,
             instance_key: format!("system:{}:{}", bid, self_pid.unwrap_or(0)),
@@ -4723,6 +5221,56 @@ impl BattleEngine {
                 id: sid,
                 pid: 0,
             },
+        }
+    }
+
+    fn push_team_target_candidates<F: Fn(&CompiledBlock) -> bool>(
+        &self,
+        out: &mut Vec<Candidate>,
+        subject_pid: i32,
+        subject_oppo_pid: Option<i32>,
+        filter: F,
+    ) {
+        let Some(subject_team) = self.pet(subject_pid).map(|p| p.team) else {
+            return;
+        };
+        for pet in &self.pets {
+            let same_team = pet.team == subject_team;
+            let owner_pid = pet.pid;
+            let resolved_oppo = if same_team {
+                subject_oppo_pid
+            } else {
+                Some(subject_pid)
+            };
+            for entry in self.collect_pet_owned_sources(owner_pid) {
+                for b in &entry.src.blocks {
+                    let target_match = match b.args.target.as_str() {
+                        "selfTeam" => same_team,
+                        "oppoTeam" => !same_team,
+                        "any" => true,
+                        _ => false,
+                    };
+                    if target_match && filter(b) {
+                        out.push(Candidate {
+                            block: Arc::clone(b),
+                            owner_pid: Some(owner_pid),
+                            self_pid: Some(owner_pid),
+                            oppo_pid: resolved_oppo,
+                            event_target_pid: Some(subject_pid),
+                            skill_id: None,
+                            buff_ctx: entry.buff_ctx.clone(),
+                            instance_key: format!(
+                                "{}:{}:{}:{}",
+                                entry.kind.as_str(),
+                                owner_pid,
+                                entry.instance_id,
+                                b.id
+                            ),
+                            source_obj: entry.source_obj.clone(),
+                        });
+                    }
+                }
+            }
         }
     }
 
@@ -4796,6 +5344,9 @@ impl BattleEngine {
                             count_merge: b.count_merge.clone(),
                             point_merge: b.point_merge.clone(),
                             value_merge: b.value_merge.clone(),
+                            polarity: b.polarity,
+                            dispellable: b.dispellable,
+                            copyable: b.copyable,
                             source_pid: b.source_pid,
                             snapshot_max_count: None,
                             snapshot_max_point: None,
@@ -4867,13 +5418,14 @@ impl BattleEngine {
                     if b.hook == "onPetAttr"
                         && b.args.attr == attr
                         && b.args.phase == phase
-                        && b.args.target == "self"
+                        && (b.args.target == "self" || b.args.target == "any")
                     {
                         out.push(Candidate {
                             block: Arc::clone(b),
                             owner_pid: None,
                             self_pid: Some(subject_pid),
                             oppo_pid,
+                            event_target_pid: Some(subject_pid),
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}:{}", b.id, subject_pid),
@@ -4900,6 +5452,7 @@ impl BattleEngine {
                         owner_pid: Some(subject_pid),
                         self_pid: Some(subject_pid),
                         oppo_pid,
+                        event_target_pid: Some(subject_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -4928,6 +5481,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(subject_pid),
+                            event_target_pid: Some(subject_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -4943,16 +5497,10 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, subject_pid, oppo_pid, |b| {
+            b.hook == "onPetAttr" && b.args.attr == attr && b.args.phase == phase
+        });
         out
-    }
-
-    fn skill_attr_target_pid(&self, actor_pid: i32, skill_id: i32, attr: &str) -> Option<i32> {
-        if attr == "typeRate" && self.active_skill_for_action.as_ref().is_some_and(|s| s.pid == actor_pid && s.skill_id == skill_id) {
-            if let Some(pid) = self.current_action_event.as_ref().map(|e| e.target_pid).filter(|&pid| pid > 0 && self.pet(pid).is_some()) {
-                return Some(pid);
-            }
-        }
-        self.opponent_pid(actor_pid)
     }
 
     fn collect_skill_attr_candidates(
@@ -4962,7 +5510,7 @@ impl BattleEngine {
         attr: &str,
         phase: &str,
     ) -> Vec<Candidate> {
-        let oppo_pid = self.skill_attr_target_pid(actor_pid, skill_id, attr);
+        let oppo_pid = self.opponent_pid(actor_pid);
         let mut out = Vec::new();
 
         for b in self.collect_system_blocks("onSkillAttr", |b| {
@@ -4983,6 +5531,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid,
+                        event_target_pid: Some(actor_pid),
                         skill_id: Some(skill_id),
                         buff_ctx: None,
                         instance_key: format!("skill:{}:{}:{}", actor_pid, skill_id, b.id),
@@ -5003,13 +5552,14 @@ impl BattleEngine {
                     if b.hook == "onSkillAttr"
                         && b.args.attr == attr
                         && b.args.phase == phase
-                        && b.args.target == "self"
+                        && (b.args.target == "self" || b.args.target == "any")
                     {
                         out.push(Candidate {
                             block: Arc::clone(b),
                             owner_pid: None,
                             self_pid: Some(actor_pid),
                             oppo_pid,
+                            event_target_pid: Some(actor_pid),
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}:{}", b.id, actor_pid),
@@ -5036,6 +5586,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid,
+                        event_target_pid: Some(actor_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5064,6 +5615,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(actor_pid),
+                            event_target_pid: Some(actor_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5079,6 +5631,9 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, actor_pid, oppo_pid, |b| {
+            b.hook == "onSkillAttr" && b.args.attr == attr && b.args.phase == phase
+        });
         out
     }
 
@@ -5111,6 +5666,7 @@ impl BattleEngine {
                         owner_pid: Some(subject_pid),
                         self_pid: Some(subject_pid),
                         oppo_pid,
+                        event_target_pid: Some(subject_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5140,6 +5696,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(subject_pid),
+                            event_target_pid: Some(subject_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5155,6 +5712,12 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, subject_pid, oppo_pid, |b| {
+            b.hook == "onStateChange"
+                && b.args.attr == attr
+                && b.args.op == op
+                && b.args.phase == phase
+        });
         out
     }
 
@@ -5200,6 +5763,9 @@ impl BattleEngine {
                     count_merge: iid.count_merge.clone(),
                     point_merge: iid.point_merge.clone(),
                     value_merge: iid.value_merge.clone(),
+                    polarity: iid.polarity,
+                    dispellable: iid.dispellable,
+                    copyable: iid.copyable,
                     source_pid: iid.source_pid,
                     snapshot_max_count: None,
                     snapshot_max_point: None,
@@ -5211,6 +5777,9 @@ impl BattleEngine {
                 }
             } else {
                 let cfg = self.buff_cfg(buff_id);
+                let polarity = cfg.default_polarity();
+                let dispellable = cfg.default_dispellable();
+                let copyable = cfg.default_copyable();
                 BuffCtxData {
                     owner_pid: holder_pid,
                     instance_id: 0,
@@ -5222,6 +5791,9 @@ impl BattleEngine {
                     count_merge: cfg.count_merge,
                     point_merge: cfg.point_merge,
                     value_merge: cfg.value_merge,
+                    polarity,
+                    dispellable,
+                    copyable,
                     source_pid: holder_pid,
                     snapshot_max_count: Some(cfg.max_count),
                     snapshot_max_point: Some(cfg.max_point),
@@ -5250,6 +5822,7 @@ impl BattleEngine {
                         owner_pid: Some(holder_pid),
                         self_pid: Some(holder_pid),
                         oppo_pid,
+                        event_target_pid: Some(holder_pid),
                         skill_id: None,
                         buff_ctx: Some(bctx.clone()),
                         instance_key: format!("buff:{}:{}:{}", holder_pid, inst_tag, b.id),
@@ -5277,6 +5850,7 @@ impl BattleEngine {
                         owner_pid: Some(holder_pid),
                         self_pid: Some(holder_pid),
                         oppo_pid,
+                        event_target_pid: Some(holder_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5307,6 +5881,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(holder_pid),
+                            event_target_pid: Some(holder_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5322,6 +5897,13 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, holder_pid, oppo_pid, |b| {
+            b.hook == "onBuffChange"
+                && b.args.when == when
+                && b.args.phase == phase
+                && b.args.attr == attr
+                && match_reason(b)
+        });
         out
     }
 
@@ -5366,6 +5948,7 @@ impl BattleEngine {
                                 owner_pid: Some(spid),
                                 self_pid: Some(spid),
                                 oppo_pid: Some(tgt_pid),
+                                event_target_pid: Some(spid),
                                 skill_id: Some(sid),
                                 buff_ctx: None,
                                 instance_key: format!("skill:{}:{}:{}", spid, sid, b.id),
@@ -5396,6 +5979,7 @@ impl BattleEngine {
                             owner_pid: None,
                             self_pid: Some(spid),
                             oppo_pid: Some(tgt_pid),
+                            event_target_pid: Some(spid),
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}:dealt:{}", b.id, spid),
@@ -5411,6 +5995,7 @@ impl BattleEngine {
                             owner_pid: None,
                             self_pid: Some(tgt_pid),
                             oppo_pid: src_pid.or_else(|| self.opponent_pid(tgt_pid)),
+                            event_target_pid: Some(tgt_pid),
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}:taken:{}", b.id, tgt_pid),
@@ -5441,6 +6026,7 @@ impl BattleEngine {
                                 owner_pid: Some(spid),
                                 self_pid: Some(spid),
                                 oppo_pid: Some(tgt_pid),
+                                event_target_pid: Some(spid),
                                 skill_id: None,
                                 buff_ctx: entry.buff_ctx.clone(),
                                 instance_key: format!(
@@ -5468,6 +6054,7 @@ impl BattleEngine {
                                 owner_pid: Some(tgt_pid),
                                 self_pid: Some(tgt_pid),
                                 oppo_pid: Some(spid),
+                                event_target_pid: Some(spid),
                                 skill_id: None,
                                 buff_ctx: entry.buff_ctx.clone(),
                                 instance_key: format!(
@@ -5482,6 +6069,12 @@ impl BattleEngine {
                         }
                     }
                 }
+                self.push_team_target_candidates(&mut out, spid, Some(tgt_pid), |b| {
+                    b.hook == "onDamageAttr"
+                        && b.args.direction == "dealt"
+                        && b.args.stage == stage
+                        && match_ch(b)
+                });
             }
         }
 
@@ -5503,6 +6096,7 @@ impl BattleEngine {
                         owner_pid: Some(tgt_pid),
                         self_pid: Some(tgt_pid),
                         oppo_pid: opp_for_tgt,
+                        event_target_pid: Some(tgt_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5531,6 +6125,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(tgt_pid),
+                            event_target_pid: Some(tgt_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5546,6 +6141,12 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, tgt_pid, opp_for_tgt, |b| {
+            b.hook == "onDamageAttr"
+                && b.args.direction == "taken"
+                && b.args.stage == stage
+                && match_ch(b)
+        });
 
         out
     }
@@ -5571,6 +6172,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid: Some(target_pid),
+                        event_target_pid: Some(actor_pid),
                         skill_id: Some(skill_id),
                         buff_ctx: None,
                         instance_key: format!("skill:{}:{}:{}", actor_pid, skill_id, b.id),
@@ -5595,6 +6197,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid: Some(target_pid),
+                        event_target_pid: Some(actor_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5621,6 +6224,7 @@ impl BattleEngine {
                         owner_pid: Some(target_pid),
                         self_pid: Some(target_pid),
                         oppo_pid: Some(actor_pid),
+                        event_target_pid: Some(actor_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5635,6 +6239,9 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, actor_pid, Some(target_pid), |b| {
+            b.hook == "onSkillDefault" && match_w(&b.args.when)
+        });
         out
     }
 
@@ -5655,6 +6262,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid: target_pid,
+                        event_target_pid: Some(actor_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5678,6 +6286,7 @@ impl BattleEngine {
                             owner_pid: Some(tpid),
                             self_pid: Some(tpid),
                             oppo_pid: Some(actor_pid),
+                            event_target_pid: Some(actor_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5693,6 +6302,7 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, actor_pid, target_pid, |b| b.hook == hook);
         for b in self.collect_system_blocks(hook, |_| true) {
             out.push(self.make_system_candidate(b, Some(actor_pid), target_pid));
         }
@@ -5743,6 +6353,7 @@ impl BattleEngine {
                         owner_pid: Some(actor_pid),
                         self_pid: Some(actor_pid),
                         oppo_pid: target_pid,
+                        event_target_pid: Some(actor_pid),
                         skill_id: Some(active_sid),
                         buff_ctx: None,
                         instance_key: format!("skill:{}:{}:{}", actor_pid, active_sid, b.id),
@@ -5809,6 +6420,7 @@ impl BattleEngine {
                         owner_pid: Some(subject_pid),
                         self_pid: Some(subject_pid),
                         oppo_pid,
+                        event_target_pid: Some(subject_pid),
                         skill_id: None,
                         buff_ctx: entry.buff_ctx.clone(),
                         instance_key: format!(
@@ -5836,6 +6448,7 @@ impl BattleEngine {
                             owner_pid: Some(opid),
                             self_pid: Some(opid),
                             oppo_pid: Some(subject_pid),
+                            event_target_pid: Some(subject_pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5851,6 +6464,9 @@ impl BattleEngine {
                 }
             }
         }
+        self.push_team_target_candidates(&mut out, subject_pid, oppo_pid, |b| {
+            b.hook == "onPetChange" && b.args.when == when && match_reason(b)
+        });
         out.extend(deferred_system);
         for cand in out {
             if self.is_game_ended() {
@@ -5891,6 +6507,7 @@ impl BattleEngine {
                             owner_pid: None,
                             self_pid: left_pid,
                             oppo_pid: right_pid,
+                            event_target_pid: left_pid,
                             skill_id: None,
                             buff_ctx: None,
                             instance_key: format!("weather:{}", b.id),
@@ -5905,13 +6522,16 @@ impl BattleEngine {
             }
         }
 
-        let fighting_pids: Vec<i32> = self
-            .pets
-            .iter()
-            .filter(|p| p.position > 0)
-            .map(|p| p.pid)
-            .collect();
-        for pid in fighting_pids {
+        let target_pids: Vec<i32> = if hook == "onGameStart" || hook == "onGameEnd" {
+            self.pets.iter().map(|p| p.pid).collect()
+        } else {
+            self.pets
+                .iter()
+                .filter(|p| p.position > 0)
+                .map(|p| p.pid)
+                .collect()
+        };
+        for pid in target_pids {
             let opp = self.opponent_pid(pid);
             for entry in self.collect_pet_owned_sources(pid) {
                 for b in &entry.src.blocks {
@@ -5921,6 +6541,7 @@ impl BattleEngine {
                             owner_pid: Some(pid),
                             self_pid: Some(pid),
                             oppo_pid: opp,
+                            event_target_pid: Some(pid),
                             skill_id: None,
                             buff_ctx: entry.buff_ctx.clone(),
                             instance_key: format!(
@@ -5982,15 +6603,13 @@ impl BattleEngine {
             self_pid: cand.self_pid,
             oppo_pid: cand.oppo_pid,
             owner_pid: cand.owner_pid,
+            event_target_pid: cand.event_target_pid,
             skill_id: cand.skill_id,
             buff_ctx: cand.buff_ctx.clone(),
             event_skill,
             event_buff,
             event_damage,
             event_state_change,
-            event_faint: if matches!(cand.block.hook.as_str(), "onBeforeFaint" | "onFaint") { self.active_faint_event.clone() } else { None },
-            event_move: if cand.block.hook == "onMoveStart" { self.active_move_event.clone() } else { None },
-            event_weather_change: if cand.block.hook == "onWeatherChange" { self.active_weather_change.clone() } else { None },
             event_pet_change,
             has_action_event,
             source_obj: cand.source_obj.clone(),
@@ -6168,6 +6787,24 @@ impl BattleEngine {
         }
     }
 
+    pub fn get_pet_var(&self, pid: i32, key: &str) -> i32 {
+        self.pet(pid)
+            .and_then(|p| p.vars.get(key))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub fn set_pet_var(&mut self, pid: i32, key: &str, val: f64) {
+        if self.is_read_only() {
+            self.mark_read_only_abort();
+            return;
+        }
+        if let Some(p) = self.pet_mut(pid) {
+            p.vars.insert(key.to_string(), val.floor() as i32);
+        }
+        self.invalidate_attr_cache();
+    }
+
     pub fn get_skill_var(&self, pid: i32, skill_id: i32, key: &str) -> i32 {
         self.pet(pid)
             .and_then(|p| p.skill_vars.get(&skill_id))
@@ -6244,33 +6881,6 @@ impl BattleEngine {
         self.invalidate_attr_cache();
     }
 
-    fn fire_weather_change(&mut self, ev: EventWeatherChangeData) {
-        let prev = self.active_weather_change.replace(ev);
-        let mut out = Vec::new();
-        for team in [1, 2] {
-            let Some(owner) = self.active_pid(team) else { continue; };
-            if !self.pet(owner).is_some_and(|p| p.alive > 0) { continue; }
-            for entry in self.collect_pet_owned_sources(owner) {
-                for b in &entry.src.blocks {
-                    if b.hook == "onWeatherChange" {
-                        out.push(Candidate { block: Arc::clone(b), owner_pid: Some(owner), self_pid: Some(owner),
-                            oppo_pid: self.opponent_pid(owner), skill_id: None, buff_ctx: entry.buff_ctx.clone(),
-                            instance_key: format!("{}:{}:{}:{}", entry.kind.as_str(), owner, entry.instance_id, b.id),
-                            source_obj: entry.source_obj.clone() });
-                    }
-                }
-            }
-        }
-        for b in self.collect_system_blocks("onWeatherChange", |_| true) {
-            out.push(self.make_system_candidate(b, self.active_pid(1), self.active_pid(2)));
-        }
-        for cand in out {
-            if !self.is_candidate_still_valid(&cand) { continue; }
-            self.run_candidate(&cand, None, None, None, None, None, false, None);
-        }
-        self.active_weather_change = prev;
-    }
-
     pub fn set_arena_field(&mut self, prop: &str, val: f64) {
         if self.is_read_only() {
             self.mark_read_only_abort();
@@ -6280,10 +6890,6 @@ impl BattleEngine {
         match prop {
             "weatherId" => {
                 if iv != self.arena.weather_id {
-                    let before = self.arena.weather_id;
-                    let source = self.current_executing_source.as_ref();
-                    let ev = EventWeatherChangeData { before, after:iv, source_pid:source.map(|s|s.pid).unwrap_or(0),
-                        skill_id:source.filter(|s|s.kind==SourceKind::Skill).map(|s|s.id).unwrap_or(0) };
                     self.arena.weather_id = iv;
                     self.invalidate_attr_cache();
                     let name = if iv > 0 {
@@ -6292,12 +6898,10 @@ impl BattleEngine {
                         "无天气".to_string()
                     };
                     self.push_log("weather", format!("天气变更为「{}」", name));
-                    self.fire_weather_change(ev);
                 }
             }
             "end" => {
-                // Faint callbacks cannot preempt the deferred winner rule.
-                if self.arena.end == 0 && self.active_faint_event.is_none() {
+                if self.arena.end == 0 {
                     self.arena.end = iv;
                 }
             }
@@ -6305,6 +6909,50 @@ impl BattleEngine {
                 self.arena.next_move_pid = iv;
             }
             _ => {}
+        }
+    }
+
+    pub fn set_current_move_record_field(&mut self, prop: &str, val: f64) {
+        let iv = val.floor() as i32;
+        if let Some(rec) = &mut self.arena.current_move_record {
+            match prop {
+                "hit" => rec.hit = iv,
+                "combo" => rec.combo = iv,
+                "critical" => rec.critical = iv,
+                "typeRate" => rec.type_rate = iv,
+                "damage" => rec.damage = iv,
+                "attackDamage" => rec.attack_damage = iv,
+                "skill" => rec.skill = iv,
+                "category" => rec.category = iv,
+                "enemyPid" => rec.enemy_pid = iv,
+                _ => {}
+            }
+        }
+        // Mirror / aggregate move updates onto current_turn_record so turn-level checks stay aligned
+        if let Some(trec) = &mut self.arena.current_turn_record {
+            match prop {
+                "hit" => {
+                    if iv > 0 {
+                        trec.hit = trec.hit.max(0) + 1;
+                    } else if iv == 0 && trec.hit < 0 {
+                        trec.hit = 0;
+                    }
+                }
+                "combo" => {
+                    trec.combo = iv;
+                }
+                "critical" => {
+                    if iv > 0 {
+                        trec.critical = trec.critical.max(0) + iv;
+                    } else if iv == 0 && trec.critical < 0 {
+                        trec.critical = 0;
+                    }
+                }
+                "typeRate" => {
+                    trec.type_rate = iv;
+                }
+                _ => {}
+            }
         }
     }
 
@@ -6333,7 +6981,9 @@ impl BattleEngine {
         if let Some(ae) = &mut self.current_action_event {
             ae.target_pid = pid;
         }
-        if let Some(rec) = &mut self.arena.current_turn_record {
+        if let Some(mrec) = &mut self.arena.current_move_record {
+            mrec.enemy_pid = pid;
+        } else if let Some(rec) = &mut self.arena.current_turn_record {
             rec.enemy_pid = pid;
         }
         self.invalidate_attr_cache();
@@ -6344,7 +6994,10 @@ impl BattleEngine {
         if let Some(ae) = &mut self.current_action_event {
             ae.skill_id = skill_id;
         }
-        if let Some(rec) = &mut self.arena.current_turn_record {
+        if let Some(mrec) = &mut self.arena.current_move_record {
+            mrec.skill = skill_id;
+            mrec.category = cfg.category;
+        } else if let Some(rec) = &mut self.arena.current_turn_record {
             rec.skill = skill_id;
             rec.category = cfg.category;
         }

@@ -41,6 +41,8 @@ pub struct MonsterCfg {
     pub move_ids: Vec<i32>,
     pub feature_id: i32,
     pub emblem_id: i32,
+    #[serde(default)]
+    pub emblem2_id: i32,
     pub feature_tips: String,
 }
 
@@ -50,6 +52,8 @@ pub struct SkillCfg {
     pub id: i32,
     pub key: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
     pub category: i32,
     pub type1: i32,
@@ -67,6 +71,8 @@ pub struct BuffCfg {
     pub id: i32,
     pub key: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
     pub elapse: i32,
     pub default_round: i32,
@@ -76,6 +82,34 @@ pub struct BuffCfg {
     pub count_merge: String,
     pub point_merge: String,
     pub value_merge: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub polarity: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dispellable: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copyable: Option<i32>,
+}
+
+impl BuffCfg {
+    pub fn default_polarity(&self) -> i32 {
+        self.polarity
+            .unwrap_or(if (1..=1999).contains(&self.id) { -1 } else { 0 })
+    }
+
+    pub fn default_dispellable(&self) -> i32 {
+        self.dispellable
+            .unwrap_or(if self.elapse > 0 && self.id < 20000 { 1 } else { 0 })
+    }
+
+    pub fn default_copyable(&self) -> i32 {
+        self.copyable.unwrap_or(
+            if self.elapse > 0 && self.id >= 2000 && self.id < 20000 {
+                1
+            } else {
+                0
+            },
+        )
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -104,6 +138,8 @@ pub struct MetaCfg {
     pub id: i32,
     pub key: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
 }
 
@@ -211,6 +247,12 @@ pub struct RawStaticBuff {
     pub point_merge: Option<String>,
     #[serde(default)]
     pub value_merge: Option<String>,
+    #[serde(default)]
+    pub polarity: Option<i32>,
+    #[serde(default)]
+    pub dispellable: Option<i32>,
+    #[serde(default)]
+    pub copyable: Option<i32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -311,6 +353,8 @@ pub struct RawDemoMonster {
     #[serde(default)]
     pub emblem_id: i32,
     #[serde(default)]
+    pub emblem2_id: i32,
+    #[serde(default)]
     pub features: String,
 }
 
@@ -365,6 +409,8 @@ pub struct RawEntityObj {
     pub key: String,
     #[serde(default)]
     pub name: String,
+    #[serde(default)]
+    pub flavor: String,
     #[serde(default)]
     pub tips: String,
     #[serde(default)]
@@ -468,6 +514,7 @@ impl DslConfigStore {
                     move_ids,
                     feature_id: dm.map(|d| d.feature_id).unwrap_or(0),
                     emblem_id: dm.map(|d| d.emblem_id).unwrap_or(0),
+                    emblem2_id: dm.map(|d| d.emblem2_id).unwrap_or(0),
                     feature_tips: dm.map(|d| d.features.clone()).unwrap_or_default(),
                 },
             );
@@ -488,6 +535,7 @@ impl DslConfigStore {
                     .filter(|v| !v.is_empty())
                     .unwrap_or_else(|| format!("技能{}", s.id))
             };
+            let flavor = ds.map(|d| d.flavor.clone()).unwrap_or_default();
             let tips = ds.map(|d| d.tips.clone()).unwrap_or_default();
             skills_by_id.insert(
                 s.id,
@@ -495,6 +543,7 @@ impl DslConfigStore {
                     id: s.id,
                     key: format!("skill:{}", s.id),
                     name,
+                    flavor,
                     tips,
                     category: s.category,
                     type1: s.type1,
@@ -516,6 +565,7 @@ impl DslConfigStore {
                 } else {
                     ds.name.clone()
                 },
+                flavor: ds.flavor.clone(),
                 tips: ds.tips.clone(),
                 category: 1,
                 type1: 1,
@@ -547,6 +597,7 @@ impl DslConfigStore {
                 .map(|d| d.key.clone())
                 .filter(|k| !k.is_empty())
                 .unwrap_or_else(|| format!("buff:{:05}", b.id));
+            let flavor = db.map(|d| d.flavor.clone()).unwrap_or_default();
             let tips = db.map(|d| d.tips.clone()).unwrap_or_default();
             buffs_by_id.insert(
                 b.id,
@@ -554,6 +605,7 @@ impl DslConfigStore {
                     id: b.id,
                     key,
                     name,
+                    flavor,
                     tips,
                     elapse: b.elapse,
                     default_round: b.default_round,
@@ -563,6 +615,9 @@ impl DslConfigStore {
                     count_merge: norm_merge(b.count_merge.as_deref(), "add"),
                     point_merge: norm_merge(b.point_merge.as_deref(), "add"),
                     value_merge: norm_merge(b.value_merge.as_deref(), "set"),
+                    polarity: b.polarity,
+                    dispellable: b.dispellable,
+                    copyable: b.copyable,
                 },
             );
         }
@@ -575,6 +630,7 @@ impl DslConfigStore {
                 } else {
                     db.name.clone()
                 },
+                flavor: db.flavor.clone(),
                 tips: db.tips.clone(),
                 elapse: 1,
                 default_round: 3,
@@ -584,6 +640,9 @@ impl DslConfigStore {
                 count_merge: "add".to_string(),
                 point_merge: "add".to_string(),
                 value_merge: "set".to_string(),
+                polarity: None,
+                dispellable: None,
+                copyable: None,
             });
         }
 
@@ -638,6 +697,7 @@ impl DslConfigStore {
                         } else {
                             e.name.clone()
                         },
+                        flavor: e.flavor.clone(),
                         tips: e.tips.clone(),
                     },
                 )
@@ -658,6 +718,7 @@ impl DslConfigStore {
                         } else {
                             f.name.clone()
                         },
+                        flavor: f.flavor.clone(),
                         tips: f.tips.clone(),
                     },
                 )
@@ -678,6 +739,7 @@ impl DslConfigStore {
                         } else {
                             w.name.clone()
                         },
+                        flavor: w.flavor.clone(),
                         tips: w.tips.clone(),
                     },
                 )
@@ -698,6 +760,7 @@ impl DslConfigStore {
                         } else {
                             s.name.clone()
                         },
+                        flavor: s.flavor.clone(),
                         tips: s.tips.clone(),
                     },
                 )
@@ -837,6 +900,7 @@ impl DslConfigStore {
             move_ids: vec![],
             feature_id: 0,
             emblem_id: 0,
+            emblem2_id: 0,
             feature_tips: String::new(),
         }
     }
@@ -854,6 +918,7 @@ impl DslConfigStore {
             id,
             key: format!("skill:{}", id),
             name: format!("技能{}", id),
+            flavor: String::new(),
             tips: String::new(),
             category: 1,
             type1: 1,
@@ -879,6 +944,7 @@ impl DslConfigStore {
             id,
             key: format!("buff:{:05}", id),
             name: format!("印记{}", id),
+            flavor: String::new(),
             tips: String::new(),
             elapse: 0,
             default_round: 1,
@@ -888,6 +954,9 @@ impl DslConfigStore {
             count_merge: "add".to_string(),
             point_merge: "add".to_string(),
             value_merge: "set".to_string(),
+            polarity: None,
+            dispellable: None,
+            copyable: None,
         }
     }
 

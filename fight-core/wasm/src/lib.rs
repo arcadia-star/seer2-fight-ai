@@ -207,6 +207,10 @@ pub enum DebugOpReq {
         reflected: i32,
         #[serde(default)]
         split: i32,
+        #[serde(default)]
+        side_effect: i32,
+        #[serde(default)]
+        non_lethal: i32,
     },
     CheckFaintReplacements,
     #[serde(rename_all = "camelCase")]
@@ -463,6 +467,8 @@ fn engine_debug_op(eng: &mut EngineHandle, req: DebugOpReq) -> ApiResp<serde_jso
             ignore_shield,
             reflected,
             split,
+            side_effect,
+            non_lethal,
         } => {
             let lost = e.deal_hurt(
                 source_pid,
@@ -475,6 +481,8 @@ fn engine_debug_op(eng: &mut EngineHandle, req: DebugOpReq) -> ApiResp<serde_jso
                 ignore_shield,
                 reflected,
                 split,
+                side_effect,
+                non_lethal,
             );
             serde_json::json!(lost)
         }

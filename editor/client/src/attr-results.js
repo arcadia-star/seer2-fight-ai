@@ -33,7 +33,7 @@ function compatible(program, first, last, expected, bindings) {
     }
   }
   if (text(first) === '{' && pairs.get(first) === last - 1) {
-    if (expected !== 'result') return false;
+    if (expected !== 'result' && expected !== 'previewResult') return false;
     const props = new Map();
     for (let i = first + 1; i < last - 1;) {
       const key = text(i).replace(/^['"]|['"]$/g, '');
@@ -47,6 +47,13 @@ function compatible(program, first, last, expected, bindings) {
     if (!ok || !compatible(program, ...ok, 'boolean', bindings)) return false;
     if (text(ok[0]) === 'false' && ok[1] === ok[0] + 1) {
       return !props.has('reason') || compatible(program, ...props.get('reason'), 'string', bindings);
+    }
+    if (expected === 'previewResult') {
+      if (props.has('chance') && !compatible(program, ...props.get('chance'), 'number', bindings)) return false;
+      if (props.has('min') && props.has('max')) {
+        return compatible(program, ...props.get('min'), 'number', bindings)
+          && compatible(program, ...props.get('max'), 'number', bindings);
+      }
     }
     return props.has('value') && compatible(program, ...props.get('value'), 'number', bindings);
   }

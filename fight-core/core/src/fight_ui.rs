@@ -18,6 +18,7 @@ const SKILL_DISPLAY_ATTRS: &[&str] = &[
     "power",
     "anger",
     "combo",
+    "moveCount",
     "priority",
     "critical",
     "criticalRate",
@@ -26,6 +27,7 @@ const SKILL_DISPLAY_ATTRS: &[&str] = &[
     "ignoreShield",
     "oppoDefStage",
     "oppoSpfStage",
+    "typeRate",
 ];
 
 const PET_COMBAT_ATTRS: &[&str] = &["atk", "def", "spk", "spf", "spd", "evasionRate"];
@@ -90,6 +92,10 @@ pub fn esc_html(s: &str) -> String {
     out
 }
 
+fn esc_html_br(s: &str) -> String {
+    esc_html(s).replace("\r\n", "\n").replace('\n', "<br>")
+}
+
 fn format_num_val(v: &NumVal) -> String {
     match v {
         NumVal::Int(i) => i.to_string(),
@@ -115,13 +121,53 @@ fn format_attr_value(attr_key: &str, value: i32, suffix: &str) -> String {
             }
         }
         "sex" => pet_sex_name(value).to_string(),
+        "canSwitch" => (if value > 0 { "允许" } else { "禁止" }).to_string(),
         _ => format!("{}{}", value, suffix),
     }
 }
 
 fn format_op_value(m: &AttrModifierRecord, attr_key: &str) -> String {
+    let suffix = if matches!(m.op.as_str(), "addPct" | "subPct") {
+        "%"
+    } else {
+        ""
+    };
     if m.is_lazy && !m.settled {
+        if m.predicted.unwrap_or(false) {
+            let chance_suffix = m
+                .chance
+                .map(|c| format!("（{}%）", c))
+                .unwrap_or_default();
+            if let (Some(lo), Some(hi)) = (m.value_min, m.value_max) {
+                return format!(
+                    "~{}~{}{}{}",
+                    format_num_val(&lo),
+                    format_num_val(&hi),
+                    suffix,
+                    chance_suffix
+                );
+            }
+            if matches!(attr_key, "category" | "type1" | "type2" | "sex" | "canSwitch")
+                && matches!(m.op.as_str(), "set" | "final")
+            {
+                let iv = match m.value {
+                    Some(NumVal::Int(i)) => i,
+                    Some(NumVal::Float(f)) => f as i32,
+                    None => 0,
+                };
+                return format!("~{}{}", format_attr_value(attr_key, iv, ""), chance_suffix);
+            }
+            let val_str = m
+                .value
+                .as_ref()
+                .map(format_num_val)
+                .unwrap_or_else(|| "0".to_string());
+            return format!("~{}{}{}", val_str, suffix, chance_suffix);
+        }
         return "？".to_string();
+    }
+    if let (Some(lo), Some(hi)) = (m.value_min, m.value_max) {
+        return format!("{}~{}{}", format_num_val(&lo), format_num_val(&hi), suffix);
     }
     if matches!(attr_key, "category" | "type1" | "type2" | "sex")
         && matches!(m.op.as_str(), "set" | "final")
@@ -133,11 +179,6 @@ fn format_op_value(m: &AttrModifierRecord, attr_key: &str) -> String {
         };
         return format_attr_value(attr_key, iv, "");
     }
-    let suffix = if matches!(m.op.as_str(), "addPct" | "subPct") {
-        "%"
-    } else {
-        ""
-    };
     let val_str = m
         .value
         .as_ref()
@@ -148,7 +189,13 @@ fn format_op_value(m: &AttrModifierRecord, attr_key: &str) -> String {
 
 fn get_visible_modifiers(mods: &[AttrModifierRecord]) -> Vec<&AttrModifierRecord> {
     mods.iter()
-        .filter(|m| m.active || (m.is_lazy && !m.settled && m.condition_passed.unwrap_or(false)))
+        .filter(|m| {
+            m.active
+                || (m.is_lazy
+                    && !m.settled
+                    && !m.predicted.unwrap_or(false)
+                    && m.condition_passed.unwrap_or(false))
+        })
         .collect()
 }
 
@@ -252,12 +299,13 @@ fn format_damage_preview_sections(preview: &DamagePreviewView) -> Vec<String> {
 
     for b in &preview.bonuses {
         let mut lines = Vec::new();
-        let val_text = if b.has_pending_lazy && b.damage == 0 {
+        let range_text = format_range(b.min, b.max);
+        let val_text = if b.has_pending_lazy && b.max == 0 {
             "？".to_string()
         } else if b.has_pending_lazy {
-            format!("{}？", b.damage)
+            format!("{}？", range_text)
         } else {
-            b.damage.to_string()
+            range_text
         };
         lines.push(format!(
             "<font color='#FF8A65'>附加{}：{}</font>",
@@ -276,8 +324,15 @@ fn format_damage_preview_sections(preview: &DamagePreviewView) -> Vec<String> {
 /// Format skill tooltip HTML matching web FightUI (`SkillTip.as` htmlText).
 pub fn build_skill_tips_html(sk: &SkillViewState) -> String {
     let mut sections = Vec::new();
+    let mut desc_lines = Vec::new();
+    if !sk.flavor.is_empty() {
+        desc_lines.push(format!("<font color='#94A3B8'>{}</font>", esc_html_br(&sk.flavor)));
+    }
     if !sk.tips.is_empty() {
-        sections.push(format!("<font color='#CBD5E1'>{}</font>", esc_html(&sk.tips)));
+        desc_lines.push(format!("<font color='#E2E8F0'>{}</font>", esc_html_br(&sk.tips)));
+    }
+    if !desc_lines.is_empty() {
+        sections.push(desc_lines.join("<br>"));
     }
     if let Some(preview) = &sk.damage_preview {
         sections.extend(format_damage_preview_sections(preview));
@@ -288,21 +343,33 @@ pub fn build_skill_tips_html(sk: &SkillViewState) -> String {
                 continue;
             };
             let mods = get_visible_modifiers(&a.modifiers);
-            let changed = a.value != a.base;
-            if mods.is_empty() && !changed && !a.has_pending_lazy {
+            let is_range = matches!((a.min_value, a.max_value), (Some(lo), Some(hi)) if lo != hi);
+            let changed = a.value != a.base || is_range;
+            let init_disabled = key == "enable" && a.value == 0 && a.base == 0;
+            if mods.is_empty() && !changed && !a.has_pending_lazy && !init_disabled {
                 continue;
             }
-            let val_str = format_attr_value(key, a.value, &a.suffix);
+            let val_str = match (a.min_value, a.max_value) {
+                (Some(lo), Some(hi)) if lo != hi => format!(
+                    "{} ~ {}",
+                    format_attr_value(key, lo, &a.suffix),
+                    format_attr_value(key, hi, &a.suffix)
+                ),
+                _ => format_attr_value(key, a.value, &a.suffix),
+            };
             let base_str = format_attr_value(key, a.base, &a.suffix);
-            let mut block = Vec::with_capacity(1 + mods.len());
+            let mut block = Vec::with_capacity(1 + mods.len().max(usize::from(init_disabled)));
             block.push(format!(
                 "<font color='#FFD700'>{}：{}（{}）</font>",
                 esc_html(&a.label),
                 esc_html(&val_str),
                 esc_html(&base_str)
             ));
-            for m in mods {
+            for m in &mods {
                 block.push(format_modifier_html_line(m, key));
+            }
+            if init_disabled && mods.is_empty() {
+                block.push("<font color='#F87171'>怒气不足</font>".to_string());
             }
             sections.push(block.join("<br>"));
         }
@@ -410,9 +477,15 @@ pub fn build_compact_buff(b: &BuffViewState) -> CompactBuff {
         "<font color='#7DD3FC'>{}</font>",
         esc_html(&meta.join("　"))
     ));
+    if !b.flavor.is_empty() {
+        lines.push(format!(
+            "<font color='#94A3B8'>{}</font>",
+            esc_html_br(&b.flavor)
+        ));
+    }
     let rendered = format_buff_tips_text(b);
     if !rendered.is_empty() {
-        lines.push(format!("<font color='#E2E8F0'>{}</font>", esc_html(&rendered)));
+        lines.push(format!("<font color='#E2E8F0'>{}</font>", esc_html_br(&rendered)));
     }
     if !b.vars.is_empty() {
         let vars_str: Vec<String> = b.vars.iter().map(|(k, v)| format!("{}={}", k, v)).collect();
@@ -522,7 +595,7 @@ pub fn build_pet_info_badge(pet: &PetViewState) -> CompactBadgeItem {
     }
 
     if let Some(st_map) = stats {
-        for &key in &["level", "sex", "type1", "type2"] {
+        for &key in &["level", "sex", "type1", "type2", "canSwitch"] {
             let Some(st) = st_map.get(key) else { continue };
             let mods = get_visible_modifiers(&st.modifiers);
             if !mods.is_empty() || st.value != st.base {
@@ -563,10 +636,16 @@ pub fn build_feature_badge(feature: &SimpleMetaView) -> CompactBadgeItem {
         esc_html(&name),
         feature.id
     )];
+    if !feature.flavor.is_empty() {
+        lines.push(format!(
+            "<font color='#94A3B8'>{}</font>",
+            esc_html_br(&feature.flavor)
+        ));
+    }
     if !feature.tips.is_empty() {
         lines.push(format!(
             "<font color='#E2E8F0'>{}</font>",
-            esc_html(&feature.tips)
+            esc_html_br(&feature.tips)
         ));
     }
     CompactBadgeItem {
@@ -585,10 +664,16 @@ pub fn build_emblem_badge(emblem: &SimpleMetaView) -> CompactBadgeItem {
         esc_html(&emblem.name),
         emblem.id
     )];
+    if !emblem.flavor.is_empty() {
+        lines.push(format!(
+            "<font color='#94A3B8'>{}</font>",
+            esc_html_br(&emblem.flavor)
+        ));
+    }
     if !emblem.tips.is_empty() {
         lines.push(format!(
             "<font color='#E2E8F0'>{}</font>",
-            esc_html(&emblem.tips)
+            esc_html_br(&emblem.tips)
         ));
     }
     CompactBadgeItem {
@@ -1072,16 +1157,14 @@ impl FightUiFrameEncoder {
         let (w_code, w_tips) = match &state.weather {
             Some(w) => {
                 let code = weather_code_from_id(w.id);
-                let tips = if w.tips.is_empty() {
-                    format!("<font color='#38BDF8'><b>{}</b></font>", esc_html(&w.name))
-                } else {
-                    format!(
-                        "<font color='#38BDF8'><b>{}</b></font><br><font color='#E2E8F0'>{}</font>",
-                        esc_html(&w.name),
-                        esc_html(&w.tips)
-                    )
-                };
-                (code, tips)
+                let mut w_lines = vec![format!("<font color='#38BDF8'><b>{}</b></font>", esc_html(&w.name))];
+                if !w.flavor.is_empty() {
+                    w_lines.push(format!("<font color='#94A3B8'>{}</font>", esc_html_br(&w.flavor)));
+                }
+                if !w.tips.is_empty() {
+                    w_lines.push(format!("<font color='#E2E8F0'>{}</font>", esc_html_br(&w.tips)));
+                }
+                (code, w_lines.join("<br>"))
             }
             None => (0, String::new()),
         };
