@@ -339,3 +339,61 @@ e=new BattleEngine({configStore:store,compiled,seed:42,
 pet=e.getActivePet(1);e.debugSetHp(pet.pid,100);
 for(const value of [110,130,160,190]){e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(e.getActivePet(1).hp,value);}
 console.log('✓ 第七轮补充：致死暴击前保留1体力、未来两回合必暴、上场治疗10/20/30封顶');
+// Eighth-round exact durations: mail and Stimm abilities.
+e=match([11641,10001],252);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11641},{type:'pass'});
+assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3338));
+assert.equal(e.getViewState().teams[0].active.buffs.find(b=>b.id===3338).round,4);
+for(let i=0;i<4;i++)e.submitRoundActions({type:'pass'},{type:'pass'});
+assert.ok(!e.getViewState().teams[0].active.buffs.some(b=>b.id===3338));
+e=match([10001],246);pet=e.getActivePet(1);e.debugSetHp(pet.pid,100);
+e.debugAttachBuff(pet.pid,3306,{round:3});
+for(const expected of [150,210,280]){e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(e.getActivePet(1).hp,expected);}
+assert.ok(!e.getViewState().teams[0].active.buffs.some(b=>b.id===3306));
+e=match([10001],246);pet=e.getActivePet(1);const basePriority=attrs(e,10001).priority.value;
+e.debugAttachBuff(pet.pid,3576,{round:1});
+assert.equal(attrs(e,10001).priority.value,basePriority-1);
+e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(attrs(e,10001).priority.value,basePriority-1);
+e.submitRoundActions({type:'skill',skillId:10001},{type:'pass'});assert.equal(attrs(e,10001).priority.value,basePriority);
+e=match([10001,10103],246);pet=e.getActivePet(1);e.debugAttachBuff(pet.pid,3659,{round:1});
+assert.notEqual(attrs(e,10001).accuracy.value,-1);
+e.submitRoundActions({type:'skill',skillId:10001},{type:'pass'});
+assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3659));
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:10103},{type:'pass'});
+assert.ok(!e.getViewState().teams[0].active.buffs.some(b=>b.id===3659));
+console.log('✓ 第八轮：历史邮票5回合、斯缇姆50/60/70治疗、下一技能先制和属性技能消费边界');
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:1226}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetHp(pet.pid,1);
+e.submitRoundActions({type:'pass'},{type:'skill',skillId:10001});
+assert.equal(e.getActivePet(1).hp,1);assert.equal(e.getActivePet(1).alive,1);
+// Accuracy reduction is applied to the recipient only, and expires after two rounds.
+e=match([10001],246);pet=e.getActivePet(1);e.debugAttachBuff(pet.pid,3340,{round:2});
+assert.equal(attrs(e,10001).accuracyRate.value,75);
+e.submitRoundActions({type:'pass'},{type:'pass'});
+assert.equal(attrs(e,10001).accuracyRate.value,75);
+e.submitRoundActions({type:'pass'},{type:'pass'});
+assert.equal(attrs(e,10001).accuracyRate.value,100);
+console.log('✓ 第八轮补充：哥布林致死前保留体力，过时信件准确率与两回合期限');
+// Next-damage charges: status and pass preserve count; damaging attacks consume precisely two.
+e=match([10001,10103],246);pet=e.getActivePet(1);e.debugAttachBuff(pet.pid,3587,{round:1,count:2});
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:10103},{type:'pass'});
+let countMark=()=>e.getViewState().teams[0].active.buffs.find(b=>b.id===3587);
+assert.equal(countMark().count,2);
+e.submitRoundActions({type:'skill',skillId:10001},{type:'pass'});
+assert.equal(countMark().count,1);
+e.submitRoundActions({type:'skill',skillId:10001},{type:'pass'});
+assert.equal(countMark(),undefined);
+e=match([10001,10103],246);pet=e.getActivePet(1);e.debugAttachBuff(pet.pid,3666,{round:1});
+assert.equal(attrs(e,10001).accuracy.value,1);assert.equal(attrs(e,10001).critical.value,1);
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:10103},{type:'pass'});
+assert.equal(attrs(e,10001).accuracy.value,0);assert.equal(attrs(e,10001).critical.value,0);
+const damage8=(mark)=>{let test=match([10001],246);let self=test.getActivePet(1),before=test.getActivePet(2).hp;if(mark)test.debugAttachBuff(self.pid,mark,{round:5});test.submitRoundActions({type:'skill',skillId:10001},{type:'pass'});return before-test.getActivePet(2).hp;};
+assert.equal(damage8(3305)-damage8(0),50,'娜娜愤怒附加50点独立固伤');
+console.log('✓ 第八轮扩展：圣光诅咒两次伤害消费、沙魄状态招消费、愤怒独立50固伤');
+
+// eventDamage.damage is not assigned until apply; test the current stage amount, not the unset final field.
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:1,skillIds:[10001],emblems:[],featureId:1226}]},rightTeam:{pets:[{monsterId:6,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetHp(pet.pid,1);
+e.submitRoundActions({type:'pass'},{type:'skill',skillId:10001});
+assert.equal(e.getActivePet(1).alive,0,'大于等于最大体力+60的伤害不得保命');
+console.log('✓ 第八轮：哥布林致死保护上限外真实阵亡');
