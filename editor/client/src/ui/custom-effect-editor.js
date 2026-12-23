@@ -10,7 +10,7 @@ import {
   BUFF_CHANGE_HOOK, DAMAGE_ATTR_DEFAULTS, DAMAGE_ATTR_HOOK, PET_ATTR_HOOK, PET_CHANGE_DEFAULTS,
   PET_CHANGE_HOOK, SKILL_DAMAGE_CALC_CHANNELS, SKILL_DAMAGE_STAGES,
   SKILL_DEFAULT_HOOK, STATE_CHANGE_DEFAULTS, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_START_HOOK,
-  skillEventTargets,
+  skillEventTargets, BEFORE_FAINT_HOOK, FAINT_HOOK,
 } from '../event-types.js';
 
 export function openCustomEffectEditor(store, objectId, itemIndex = null, { effectMode = false, objectMode = false } = {}) {
@@ -29,7 +29,7 @@ export function openCustomEffectEditor(store, objectId, itemIndex = null, { effe
       const options = kind === 'buff' ? param.options : param.options.filter(option => (option.key || option) !== 'this');
       return { ...param, options };
     }
-    if ((isAttributeRegistrationHook(hook.code) || hook.code === SKILL_DEFAULT_HOOK || hook.code === TURN_START_HOOK || hook.code === TURN_END_HOOK || hook.code === PET_CHANGE_HOOK) && param.key === 'target') {
+    if ((isAttributeRegistrationHook(hook.code) || hook.code === SKILL_DEFAULT_HOOK || hook.code === TURN_START_HOOK || hook.code === TURN_END_HOOK || hook.code === PET_CHANGE_HOOK || hook.code === BEFORE_FAINT_HOOK || hook.code === FAINT_HOOK) && param.key === 'target') {
       const targets = skillEventTargets(kind, hook.code);
       return { ...param, options: param.options.filter(option => targets.includes(option.key || option)) };
     }
@@ -116,7 +116,7 @@ export function openCustomEffectEditor(store, objectId, itemIndex = null, { effe
         }
       };
       const input = paramInput(store.ws, p, value, set, {
-        optional: !restrictedHook && ![SKILL_DEFAULT_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, TURN_START_HOOK, TURN_END_HOOK].includes(hook?.code),
+        optional: !restrictedHook && ![SKILL_DEFAULT_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, TURN_START_HOOK, TURN_END_HOOK, BEFORE_FAINT_HOOK, FAINT_HOOK].includes(hook?.code),
       });
       const labelText = p.required === false && p.defaultValue ? `${p.key}（默认 ${p.defaultValue}）` : p.key;
       return field(labelText, input);

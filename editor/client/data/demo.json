@@ -356,6 +356,34 @@
           "defaultValue": "any"
         }
       ]
+    },
+    {
+      "key": "onBeforeFaint",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "onFaint",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo"
+          ]
+        }
+      ]
     }
   ],
   "functions": [
@@ -25696,6 +25724,138 @@
           "code": "self.atkStage+=$N;self.defStage+=$N;self.spkStage+=$N;self.spfStage+=$N;self.spdStage+=$N;"
         }
       ]
+    },
+    {
+      "key": "cfg500_v12_defeat_mark_heal",
+      "name": "击败对手恢复自身最大体力N%",
+      "group": "faint-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "this"
+          },
+          "code": "if(self.alive>0&&oppo.hasBuff($X)){self.hp+=self.mhp*$N/100;}"
+        }
+      ],
+      "conditions": [
+        "对手具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v12_defeat_heal",
+      "name": "击败对手恢复自身最大体力N%",
+      "group": "faint-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "this"
+          },
+          "code": "if(self.alive>0){self.hp+=self.mhp*$N/100;}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_v12_defeat_failure_anger",
+      "name": "恢复自身N点怒气",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "any"
+          },
+          "code": "if(self.alive>0&&oppo.alive>0){self.anger+=$N;}"
+        }
+      ],
+      "conditions": [
+        "未击败对手"
+      ]
+    },
+    {
+      "key": "cfg500_v12_defeat_hp_before_heal",
+      "name": "击败对手恢复对手致死前剩余体力",
+      "group": "faint-this",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "this"
+          },
+          "code": "if(self.alive>0){self.hp+=eventFaint.hpBefore;}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v12_defeat_random_stage",
+      "name": "击败对手随机强化自身N级",
+      "group": "faint-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "this"
+          },
+          "code": "if(self.alive>0){let j=randRange(1,5);if(j==1){self.atkStage+=$N;}if(j==2){self.defStage+=$N;}if(j==3){self.spkStage+=$N;}if(j==4){self.spfStage+=$N;}if(j==5){self.spdStage+=$N;}}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v12_defeat_self_mark",
+      "name": "击败对手使自身获得N印记",
+      "group": "faint-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "this"
+          },
+          "code": "if(self.alive>0){self.attachBuff($N);}"
+        }
+      ]
     }
   ],
   "buffEffects": [
@@ -34138,6 +34298,48 @@
           "code": "if(self.alive>0){self.attachBuff($N,count=$M);}"
         }
       ]
+    },
+    {
+      "key": "cfg500_v5_emblem_v12_faint_weak_random",
+      "name": "战败使对手随机弱化N级",
+      "group": "faint",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "self"
+          },
+          "code": "if(oppo!=null&&oppo.alive>0&&self.team!=oppo.team){let j=randRange(1,5);if(j==1){oppo.atkStage+=-1*$N;}if(j==2){oppo.defStage+=-1*$N;}if(j==3){oppo.spdStage+=-1*$N;}if(j==4){oppo.spkStage+=-1*$N;}if(j==5){oppo.spfStage+=-1*$N;}}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_emblem_v12_faint_oppo_mark",
+      "name": "战败使对手获得N印记",
+      "group": "faint",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "self"
+          },
+          "code": "if(oppo!=null&&oppo.alive>0&&self.team!=oppo.team){oppo.attachBuff($N);}"
+        }
+      ]
     }
   ],
   "featureEffects": [
@@ -38457,6 +38659,74 @@
             "when": "critical"
           },
           "code": "const rec=arena.currentTurnRecord;if(rec!=null&&rec.enemyPid==self.pid&&rec.critical>0){self.defStage+=$N;self.spfStage+=$N;}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v12_defeat_heal",
+      "name": "击败对手恢复自身最大体力N%",
+      "group": "faint",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "oppo"
+          },
+          "code": "if(self.alive>0&&self.team!=oppo.team){self.hp+=self.mhp*$N/100;}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v12_defeat_rage",
+      "name": "击败对手恢复自身N点怒气",
+      "group": "faint",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onFaint",
+          "args": {
+            "target": "oppo"
+          },
+          "code": "if(self.alive>0&&self.team!=oppo.team){self.anger+=$N;}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v12_lethal_chance_save",
+      "name": "受到致死伤害概率保留N点体力",
+      "group": "before-faint",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "R",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onBeforeFaint",
+          "args": {
+            "target": "self"
+          },
+          "code": "if(eventFaint.channel!=\"direct\"&&rand100($R)){eventFaint.reviveHp=$N;}"
         }
       ]
     }
@@ -57448,8 +57718,11 @@
       "tips": "击败具有拷问的对手时恢复自身最大体力的25%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v12_defeat_mark_heal",
+          "args": {
+            "N": "25",
+            "X": "buff:03169"
+          }
         }
       ],
       "reviewed": false
@@ -58716,8 +58989,16 @@
       "tips": "先制+1 击败对手时恢复自身最大体力的17%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v12_defeat_heal",
+          "args": {
+            "N": "17"
+          }
         }
       ],
       "reviewed": false
@@ -59537,8 +59818,16 @@
       "tips": "先制+1 击败对手时恢复自身最大体力的17%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v12_defeat_heal",
+          "args": {
+            "N": "17"
+          }
         }
       ],
       "reviewed": false
@@ -59549,8 +59838,16 @@
       "tips": "先制+1 击败对手时恢复自身最大体力的17%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v12_defeat_heal",
+          "args": {
+            "N": "17"
+          }
         }
       ],
       "reviewed": false
@@ -70096,8 +70393,10 @@
       "tips": "击败对手时恢复自身最大体力的25%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v12_defeat_heal",
+          "args": {
+            "N": "25"
+          }
         }
       ],
       "reviewed": false
@@ -70146,8 +70445,16 @@
       "tips": "击败对手时恢复自身最大体力的25% 失败时恢复自身20点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v12_defeat_heal",
+          "args": {
+            "N": "25"
+          }
+        },
+        {
+          "effect": "cfg500_v5_v12_defeat_failure_anger",
+          "args": {
+            "N": "20"
+          }
         }
       ],
       "reviewed": false
@@ -73282,8 +73589,10 @@
       "tips": "【🍽️】击败对手时恢复自身最大体力的25%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v12_defeat_heal",
+          "args": {
+            "N": "25"
+          }
         }
       ],
       "reviewed": false
@@ -73921,8 +74230,10 @@
       "tips": "击败对手时恢复自身最大体力的25%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v12_defeat_heal",
+          "args": {
+            "N": "25"
+          }
         }
       ],
       "reviewed": false
@@ -79059,7 +79370,7 @@
       "tips": "击败对手时恢复自身=对手剩余的体力",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "cfg500_v12_defeat_hp_before_heal",
           "args": {}
         }
       ],
@@ -80550,8 +80861,10 @@
       "tips": "击败对手时随机强化自身能力1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v12_defeat_random_stage",
+          "args": {
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -82487,8 +82800,10 @@
       "tips": "击败对手使自身获得沙魄",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v12_defeat_self_mark",
+          "args": {
+            "N": "buff:03666"
+          }
         }
       ],
       "reviewed": false
@@ -94166,8 +94481,10 @@
       "tips": "战败时随机弱化对手1级",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_emblem_v12_faint_weak_random",
+          "args": {
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -94534,8 +94851,10 @@
       "tips": "战败后使对手溺水",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_emblem_v12_faint_oppo_mark",
+          "args": {
+            "N": "buff:01000"
+          }
         }
       ],
       "reviewed": false
@@ -98001,8 +98320,10 @@
       "tips": "击败对手时恢复自身最大体力的17%",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v12_defeat_heal",
+          "args": {
+            "N": "17"
+          }
         }
       ],
       "reviewed": false
@@ -98124,8 +98445,10 @@
       "tips": "击败对手时恢复自身30点怒气",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v12_defeat_rage",
+          "args": {
+            "N": "30"
+          }
         }
       ],
       "reviewed": false
@@ -98249,8 +98572,11 @@
       "tips": "受到致死打击时5%保留60点体力",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v12_lethal_chance_save",
+          "args": {
+            "N": "60",
+            "R": "5"
+          }
         }
       ],
       "reviewed": false

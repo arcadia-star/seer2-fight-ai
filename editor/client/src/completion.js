@@ -146,7 +146,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
         : memberType === 'SkillVars' ? '技能自定义变量'
           : isBuffVarsType(memberType) ? '印记自定义变量'
             : memberType.endsWith('EffectSource') ? '效果来源'
-              : { Arena: '战场属性', Pet: '精灵属性', PetStat: '精灵六维数值', PetInit: '精灵初始配置', Skill: '技能状态', Buff: '印记状态', Item: '道具状态', BuffVars: '印记自定义变量', SkillVars: '技能自定义变量', Config: '静态配置', BuffConfig: '印记配置', SkillConfig: '技能配置', MonsterConfig: '精灵配置', CharacterConfig: '性格配置', ItemConfig: '道具配置', SkillContext: '当前技能', EventSkillContext: '待查询技能', EventDamageContext: '当前伤害上下文', EventStateChangeContext: '状态变更上下文', EventBuffContext: '印记上下文', EventPetChangeContext: '换场上下文', HurtEvent: '伤害事件记录', AppearedRecord: '出场记录', TurnRecord: '行动记录', CurrentTurnRecord: '当前行动记录' }[memberType];
+              : { Arena: '战场属性', Pet: '精灵属性', PetStat: '精灵六维数值', PetInit: '精灵初始配置', Skill: '技能状态', Buff: '印记状态', Item: '道具状态', BuffVars: '印记自定义变量', SkillVars: '技能自定义变量', Config: '静态配置', BuffConfig: '印记配置', SkillConfig: '技能配置', MonsterConfig: '精灵配置', CharacterConfig: '性格配置', ItemConfig: '道具配置', SkillContext: '当前技能', EventSkillContext: '待查询技能', EventDamageContext: '当前伤害上下文', EventStateChangeContext: '状态变更上下文', EventFaintContext: '阵亡上下文', EventBuffContext: '印记上下文', EventPetChangeContext: '换场上下文', HurtEvent: '伤害事件记录', AppearedRecord: '出场记录', TurnRecord: '行动记录', CurrentTurnRecord: '当前行动记录' }[memberType];
       if (params) push({ label: key, insert: key + '(', kind: 'function', group, detail: description,
         signature: methodSignature || `${key}(${params.map(param => param.key).join(',')})`,
         blocked: blocked?.includes(hookCode) || (mutates && attrHook && !lazy) });

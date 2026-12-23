@@ -1,4 +1,4 @@
-import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
+import { BEFORE_FAINT_HOOK, FAINT_HOOK, BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
 import { BUFF_NAMED_OPTIONS } from './buff-arguments.js';
 import { HURT_CATEGORIES } from './hurt-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
@@ -9,7 +9,7 @@ export const PET_STATE_FIELDS = Object.freeze({
   spf: 'spfStage', spd: 'spdStage', hit: 'accuracyStage', eva: 'evasionStage',
 });
 const writablePetFields = new Set([...Object.values(PET_STATE_FIELDS), 'mhp', 'alive']);
-const petWriteHooks = [GAME_START_HOOK, GAME_END_HOOK, ROUND_START_HOOK, ROUND_END_HOOK, TURN_START_HOOK, SKILL_DEFAULT_HOOK, TURN_END_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK];
+const petWriteHooks = [GAME_START_HOOK, GAME_END_HOOK, ROUND_START_HOOK, ROUND_END_HOOK, TURN_START_HOOK, SKILL_DEFAULT_HOOK, TURN_END_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, BEFORE_FAINT_HOOK, FAINT_HOOK];
 
 export const PET_FIELDS = [
   ['pid', '对战精灵标识'],
@@ -37,7 +37,7 @@ export const PET_FIELDS = [
 ].map(([key, description, type = 'number', enumType]) => ({ key, description, type,
   ...(enumType ? { enumType } : {}),
   ...(writablePetFields.has(key) ? { operators: key === 'alive' ? ['='] : ['+=', '-=', '='],
-    allowed: petWriteHooks } : {}),
+    allowed: key === 'alive' ? petWriteHooks.filter(h => h !== BEFORE_FAINT_HOOK && h !== FAINT_HOOK) : petWriteHooks } : {}),
 }));
 
 export const PET_STAT_FIELDS = [
@@ -73,7 +73,7 @@ export const ARENA_FIELDS = [
   { key: 'weatherId', description: '当前天气 ID，只支持 = 赋值；weather:20001 表示数字 20001', type: 'number',
     operators: ['='], allowed: [GAME_START_HOOK, SKILL_DEFAULT_HOOK, PET_CHANGE_HOOK] },
   { key: 'end', description: '对局结果（0 未结束，1 阵营1胜，2 阵营2胜，3 平局），只支持 = 赋值', type: 'i32',
-    operators: ['='], allowed: petWriteHooks },
+    operators: ['='], allowed: petWriteHooks.filter(h => h !== BEFORE_FAINT_HOOK && h !== FAINT_HOOK) },
   { key: 'nextMovePid', description: '下一个行动精灵 pid（<= 0 表示本回合无剩余可行动精灵），仅 onTurnSelect 支持 = 赋值', type: 'i32',
     operators: ['='], allowed: [TURN_SELECT_HOOK] },
 ];

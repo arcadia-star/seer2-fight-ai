@@ -247,7 +247,7 @@ store.undo();
 const demo = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/data/demo.json', import.meta.url), 'utf8'));
 const skillEffects = demo.skillEffects;
 const skillGroups = {
-  onTurnStart: 'turn-start-this',
+  onTurnStart: 'turn-start-this', onFaint: 'faint-this', onBeforeFaint: 'before-faint-this',
   onSkillAttr: 'skill-attribute-this', onSkillDefault: 'skill-default-this',
   onDamageAttr: 'damage-attribute-this', onPetAttr: 'pet-attribute-this',
 };

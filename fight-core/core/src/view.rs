@@ -1060,6 +1060,7 @@ impl BattleEngine {
             };
             let make_atk_item = |base_damage: f64, crit_count: i32| DamageItem {
                 source_pid: pid,
+                source_skill_id: skill_id,
                 target_pid: oppo_pid,
                 source_buff_id: 0,
                 source_label: sk_cfg.name.clone(),
@@ -1165,6 +1166,7 @@ impl BattleEngine {
         for (ch, label, def_cat) in bonus_chs {
             let bonus_item = DamageItem {
                 source_pid: pid,
+                source_skill_id: skill_id,
                 target_pid: oppo_pid,
                 source_buff_id: 0,
                 source_label: sk_cfg.name.clone(),

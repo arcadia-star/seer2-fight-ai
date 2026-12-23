@@ -35,7 +35,7 @@ import {
   HOOK_PARAM_DEFAULTS, HOOK_OPTIONS, PET_ATTR_HOOK, PET_CHANGE_HOOK, buffChangeOptions, resolveHookArgs,
   SKILL_DAMAGE_CALC_CHANNELS, SKILL_DAMAGE_STAGES,
   SKILL_DEFAULT_HOOK, SKILL_DEFAULT_PARAMS, STATE_CHANGE_HOOK,
-  TURN_END_HOOK, TURN_START_HOOK, hasBuffContext,
+  TURN_END_HOOK, TURN_START_HOOK, BEFORE_FAINT_HOOK, FAINT_HOOK, hasBuffContext,
   isThisBuffTarget, skillEventTargets,
 } from './event-types.js';
 import { pruneEffectCode, hasExecutableCode } from './code-prune.js';
@@ -73,6 +73,8 @@ const EFFECT_GROUPS = {
     { value: 'damage-attribute-this', label: '伤害属性（this）', hook: DAMAGE_ATTR_HOOK },
     { value: 'pet-attribute-this', label: '精灵属性（this）', hook: PET_ATTR_HOOK },
     { value: 'turn-start-this', label: '轮次开始（this）', hook: TURN_START_HOOK },
+    { value: 'faint-this', label: '击败精灵（this）', hook: FAINT_HOOK },
+    { value: 'before-faint-this', label: '阵亡前（this）', hook: BEFORE_FAINT_HOOK },
     { value: 'skill-empty-effect', label: '空效果' },
   ],
   buff: [
@@ -80,6 +82,8 @@ const EFFECT_GROUPS = {
     { value: 'buff-disappear-this', label: '印记亡语（this）', hook: BUFF_CHANGE_HOOK },
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
+    { value: 'faint', label: '精灵阵亡' },
+    { value: 'before-faint', label: '阵亡前保命' },
     { value: 'turn-start', label: '轮次开始' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
@@ -93,6 +97,8 @@ const EFFECT_GROUPS = {
   emblem: [
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
+    { value: 'faint', label: '精灵阵亡' },
+    { value: 'before-faint', label: '阵亡前保命' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
     { value: 'damage-attribute', label: '伤害属性' },
@@ -104,6 +110,8 @@ const EFFECT_GROUPS = {
   feature: [
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
+    { value: 'faint', label: '精灵阵亡' },
+    { value: 'before-faint', label: '阵亡前保命' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
     { value: 'damage-attribute', label: '伤害属性' },
@@ -1185,7 +1193,7 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
     out.push({ severity: 'error', scope: 'hookArgs', message: `${block.hookCode} 的 this 目标需要印记来源` });
   }
   const checksSkillTarget = !hookless && block.hookCode !== BUFF_CHANGE_HOOK && (isAttributeRegistrationHook(block.hookCode)
-    || ((block.hookCode === SKILL_DEFAULT_HOOK || block.hookCode === TURN_START_HOOK || block.hookCode === TURN_END_HOOK || block.hookCode === PET_CHANGE_HOOK) && hook?.params.some(param => param.key === 'target')));
+    || ((block.hookCode === SKILL_DEFAULT_HOOK || block.hookCode === TURN_START_HOOK || block.hookCode === TURN_END_HOOK || block.hookCode === PET_CHANGE_HOOK || block.hookCode === BEFORE_FAINT_HOOK || block.hookCode === FAINT_HOOK) && hook?.params.some(param => param.key === 'target')));
   const eventTargets = checksSkillTarget ? skillEventTargets(kind, block.hookCode) : [];
   if (checksSkillTarget && block.hookArgs.target && !eventTargets.includes(block.hookArgs.target)) {
     out.push({ severity: 'error', scope: 'hookArgs', message: kind === 'skill' && eventTargets[0] === 'this'

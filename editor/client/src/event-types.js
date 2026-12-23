@@ -16,6 +16,8 @@ export const DAMAGE_ATTR_HOOK = 'onDamageAttr';
 export const STATE_CHANGE_HOOK = 'onStateChange';
 export const BUFF_CHANGE_HOOK = 'onBuffChange';
 export const PET_CHANGE_HOOK = 'onPetChange';
+export const BEFORE_FAINT_HOOK = 'onBeforeFaint';
+export const FAINT_HOOK = 'onFaint';
 
 export const SKILL_DEFAULT_PARAMS = [
   { key: 'target', type: 'enum', options: ['this', 'self', 'oppo'] },
@@ -233,6 +235,21 @@ export const EVENT_DAMAGE_FIELDS = [
   { key: 'damage', type: 'i32', description: '拦截与保命阶段算完的最终伤害（apply 阶段可读；之前阶段为 0）' },
 ];
 
+export const EVENT_FAINT_FIELDS = [
+  { key: 'sourcePid', type: 'i32', description: '实际致死来源 pid，未知为0' },
+  { key: 'targetPid', type: 'i32', description: '即将或已经阵亡的精灵 pid' },
+  { key: 'skillId', type: 'i32', enumType: 'skill', description: '真实来源技能，非技能为0' },
+  { key: 'sourceBuffId', type: 'i32', enumType: 'buff', description: '真实来源印记，非印记为0' },
+  { key: 'channel', type: 'string', description: '真实伤害通道，直接状态变更为 direct' },
+  { key: 'damage', type: 'i32', description: '计入溢出伤害的最终扣血量' },
+  { key: 'hpBefore', type: 'i32', description: '致死扣血前的体力' },
+  { key: 'hpLoss', type: 'i32', description: '非负体力损失，不含溢出' },
+  { key: 'critical', type: 'i32', description: '暴击计数，非攻击为0' },
+  { key: 'round', type: 'i32', description: '回合编号' },
+  { key: 'turn', type: 'i32', description: '轮次编号' },
+  { ...writable('reviveHp', 'i32', '仅阵亡前可请求正数保命体力，首个成功请求生效并取消阵亡', [BEFORE_FAINT_HOOK]), operators: ['='] },
+];
+
 export const EVENT_STATE_CHANGE_FIELDS = [
   { key: 'before', type: 'i32', description: '变化前的状态值' },
   { key: 'sideEffect', type: 'i32', description: '是否为自身技能明确标记的负作用，默认 0' },
@@ -279,6 +296,7 @@ export const EVENT_PET_CHANGE_FIELDS = [
 export const EXTRA_EVENT_TYPES = {
   EventDamageContext: EVENT_DAMAGE_FIELDS,
   EventStateChangeContext: EVENT_STATE_CHANGE_FIELDS,
+  EventFaintContext: EVENT_FAINT_FIELDS,
   EventBuffContext: EVENT_BUFF_FIELDS,
   EventPetChangeContext: EVENT_PET_CHANGE_FIELDS,
   ActionContext: ACTION_FIELDS,
@@ -293,6 +311,7 @@ export const EVENT_GLOBALS = [
   { key: 'eventBuff', type: 'EventBuffContext', description: '印记变更上下文；用于 onBuffChange', hooks: [BUFF_CHANGE_HOOK] },
   { key: 'eventPetChange', type: 'EventPetChangeContext', description: '精灵换场上下文；仅 onPetChange 可用', hooks: [PET_CHANGE_HOOK] },
   { key: 'eventDamage', type: 'EventDamageContext', description: '正在结算的伤害只读上下文；仅 onDamageAttr 可用', hooks: [DAMAGE_ATTR_HOOK] },
+  { key: 'eventFaint', type: 'EventFaintContext', description: '阵亡前/真实阵亡因果快照', hooks: [BEFORE_FAINT_HOOK, FAINT_HOOK] },
   { key: 'eventStateChange', type: 'EventStateChangeContext', description: '正在变更的精灵状态只读上下文；仅 onStateChange 可用', hooks: [STATE_CHANGE_HOOK] },
   { key: 'currentAction', type: 'ActionContext', description: '当前技能行动；不要求技能来源', hooks: actionHooks },
   { key: 'actionEvent', type: 'ActionEvent', description: '轮次行动开始前可修改的行动请求；仅 onTurnStart 可用', hooks: [TURN_START_HOOK] },

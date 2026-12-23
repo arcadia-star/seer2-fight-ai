@@ -285,6 +285,7 @@ fn eval_ident(name: &str, frame: &EvalFrame<'_>) -> Value {
             .clone()
             .map(Value::EventDamage)
             .unwrap_or(Value::Null),
+        "eventFaint" => env.event_faint.clone().map(Value::EventFaint).unwrap_or(Value::Null),
         "eventStateChange" => env
             .event_state_change
             .clone()
@@ -537,6 +538,12 @@ fn eval_assign(
                 return Value::Null;
             }
             match obj {
+                Value::EventFaint(ev) => {
+                    if prop == "reviveHp" && matches!(op, AssignOp::Assign) {
+                        engine.request_faint_revival(ev.target_pid, rhs.as_f64());
+                    }
+                    rhs
+                }
                 Value::PetRef(pid) => {
                     if let Some(attr) = pet_state_field_to_attr(prop) {
                         if engine.is_read_only() {
@@ -942,6 +949,21 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "baseDamage" => Value::Num(ed.base_damage as f64),
             "rawDamage" => Value::Num(ed.raw_damage as f64),
             "damage" => Value::Num(ed.damage as f64),
+            _ => Value::Null,
+        },
+        Value::EventFaint(ev) => match prop {
+            "sourcePid" => Value::Num(ev.source_pid as f64),
+            "targetPid" => Value::Num(ev.target_pid as f64),
+            "skillId" => Value::Num(ev.skill_id as f64),
+            "sourceBuffId" => Value::Num(ev.source_buff_id as f64),
+            "channel" => Value::Str(ev.channel.clone()),
+            "damage" => Value::Num(ev.damage as f64),
+            "hpBefore" => Value::Num(ev.hp_before as f64),
+            "hpLoss" => Value::Num(ev.hp_loss as f64),
+            "critical" => Value::Num(ev.critical as f64),
+            "round" => Value::Num(ev.round as f64),
+            "turn" => Value::Num(ev.turn as f64),
+            "reviveHp" => Value::Num(engine.faint_revival_hp(ev.target_pid) as f64),
             _ => Value::Null,
         },
         Value::EventStateChange(sc) => match prop {

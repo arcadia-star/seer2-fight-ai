@@ -8,7 +8,7 @@ use crate::model::{
     AttrCacheEntry, AttrCalcResult, AttrModifierRecord, AttrReg, BattleAction, BattlePhase,
     BattleTimelineEvent, BlockEnv, BuffCtxData, BuffInst, BuffProtocolSnapshot, Candidate,
     ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData, EventPetChangeData,
-    EventSkillData, EventStateChangeData, ExtraHpRecord, HurtRecord, ItemInst, LogEntry, NumVal,
+    EventSkillData, EventStateChangeData, EventFaintData, ExtraHpRecord, HurtRecord, ItemInst, LogEntry, NumVal,
     PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState, SettledLazyRecord, StatBlock,
     StateSyncSnapshot, TurnRecord, TurnSnapshot, Value, EXTRA_HP_KIND_BUFF,
     EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL, EXTRA_HP_KIND_PERCENT,
@@ -220,6 +220,12 @@ pub struct BattleEngine {
     pub(crate) active_skill_for_action: Option<ActiveSkillAction>,
     replaying_skills: HashSet<i32>,
     last_hp_loss_capture: Option<HpLossCapture>,
+    hp_faint_context: Option<EventFaintData>,
+    active_faint_event: Option<EventFaintData>,
+    faint_revival: Option<(i32, i32)>,
+    pre_faint_pids: HashSet<i32>,
+    faint_transaction_depth: usize,
+    deferred_end_pid: Option<i32>,
     current_executing_source: Option<EffectSource>,
 
     // AttrPipeline state (read-only + two-phase lazy cache)
@@ -290,6 +296,12 @@ impl BattleEngine {
             active_skill_for_action: None,
             replaying_skills: HashSet::new(),
             last_hp_loss_capture: None,
+            hp_faint_context: None,
+            active_faint_event: None,
+            faint_revival: None,
+            pre_faint_pids: HashSet::new(),
+            faint_transaction_depth: 0,
+            deferred_end_pid: None,
             current_executing_source: None,
             attr_cache: HashMap::new(),
             attr_init_stack: HashSet::new(),
@@ -2289,7 +2301,9 @@ impl BattleEngine {
         if let Some(src) = &pushed {
             self.arena.source_stack.push(src.clone());
         }
+        self.faint_transaction_depth += 1;
         let diff = self.change_pet_state_inner(pid, attr, op, raw_amount, side_effect);
+        self.finish_faint_transaction();
         if pushed.is_some() {
             self.arena.source_stack.pop();
         }
@@ -2462,7 +2476,40 @@ impl BattleEngine {
             }
         }
 
-        let after = candidate.floor() as i32;
+        let mut after = candidate.floor() as i32;
+        let mut hp_faint = None;
+        if self.initialized && attr == "hp" && before > 0 && after <= 0
+            && self.pet(pid).map(|p| p.alive > 0).unwrap_or(false)
+        {
+            let ev = self.make_faint_event(pid, before, after);
+            let rescue = self.fire_before_faint(&ev);
+            if self.pet(pid).is_none_or(|p| p.alive <= 0) { return 0; }
+            if let Some(revive_hp) = rescue { after = revive_hp; }
+            else { hp_faint = Some(ev); }
+        }
+        // A committed faint is not a resurrection hook. Preserve legacy alive
+        // writes outside this transaction, while new hooks may only request
+        // positive HP in onBeforeFaint.
+        if attr == "alive" && before <= 0 && after > 0 && self.active_faint_event.is_some() {
+            return 0;
+        }
+        let mut committed_faint = None;
+        if self.initialized && attr == "alive" && before > 0 && after <= 0 {
+            let hp_event = self.hp_faint_context.clone().filter(|ev| ev.target_pid == pid);
+            let ev = hp_event.clone().unwrap_or_else(|| {
+                let hp = self.pet(pid).map(|p| p.hp).unwrap_or(0);
+                self.make_faint_event(pid, hp, hp)
+            });
+            // HP-lethal writes already fired the pre-hook; direct alive=0 can rescue too.
+            if hp_event.is_none() {
+                if let Some(revive_hp) = self.fire_before_faint(&ev) {
+                    self.change_pet_state(pid, "hp", "set", revive_hp as f64, 0);
+                    return 0;
+                }
+            }
+            if self.pet(pid).map(|p| p.alive > 0).unwrap_or(false) { committed_faint = Some(ev); }
+            else { return 0; }
+        }
         self.set_pet_state_field(pid, attr, after);
         self.invalidate_attr_cache();
 
@@ -2614,6 +2661,12 @@ impl BattleEngine {
             }
         }
 
+        if let Some(ev) = committed_faint {
+            self.deferred_end_pid = Some(pid);
+            self.fire_faint(&ev);
+        }
+        let prev_hp_faint = self.hp_faint_context.take();
+        self.hp_faint_context = hp_faint;
         if after != before && !self.is_game_ended() {
             let after_cands = self.collect_state_change_candidates(pid, attr, op, "after");
             for cand in after_cands {
@@ -2624,6 +2677,13 @@ impl BattleEngine {
                     && cand.block.source_kind == SourceKind::System
                     && cand.block.source_id == 203
                 {
+                    continue;
+                }
+                if self.faint_transaction_depth > 0
+                    && cand.block.source_kind == SourceKind::System
+                    && cand.block.source_id == 203
+                {
+                    self.deferred_end_pid = Some(pid);
                     continue;
                 }
                 if !self.is_candidate_still_valid(&cand) {
@@ -2642,7 +2702,124 @@ impl BattleEngine {
             }
         }
 
+        self.hp_faint_context = prev_hp_faint;
         after - before
+    }
+
+    fn make_faint_event(&self, pid: i32, hp_before: i32, after: i32) -> EventFaintData {
+        let source = self.current_executing_source.as_ref().or_else(|| self.arena.source_stack.last());
+        let actual_damage = source.is_some_and(|s| s.kind == SourceKind::System && s.id == 301);
+        let dmg = self.current_damage_ctx.as_ref().filter(|d| actual_damage && d.target_pid == pid);
+        let source_pid = dmg.map(|d| d.source_pid).or_else(|| source.map(|s| {
+            if s.kind == SourceKind::Buff {
+                self.pet(s.pid).and_then(|p| p.buffs.iter().find(|b| b.id == s.id && !b.removed))
+                    .map(|b| b.source_pid).unwrap_or(0)
+            } else { s.pid }
+        })).unwrap_or(0);
+        let source_skill = source.filter(|s| s.kind == SourceKind::Skill && s.pid == source_pid)
+            .or_else(|| self.arena.source_stack.iter().rev().find(|s| s.kind == SourceKind::Skill && s.pid == source_pid));
+        let skill_id = dmg.map(|d| d.source_skill_id).unwrap_or_else(|| source_skill.map(|s| s.id).unwrap_or(0));
+        EventFaintData {
+            source_pid, target_pid: pid, skill_id,
+            source_buff_id: dmg.map(|d| d.source_buff_id).or_else(|| source.filter(|s| s.kind == SourceKind::Buff).map(|s| s.id)).unwrap_or(0),
+            channel: dmg.map(|d| d.channel.clone()).unwrap_or_else(|| "direct".to_string()),
+            damage: hp_before.saturating_sub(after).max(0),
+            hp_before, hp_loss: hp_before.max(0).saturating_sub(after.max(0)).max(0),
+            critical: dmg.map(|d| d.critical).unwrap_or(0),
+            round: self.arena.round, turn: self.arena.turn,
+        }
+    }
+
+    // Existing system:203 is still the winner rule, but is run only after the
+    // root damage/HP transaction (including nested death/reflect/split work).
+    fn finish_faint_transaction(&mut self) {
+        self.faint_transaction_depth -= 1;
+        if self.faint_transaction_depth > 0 { return; }
+        if let Some(pid) = self.deferred_end_pid.take() {
+            let candidates = self.collect_state_change_candidates(pid, "alive", "set", "after");
+            for cand in candidates.into_iter().filter(|c| c.block.source_kind == SourceKind::System && c.block.source_id == 203) {
+                self.run_candidate(&cand, None, None, None, Some(EventStateChangeData { before: 1, side_effect: 0 }), None, false, None);
+            }
+        }
+    }
+
+    fn collect_faint_candidates(&self, hook: &str, ev: &EventFaintData) -> Vec<Candidate> {
+        let victim = ev.target_pid;
+        let source = if ev.source_pid > 0 && self.pet(ev.source_pid).is_some() { Some(ev.source_pid) } else { None };
+        let mut out = Vec::new();
+        for (owner, other, target) in [(Some(victim), source.filter(|&p| p != victim).or_else(|| self.opponent_pid(victim)), "self"),
+                                      (source.filter(|&p| p != victim), Some(victim), "oppo")] {
+            let Some(owner) = owner else { continue; };
+            for entry in self.collect_pet_owned_sources(owner) {
+                for b in &entry.src.blocks {
+                    if b.hook == hook && b.args.target == target {
+                        out.push(Candidate { block: Arc::clone(b), owner_pid: Some(owner), self_pid: Some(owner),
+                            oppo_pid: other, skill_id: None, buff_ctx: entry.buff_ctx.clone(),
+                            instance_key: format!("{}:{}:{}:{}", entry.kind.as_str(), owner, entry.instance_id, b.id),
+                            source_obj: entry.source_obj.clone() });
+                    }
+                }
+            }
+        }
+        if let Some(owner) = source.filter(|&p| p != victim) {
+            if let Some(src) = self.compiled.get_source(SourceKind::Skill, ev.skill_id) {
+                for b in &src.blocks {
+                    if b.hook == hook && b.args.target == "this" {
+                        out.push(Candidate { block: Arc::clone(b), owner_pid: Some(owner), self_pid: Some(owner),
+                            oppo_pid: Some(victim), skill_id: Some(ev.skill_id), buff_ctx: None,
+                            instance_key: format!("skill:{}:{}:{}", owner, ev.skill_id, b.id),
+                            source_obj: EffectSource { kind: SourceKind::Skill, id: ev.skill_id, pid: owner } });
+                    }
+                }
+            }
+        }
+        for b in self.collect_system_blocks(hook, |_| true) {
+            out.push(self.make_system_candidate(b, Some(victim), source));
+        }
+        out
+    }
+
+    pub fn request_faint_revival(&mut self, pid: i32, hp: f64) {
+        if self.is_read_only() { self.mark_read_only_abort(); return; }
+        let allowed = self.faint_revival.is_some_and(|(p, cur)| p == pid && cur <= 0)
+            && self.current_executing_source.is_some()
+            && self.active_faint_event.as_ref().is_some_and(|ev| ev.target_pid == pid);
+        if allowed {
+            let max_hp = self.pet(pid).map(|p| p.mhp).unwrap_or(0);
+            let hp = (hp.floor() as i32).clamp(0, max_hp.max(0));
+            if hp > 0 { self.faint_revival = Some((pid, hp)); }
+        }
+    }
+
+    pub fn faint_revival_hp(&self, pid: i32) -> i32 {
+        self.faint_revival.filter(|(p, _)| *p == pid).map(|(_, hp)| hp).unwrap_or(0)
+    }
+
+    fn fire_before_faint(&mut self, ev: &EventFaintData) -> Option<i32> {
+        if !self.pre_faint_pids.insert(ev.target_pid) { return None; }
+        let prev_event = self.active_faint_event.replace(ev.clone());
+        let prev_rescue = self.faint_revival.replace((ev.target_pid, 0));
+        for cand in self.collect_faint_candidates("onBeforeFaint", ev) {
+            if !self.is_candidate_still_valid(&cand) { continue; }
+            self.run_candidate(&cand, None, None, None, None, None, false, None);
+            if self.faint_revival_hp(ev.target_pid) > 0 { break; }
+        }
+        let hp = self.faint_revival_hp(ev.target_pid);
+        self.faint_revival = prev_rescue;
+        self.active_faint_event = prev_event;
+        self.pre_faint_pids.remove(&ev.target_pid);
+        (hp > 0).then_some(hp)
+    }
+
+    fn fire_faint(&mut self, ev: &EventFaintData) {
+        let prev_event = self.active_faint_event.replace(ev.clone());
+        let prev_rescue = self.faint_revival.take();
+        for cand in self.collect_faint_candidates("onFaint", ev) {
+            if !self.is_candidate_still_valid(&cand) { continue; }
+            self.run_candidate(&cand, None, None, None, None, None, false, None);
+        }
+        self.faint_revival = prev_rescue;
+        self.active_faint_event = prev_event;
     }
 
     // =========================================================================
@@ -3842,8 +4019,17 @@ impl BattleEngine {
             }
         };
 
+        // Record causal skill identity at queue insertion; reflection and passive
+        // effects must never borrow the current actor's skill merely by timing.
+        let src = self.current_executing_source.as_ref();
+        let source_skill_id = if let Some(s) = src.filter(|s| s.kind == SourceKind::Skill && Some(s.pid) == source_pid) {
+            s.id
+        } else if channel == "attack" || (src.is_none() && matches!(channel, "fixed" | "percent" | "pure")) {
+            self.active_skill_for_action.as_ref().filter(|a| Some(a.pid) == source_pid).map(|a| a.skill_id).unwrap_or(0)
+        } else { 0 };
         let item = DamageItem {
             source_pid: source_pid.unwrap_or(0),
+            source_skill_id,
             target_pid: tgt_pid,
             source_buff_id,
             source_label: damage_source_label,
@@ -3862,6 +4048,7 @@ impl BattleEngine {
             self.arena.source_stack.push(src.clone());
         }
 
+        self.faint_transaction_depth += 1;
         let actual_lost = self.settle_single_damage(item);
 
         if !self.draining_damage_queue && !self.damage_queue.is_empty() {
@@ -3879,6 +4066,7 @@ impl BattleEngine {
         if pushed.is_some() {
             self.arena.source_stack.pop();
         }
+        self.finish_faint_transaction();
         actual_lost
     }
 
@@ -3915,6 +4103,7 @@ impl BattleEngine {
         if self.current_damage_ctx.is_some() {
             self.damage_queue.push_back(DamageItem {
                 source_pid: self_pid.unwrap_or(0),
+                source_skill_id: 0,
                 target_pid: tgt_pid,
                 source_buff_id: src_buff_id,
                 source_label: src_label,
@@ -3965,6 +4154,7 @@ impl BattleEngine {
         let base = amount.max(0.0);
         self.damage_queue.push_back(DamageItem {
             source_pid: cur.source_pid,
+            source_skill_id: cur.source_skill_id,
             target_pid: tgt,
             source_buff_id: cur.source_buff_id,
             source_label: src_label,
@@ -5672,6 +5862,7 @@ impl BattleEngine {
             event_buff,
             event_damage,
             event_state_change,
+            event_faint: if matches!(cand.block.hook.as_str(), "onBeforeFaint" | "onFaint") { self.active_faint_event.clone() } else { None },
             event_pet_change,
             has_action_event,
             source_obj: cand.source_obj.clone(),
@@ -5945,7 +6136,8 @@ impl BattleEngine {
                 }
             }
             "end" => {
-                if self.arena.end == 0 {
+                // Faint callbacks cannot preempt the deferred winner rule.
+                if self.arena.end == 0 && self.active_faint_event.is_none() {
                     self.arena.end = iv;
                 }
             }

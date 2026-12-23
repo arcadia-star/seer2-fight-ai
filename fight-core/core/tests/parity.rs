@@ -25,9 +25,9 @@ fn load_real_workspace() -> (Arc<DslConfigStore>, Arc<CompiledWorkspace>) {
 fn compiles_all_real_demo_json_and_runs_core_scenarios() {
     let (store, compiled) = load_real_workspace();
     assert!(compiled.total_blocks > 1900, "blocks={}", compiled.total_blocks);
-    assert_eq!(compiled.extended_functions.len(), 21);
-    assert_eq!(compiled.skills.len(), 1063);
-    assert_eq!(compiled.buffs.len(), 228);
+    assert_eq!(compiled.extended_functions.len(), 23);
+    assert_eq!(compiled.skills.len(), 3327);
+    assert_eq!(compiled.buffs.len(), 289);
     assert_eq!(compiled.systems.len(), 22);
 
     // 1. Deterministic match + replay

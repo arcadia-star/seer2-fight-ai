@@ -274,6 +274,7 @@ pub struct ActiveSkillAction {
 #[derive(Debug, Clone)]
 pub struct DamageItem {
     pub source_pid: i32,
+    pub source_skill_id: i32,
     pub target_pid: i32,
     pub source_buff_id: i32,
     pub source_label: String,
@@ -331,6 +332,21 @@ pub struct EventDamageData {
     pub damage: i32,
 }
 
+/// Causal snapshot of a pending or committed faint.
+#[derive(Debug, Clone)]
+pub struct EventFaintData {
+    pub source_pid: i32,
+    pub target_pid: i32,
+    pub skill_id: i32,
+    pub source_buff_id: i32,
+    pub channel: String,
+    pub damage: i32,
+    pub hp_before: i32,
+    pub hp_loss: i32,
+    pub critical: i32,
+    pub round: i32,
+    pub turn: i32,
+}
 #[derive(Debug, Clone)]
 pub struct EventStateChangeData {
     pub before: i32,
@@ -533,6 +549,7 @@ pub struct BlockEnv {
     pub event_buff: Option<EventBuffData>,
     pub event_damage: Option<EventDamageData>,
     pub event_state_change: Option<EventStateChangeData>,
+    pub event_faint: Option<EventFaintData>,
     pub event_pet_change: Option<EventPetChangeData>,
     pub has_action_event: bool,
     pub source_obj: EffectSource,
@@ -724,6 +741,7 @@ pub enum Value {
     EventBuff(EventBuffData),
     EventDamage(EventDamageData),
     EventStateChange(EventStateChangeData),
+    EventFaint(EventFaintData),
     EventPetChange(EventPetChangeData),
     CurrentAction,
     ActionEvent,
