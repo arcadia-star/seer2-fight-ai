@@ -13,8 +13,8 @@ const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/da
 const ws = createWorkspace(data);
 const definitions = ws.buffEffects;
 const buffs = ws.objects.filter(object => object.kind === 'buff');
-assert.equal(buffs.length,292);
-assert.equal(definitions.length,215);
+assert.equal(buffs.length,325);
+assert.equal(definitions.length,256);
 assert.ok(!definitions.some(effect=>/^【☀/.test(effect.name)));
 const deferredEffect=definitions.find(effect=>effect.key==='buff_not_implemented');
 assert.equal(deferredEffect.name,'暂未实现');
@@ -22,7 +22,7 @@ assert.equal(deferredEffect.group,'buff-empty-effect');
 assert.deepEqual(deferredEffect.blocks,[]);
 assert.deepEqual(buffs.filter(buff => buff.effects.some(item => item.effect === deferredEffect.key)), []);
 const domains=buffs.filter(buff=>buff.name.includes('领域'));
-assert.equal(domains.length,37);
+assert.equal(domains.length,42);
 assert.ok(!definitions.some(effect=>effect.key==='special_yite_domain'));
 assert.ok(!definitions.some(effect=>effect.key.startsWith('buff_field_')));
 const singleEffectDomains=new Map([

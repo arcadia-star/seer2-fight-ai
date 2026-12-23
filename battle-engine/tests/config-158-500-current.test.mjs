@@ -47,3 +47,17 @@ assert.equal(e.getActivePet(1).buffs.find(b=>b.id===3342).count,1,'current previ
 e.debugSetAnger(p.pid,100);e.submitRoundActions({type:'skill',skillId:11653},{type:'pass'});
 assert.ok(!e.getActivePet(1).buffs.some(b=>b.id===3342&&b.count>0),'actual resolution consumes one resource');
 console.log('✓ 当前上游兼容词条：单move实际伤害吸血、连击预测范围、读预览不扣除与实际消耗');
+// Actual current onTurnStart after cost, no old eventMove or separate damage API.
+// Deterministic hit fixture changes only in-memory accuracy, not shipped metadata.
+const snapStatic=structuredClone(s);
+for(const id of [11997,12577,12766,13020,13025])snapStatic.skills.find(x=>x.id===id).accuracy=100;
+const snap=loadWasmWorkspace(d,snapStatic);
+const makeSnap=ids=>new BattleEngine({configStore:snap.configStore,compiled:snap.compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:30,mhp:10000,hp:10000,skillIds:ids,emblems:[],featureId:0}]},rightTeam:{pets:[{monsterId:6,level:30,mhp:10000,hp:10000,skillIds:[10001],emblems:[],featureId:0}]}});
+e=makeSnap([11997,12577,12766]);p=e.getActivePet(1);let q=e.getActivePet(2);
+const castSnap=(id,a=100)=>{e.debugSetAnger(p.pid,a);return e.submitRoundActions({type:'skill',skillId:id},{type:'pass'});};
+e.debugSetHp(p.pid,1000);e.debugSetHp(q.pid,1000);
+let ss=castSnap(11997);assert.equal(e.getActivePet(1).spdStage,1);assert.deepEqual(ss.teams[0].active.skills[0].vars,{selfHp:1000,targetHp:1000});
+e.debugSetHp(q.pid,1005);ss=castSnap(12577);assert.equal(e.getActivePet(1).spdStage,2);assert.equal(ss.teams[0].active.skills[1].vars.targetHp,1005);
+e=makeSnap([13020,13025]);p=e.getActivePet(1);ss=castSnap(13025,30);assert.equal(e.getActivePet(1).spdStage,1);assert.equal(ss.teams[0].active.skills[1].vars.rage,5);
+castSnap(13025,32);assert.equal(e.getActivePet(1).spdStage,1);
+console.log('✓ 当前onTurnStart真实HP/怒气快照和严格尾数，怒气先扣费后采集');

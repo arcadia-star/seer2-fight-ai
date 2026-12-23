@@ -359,7 +359,7 @@ for (const [key, name] of [
 const clearWeakness = skillEffects.find(effect => effect.key === 'clear_self_debuffs');
 const clearWeaknessRow = effectOutcomeRows(skillEffects).find(row => row.group === effectOutcomeKey(clearWeakness));
 const clearWeaknessCard = effectOutcomeCard(clearWeaknessRow, { selectedKey: clearWeakness.key, onSelect: () => {} });
-assert.deepEqual([...clearWeaknessCard.querySelectorAll('.effect-condition-label')].map(label => label.textContent), ['无额外条件', '自身具有X印记', '天气环境为X']);
+assert.deepEqual([...clearWeaknessCard.querySelectorAll('.effect-condition-label')].map(label => label.textContent), ['无额外条件', '自身具有X印记', '天气环境为X', '本轮次造成伤害小于A点']);
 for (const [key, name, params] of [
   ['change_weather', '使环境变为N天气', [['N', 'weather']]],
   ['chance_weather_otherwise', '使环境变为NM天气之一', [['N', 'weather'], ['M', 'weather']]],
@@ -375,7 +375,7 @@ for (const [key, name, params] of [
 const damageRows = effectOutcomeRows(skillEffects);
 for (const [name, keys] of [
   ['造成伤害增加N%', ['damage_pct_up', 'oppo_hp_lt_ratio_damage_pct_up', 'acting_last_damage_pct_up', 'acting_first_damage_pct_up',
-    'self_has_buff_damage_pct_up', 'chance_damage_pct_up', 'consecutive_hit_damage', 'last_damage_gt_150_damage_pct_up', 'cfg500_oppo_buff_present_damage_pct_up', 'cfg500_self_atk_gt_oppo_damage_pct_up', 'cfg500_self_def_gt_oppo_damage_pct_up', 'cfg500_v5_v8_oppo_weak_pct_damage', 'cfg500_v5_v9_water2_pct']],
+    'self_has_buff_damage_pct_up', 'chance_damage_pct_up', 'consecutive_hit_damage', 'last_damage_gt_150_damage_pct_up', 'cfg500_oppo_buff_present_damage_pct_up', 'cfg500_self_atk_gt_oppo_damage_pct_up', 'cfg500_self_def_gt_oppo_damage_pct_up', 'cfg500_v5_v8_oppo_weak_pct_damage', 'cfg500_v5_v9_water2_pct', 'cfg500_v5_v9_ice_ring_extra_pct']],
   ['造成伤害减少N%', ['self_has_buff_damage_pct_down', 'consume_self_buff_value_fail_damage_down', 'consecutive_hit_side_effect_damage_down']],
   ['造成伤害不低于N点', ['damage_minimum', 'self_has_buff_damage_minimum', 'cfg500_last_act_damage_minimum', 'cfg500_self_hp_gt_oppo_damage_minimum', 'cfg500_self_weight_gt_oppo_damage_minimum', 'cfg500_v5_v8_attack_weak_min', 'cfg500_v5_v8_character_min_hurt', 'cfg500_v5_v9_water1_min']],
 ]) {
@@ -412,10 +412,10 @@ const healBase = skillEffects.find(effect => effect.key === 'damage_hp_restore_r
 assert.equal(healBase.name, '恢复造成伤害N/M体力');
 const healRow = effectOutcomeRows(skillEffects).find(row => row.group === effectOutcomeKey(healBase));
 assert.deepEqual(healRow.variants.map(effect => effect.key),
-  ['damage_hp_restore_ratio', 'opponent_has_buff_damage_hp_restore_ratio', 'combo_3_damage_hp_restore_ratio', 'self_has_buff_damage_hp_restore_ratio']);
+  ['damage_hp_restore_ratio', 'opponent_has_buff_damage_hp_restore_ratio', 'combo_3_damage_hp_restore_ratio', 'self_has_buff_damage_hp_restore_ratio', 'cfg500_self_hp_lt_oppo_damage_hp_restore_ratio', 'cfg500_weather_match_damage_hp_restore_ratio']);
 const healCard = effectOutcomeCard(healRow, { selectedKey: healBase.key, onSelect: () => {} });
 assert.deepEqual([...healCard.querySelectorAll('.effect-condition-label')].map(label => label.textContent),
-  ['无额外条件', '对手具有X印记', '本轮次连击A次', '自身具有X印记']);
+  ['无额外条件', '对手具有X印记', '本轮次连击A次', '自身具有X印记', '自身体力小于对手', '天气环境为X']);
 for (const [key, conditions] of [
   ['opponent_has_buff_chance_buff_apply_opponent', ['对手具有X印记', '概率R%']],
   ['oppo_hp_lt_ratio_chance_buff_apply_opponent', ['对手体力小于A/B', '概率R%']],
