@@ -13,8 +13,8 @@ const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/da
 const ws = createWorkspace(data);
 const definitions = ws.buffEffects;
 const buffs = ws.objects.filter(object => object.kind === 'buff');
-assert.equal(buffs.length,245);
-assert.equal(definitions.length,187);
+assert.equal(buffs.length,373);
+assert.equal(definitions.length,291);
 assert.ok(!definitions.some(effect=>/^【☀/.test(effect.name)));
 const deferredEffect=definitions.find(effect=>effect.key==='buff_not_implemented');
 assert.equal(deferredEffect.name,'暂未实现');
@@ -22,10 +22,12 @@ assert.equal(deferredEffect.group,'buff-empty-effect');
 assert.deepEqual(deferredEffect.blocks,[]);
 assert.deepEqual(buffs.filter(buff => buff.effects.some(item => item.effect === deferredEffect.key)), []);
 const domains=buffs.filter(buff=>buff.name.includes('领域'));
-assert.equal(domains.length,35);
+assert.equal(domains.length,43);
 assert.ok(!definitions.some(effect=>effect.key==='special_yite_domain'));
 assert.ok(!definitions.some(effect=>effect.key.startsWith('buff_field_')));
 const singleEffectDomains=new Map([
+  [3415,{effect:"cfg500_v22_zodiac_domain",args:{N:"15"}}],
+  [3518,{effect:"cfg500_v25_domain_low_hp_rage",args:{}}],
   [3220,{effect:'buff_evasion_up_value',args:{}}],
   [3221,{effect:'buff_evasion_up_value',args:{}}],
   [3226,{effect:'buff_bonus_damage',args:{N:'20'}}],
@@ -933,8 +935,8 @@ search.value='buff_marker_only';search.dispatchEvent(new window.Event('input',{b
 const row=view().querySelector('[data-effect-key="buff_marker_only"]');assert.ok(row);
 assert.equal(row.closest('.effect-outcome-card').querySelector('.effect-outcome-name').textContent,'空白标记');
 assert.equal(view().querySelector('[data-effect-group-header="buff-empty-effect"]').firstElementChild.textContent,'空效果');
-assert.equal(row.querySelector('.effect-reference-count').textContent,'21');
-assert.equal(buffs.filter(buff=>buff.effects.some(ref=>ref.effect==='buff_marker_only')).length,21);
+assert.equal(row.querySelector('.effect-reference-count').textContent,'27');
+assert.equal(buffs.filter(buff=>buff.effects.some(ref=>ref.effect==='buff_marker_only')).length,27);
 search.value='buff_random_priority';search.dispatchEvent(new window.Event('input',{bubbles:true}));
 const priorityRow=view().querySelector('[data-effect-key="buff_random_priority"]');
 assert.equal(priorityRow.closest('.effect-outcome-card').querySelector('.effect-outcome-name').textContent,'随机先制加N');

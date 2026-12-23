@@ -98,6 +98,7 @@ const EFFECT_GROUPS = {
     { value: 'damage-attribute', label: '伤害属性' },
     { value: 'state-change-attribute', label: '状态变更' },
     { value: 'pet-attribute', label: '精灵属性' },
+    { value: 'round-start', label: '回合开始' },
     { value: 'round-end', label: '回合结束' },
     { value: 'emblem-empty-effect', label: '空效果' },
   ],

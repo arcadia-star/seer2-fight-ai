@@ -7,6 +7,6 @@
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
     "dev": "node server/server.mjs",
-    "test": "node tests/engine.test.mjs"
+    "test": "node tests/engine.test.mjs && node tests/config-158-500-current.test.mjs && node tests/legacy-potential.test.mjs && node tests/shared-shadow-current.test.mjs"
   }
 }

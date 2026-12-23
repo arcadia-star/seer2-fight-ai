@@ -269,10 +269,16 @@ assert.deepEqual(new Set(labels('eventBuff.', 'onBuffChange')), new Set(['id', '
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: { target: 'selfTeam', attr: 'atk', phase: 'modify' }, code: 'if (eventTarget.pid != self.pid) { changeAttr(add, 40); }' })), [], 'selfTeam + eventTarget valid in onPetAttr');
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetChange', args: { target: 'oppoTeam', when: 'out', reason: 'faint' }, code: 'self.attachBuff(buff:03001, count = 1);' })), [], 'oppoTeam valid in onPetChange');
 assert.ok(validateBlock(ws, null, createBlock({ hook: 'onGameStart', args: {}, code: 'const p = eventTarget.pid;' })).some(i => i.severity === 'error'), 'eventTarget blocked in non-targeted onGameStart');
-// system:401 deducts anger on switch out
+// Current system:401 transfers the surviving 80% to the next pet and clears departing rage.
 sysContext.self.anger = 35;
+sysContext.eventPetChange = { next: { anger: 10 }, reason: 'switch' };
 runSystem('system:401');
-assert.equal(sysContext.self.anger, 0, 'system:401 deducts anger on switch out');
+assert.equal(sysContext.self.anger, 0, 'system:401 clears anger on switch out');
+assert.equal(sysContext.eventPetChange.next.anger, 38, 'next pet inherits 80% of 35 rage');
+sysContext.self.anger = 35;
+sysContext.eventPetChange = { next: null, reason: 'faint' };
+runSystem('system:401');
+assert.equal(sysContext.self.anger, 0, 'no replacement still clears departing rage');
 // system:302 ignores non-damage HP loss, grants floor-compatible ratio for damage HP loss, and clamps overkill negative HP to 0
 sysContext.self.hp = 50; sysContext.eventStateChange.before = 100; sysContext.self.anger = 0;
 runSystem('system:302');
