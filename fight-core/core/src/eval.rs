@@ -1116,6 +1116,8 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             _ => Value::Null,
         },
         Value::HurtRecord(r) => match prop {
+            "round" => Value::Num(r.round as f64),
+            "turn" => Value::Num(r.turn as f64),
             "targetPid" => Value::Num(r.target_pid as f64),
             "sourcePid" => Value::Num(r.source_pid as f64),
             "sourceBuffId" => {

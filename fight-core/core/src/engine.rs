@@ -4425,6 +4425,8 @@ impl BattleEngine {
 
                 // Always finalize damage record (even if fatal hit set arena.end != 0)
                 self.arena.event_records.push(HurtRecord {
+                    round: self.arena.round,
+                    turn: self.arena.turn,
                     target_pid: item.target_pid,
                     source_pid: item.source_pid,
                     source_buff_id: item.source_buff_id,

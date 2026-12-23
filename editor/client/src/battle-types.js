@@ -68,7 +68,7 @@ export const ARENA_FIELDS = [
   { key: 'appearedRecords', description: '出场记录，按出场顺序保存', type: 'AppearedRecord[]' },
   { key: 'currentTurnRecord', description: '当前轮次的行动记录，尚无记录时为 null', type: 'CurrentTurnRecord', nullable: true },
   { key: 'turnRecords', description: '行动记录，按 round、turn 严格递增', type: 'TurnRecord[]' },
-  { key: 'eventRecords', description: '结算事件记录；any 暂代其他事件类型', type: '(HurtEvent | any)[]' },
+  { key: 'eventRecords', description: '结算事件记录；伤害记录含只读 round 与 turn，any 暂代其他事件类型', type: '(HurtEvent | any)[]' },
   { key: 'sourceStack', description: '当前触发链的效果来源栈（栈顶为直接触发本次事件的来源）', type: 'EffectSource[]' },
   { key: 'weatherId', description: '当前天气 ID，只支持 = 赋值；weather:20001 表示数字 20001', type: 'number',
     operators: ['='], allowed: [GAME_START_HOOK, SKILL_DEFAULT_HOOK, PET_CHANGE_HOOK] },

@@ -215,6 +215,8 @@ pub struct TurnRecord {
 
 #[derive(Debug, Clone)]
 pub struct HurtRecord {
+    pub round: i32,
+    pub turn: i32,
     pub target_pid: i32,
     pub source_pid: i32,
     pub source_buff_id: i32,
