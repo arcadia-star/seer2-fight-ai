@@ -24892,6 +24892,641 @@
       "conditions": [
         "自身印记上限A个"
       ]
+    },
+    {
+      "key": "cfg500_v5_v10_dark_spf_down",
+      "name": "弱化对手特防N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(oppo.consumeBuff($X,count=$A)>0){oppo.spfStage-=$N;}"
+        }
+      ],
+      "conditions": [
+        "消耗对手X印记A个"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_dark_power",
+      "name": "威力增加N点",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power"
+          },
+          "code": "changeAttr(add, lazy=()=>{const n=oppo.consumeBuff($X,count=$A);return n>0?{ok:true,value:$N}:{ok:false};});"
+        }
+      ],
+      "conditions": [
+        "消耗对手X印记A个"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_dark_critical",
+      "name": "必定暴击",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "critical"
+          },
+          "code": "changeAttr(add, lazy=()=>{const n=oppo.consumeBuff($X,count=$A);return n>0?{ok:true,value:1}:{ok:false};});"
+        }
+      ],
+      "conditions": [
+        "消耗对手X印记A个"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_storage_combo",
+      "name": "每个印记连击数增加N次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(add, value=()=>(self.hasBuff($X)?self.buff($X).count:0)*$N);"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_bee_needle_status",
+      "name": "使对手获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "R",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.consumeBuff($X,count=$A)>0||rand100($R)){oppo.attachBuff($N);}"
+        }
+      ],
+      "conditions": [
+        "消耗自身X印记A个必定生效",
+        "概率R%"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_bee_needle_speed",
+      "name": "弱化对手速度N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "R",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.consumeBuff($X,count=$A)>0||rand100($R)){oppo.spdStage-=$N;}"
+        }
+      ],
+      "conditions": [
+        "消耗自身X印记A个必定生效",
+        "概率R%"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_atk_other_random_stage",
+      "name": "强化自身物攻N级并随机强化其他一项能力M级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.atkStage+=$N;let j=randRange(1,4);if(j==1){self.defStage+=$M;}if(j==2){self.spkStage+=$M;}if(j==3){self.spfStage+=$M;}if(j==4){self.spdStage+=$M;}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_atk_exceed_fixed",
+      "name": "附加物攻超出阈值的固伤",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "fixed",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(add, value=()=>max(self.atk-$A,0));"
+        }
+      ],
+      "conditions": [
+        "物攻阈值A点"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_bloom_damage",
+      "name": "每层印记附加N点伤害",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(add, value=()=>(self.hasBuff($X)?self.buff($X).count:0)*$N);"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_bloom_combo",
+      "name": "每层印记连击数增加N次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(add, value=()=>(self.hasBuff($X)?self.buff($X).count:0)*$N);"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_bloom_heal",
+      "name": "每层印记恢复自身N点体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.hp+=(self.hasBuff($X)?self.buff($X).count:0)*$N;"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_weight_heal",
+      "name": "恢复自身最大体力N%并使自身获得M印记L层",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.hp+=self.mhp*$N/100;self.attachBuff($M,count=$L);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_water_blue_damage",
+      "name": "附加N点伤害",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(add, lazy=()=>{const n=self.consumeBuff($X,count=$A);return n>0?{ok:true,value:$N}:{ok:false};});"
+        }
+      ],
+      "conditions": [
+        "消耗自身X印记A个"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_water_red_damage",
+      "name": "附加N点伤害",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(add, lazy=()=>{const n=self.consumeBuff($X,count=$A);return n>0?{ok:true,value:$N}:{ok:false};});"
+        }
+      ],
+      "conditions": [
+        "消耗自身X印记A个"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_water_blue_heal",
+      "name": "恢复自身最大体力N%",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.consumeBuff($X,count=$A)>0){self.hp+=self.mhp*$N/100;}"
+        }
+      ],
+      "conditions": [
+        "消耗自身X印记A个"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_sky_power",
+      "name": "每层印记威力增加N点",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power"
+          },
+          "code": "changeAttr(add, value=()=>(self.hasBuff($X)?self.buff($X).count:0)*$N);"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_sky_rage",
+      "name": "每层印记恢复自身N点怒气",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.anger+=(self.hasBuff($X)?self.buff($X).count:0)*$N;"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_turn_order_mark",
+      "name": "使自身获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff($N);if(self.hasBuff($N)){self.buff($N).vars.after=hasActedThisRound(oppo.pid)?1:0;}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_turn_order_combo",
+      "name": "连击N次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(set, $N,condition=()=>self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_v10_turn_order_next_damage",
+      "name": "使自身获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){self.attachBuff($N);}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
     }
   ],
   "buffEffects": [
@@ -30268,6 +30903,237 @@
           "code": "const r=arena.currentTurnRecord;if(r!=null&&r.movePid==oppo.pid&&r.enemyPid==self.pid&&r.hit>0&&r.damage>0){self.removeBuff(buff.id);}"
         }
       ]
+    },
+    {
+      "key": "cfg500_v10_storage_cost",
+      "name": "每个印记减少特攻N点怒气消耗",
+      "group": "skill-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "anger"
+          },
+          "code": "changeAttr(sub,value=()=>buff.count*$N,condition=()=>eventSkill.category==skillCategory:2);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_def_count",
+      "name": "每层自身物防值增加N点",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "def"
+          },
+          "code": "changeAttr(add,value=()=>buff.count*$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_spk_count",
+      "name": "每层自身特攻值增加N点",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spk"
+          },
+          "code": "changeAttr(add,value=()=>buff.count*$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_atk_count",
+      "name": "每层自身物攻值增加N点",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "atk"
+          },
+          "code": "changeAttr(add,value=()=>buff.count*$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_spf_count",
+      "name": "每层自身特防值增加N点",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spf"
+          },
+          "code": "changeAttr(add,value=()=>buff.count*$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_evasion_count",
+      "name": "每层自身闪避率提高N%",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "evasionRate"
+          },
+          "code": "changeAttr(add,value=()=>buff.count*$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_crit_received_clear",
+      "name": "受到暴击时消失",
+      "group": "skill-default",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "oppo",
+            "when": "critical"
+          },
+          "code": "const r=arena.currentTurnRecord;if(r!=null&&r.enemyPid==self.pid&&r.critical>0){self.removeBuff(buff.id);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_dark_accuracy_count",
+      "name": "每层自身命中率减少N%",
+      "group": "skill-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "accuracyRate"
+          },
+          "code": "changeAttr(sub,value=()=>buff.count*$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_next_round_after_priority",
+      "name": "施加时后出手，则下回合先制+N",
+      "group": "skill-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "priority"
+          },
+          "code": "changeAttr(add,$N,condition=()=>buff.round==1&&buff.vars.after==1);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_next_damage_mult",
+      "name": "下次造成的攻击伤害N倍",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(mul,$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v10_next_damage_consume",
+      "name": "实际造成攻击伤害后消失",
+      "group": "skill-default",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onTurnEnd",
+          "args": {
+            "target": "self"
+          },
+          "code": "const r=arena.currentTurnRecord;if(r!=null&&r.movePid==self.pid&&r.hit>0&&r.damage>0&&isAttackCategory(r.category)){self.removeBuff(buff.id);}"
+        }
+      ]
     }
   ],
   "emblemEffects": [
@@ -32881,6 +33747,112 @@
       ],
       "conditions": [
         "具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_emblem_v10_dark_extra_accuracy_down",
+      "name": "技能accuracyRate变化N",
+      "group": "skill-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "oppo",
+            "attr": "accuracyRate"
+          },
+          "code": "changeAttr(sub,value=()=>oppo.hasBuff($X)?oppo.buff($X).count*$N:0);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_emblem_v10_pollen_skill_extra_miss",
+      "name": "使对手获得N印记M点",
+      "group": "skill-default",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "skill",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "hit"
+          },
+          "code": "if(currentAction.id==$X){oppo.attachBuff($N,value=$M,valueOp=add);}"
+        }
+      ],
+      "conditions": [
+        "使用X技能"
+      ]
+    },
+    {
+      "key": "cfg500_v5_emblem_v10_blue_consume",
+      "name": "恢复自身N点怒气",
+      "group": "buff-attribute-target",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "change",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "if(eventBuff.id==$X&&eventBuff.reason==\"consume\"&&eventBuff.beforeCount>eventBuff.count){self.anger+=$N;}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "end",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "if(eventBuff.id==$X&&eventBuff.reason==\"count\"){self.anger+=$N;}"
+        }
+      ],
+      "conditions": [
+        "消耗自身X印记"
       ]
     }
   ],
@@ -36984,6 +37956,160 @@
             "stage": "calculate"
           },
           "code": "changeAttr(subPct, $N, condition = () => self.hasBuff($X)&&self.buff($X).count>$A&&eventDamage.category==hurtCategory:1);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v10_storage_damage",
+      "name": "伤害变化N",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct, $N, condition = () => self.hasBuff($X));"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v10_pollen_round_loss",
+      "name": "使对手每回合失去N点体力",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.hasBuff($X)){oppo.hp-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v10_bee_initial",
+      "name": "使自身获得N印记M个",
+      "group": "pet-change",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onGameStart",
+          "args": {},
+          "code": "if(self.alive>0){self.attachBuff($N,count=$M);}"
+        }
+      ],
+      "conditions": [
+        "开局时"
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v10_earth_sand_category",
+      "name": "特攻或物攻无视Miss使自身获得对应N/M印记L层",
+      "group": "skill-default",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "any"
+          },
+          "code": "if(currentAction.category==skillCategory:2){self.attachBuff($N,count=$L);}else if(currentAction.category==skillCategory:1){self.attachBuff($M,count=$L);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v10_red_water_damage",
+      "name": "伤害变化N",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "petType",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct, $N, condition = () => self.hasBuff($X)&&!self.hasBuff($Y)&&currentAction.petType==$Z);"
         }
       ]
     }
@@ -55527,8 +56653,11 @@
       "tips": "使对手获得1层黑暗物质",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_opponent",
+          "args": {
+            "N": "buff:03167",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -55539,8 +56668,12 @@
       "tips": "消耗1层黑暗物质弱化对手特防1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_dark_spf_down",
+          "args": {
+            "X": "buff:03167",
+            "A": "1",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -55580,8 +56713,12 @@
       "tips": "消耗1层黑暗物质增加50点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_dark_power",
+          "args": {
+            "X": "buff:03167",
+            "A": "1",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -55624,8 +56761,11 @@
       "tips": "消耗2层黑暗物质必定暴击",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_dark_critical",
+          "args": {
+            "X": "buff:03167",
+            "A": "2"
+          }
         }
       ],
       "reviewed": false
@@ -56588,8 +57728,11 @@
       "tips": "使自身获得1个储备箱",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03187",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -56703,8 +57846,17 @@
       "tips": "连击2次 自身每个储备箱使连击数+1",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "multi_hit",
+          "args": {
+            "N": "2"
+          }
+        },
+        {
+          "effect": "cfg500_v5_v10_storage_combo",
+          "args": {
+            "X": "buff:03187",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -56760,8 +57912,11 @@
       "tips": "使自身获得2个储备箱",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03187",
+            "M": "2"
+          }
         }
       ],
       "reviewed": false
@@ -57536,8 +58691,10 @@
       "tips": "使自身获得花粉弥漫",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03200"
+          }
         }
       ],
       "reviewed": false
@@ -58728,8 +59885,13 @@
       "tips": "40%使对手中毒 消耗1根蜂皇针必定生效",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_bee_needle_status",
+          "args": {
+            "X": "buff:03215",
+            "A": "1",
+            "N": "buff:01003",
+            "R": "40"
+          }
         }
       ],
       "reviewed": false
@@ -58761,8 +59923,13 @@
       "tips": "40%使对手麻痹 消耗1根蜂皇针必定生效",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_bee_needle_status",
+          "args": {
+            "X": "buff:03215",
+            "A": "1",
+            "N": "buff:00004",
+            "R": "40"
+          }
         }
       ],
       "reviewed": false
@@ -58802,8 +59969,13 @@
       "tips": "40%弱化对手速度1级 消耗1根蜂皇针必定生效",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_bee_needle_speed",
+          "args": {
+            "X": "buff:03215",
+            "A": "1",
+            "N": "1",
+            "R": "40"
+          }
         }
       ],
       "reviewed": false
@@ -59693,8 +60865,22 @@
       "tips": "必中 使自身获得1层大地之佑 1层沙暴之力",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03261",
+            "M": "1"
+          }
+        },
+        {
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03262",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -60761,8 +61947,11 @@
       "tips": "使自身获得1层强攻",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03283",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -60803,8 +61992,11 @@
       "tips": "使自身获得1层强攻",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03283",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -60839,8 +62031,11 @@
       "tips": "使自身获得1层强攻",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03283",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -60869,8 +62064,11 @@
       "tips": "强化自身物攻1级及其他1项能力1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_atk_other_random_stage",
+          "args": {
+            "N": "1",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -60910,8 +62108,10 @@
       "tips": "附加自身物攻值＞589的伤害",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_atk_exceed_fixed",
+          "args": {
+            "A": "589"
+          }
         }
       ],
       "reviewed": false
@@ -63040,8 +64240,11 @@
       "tips": "使自身获得1层盛放",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03323",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -63052,8 +64255,11 @@
       "tips": "附加盛放值的伤害",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_bloom_damage",
+          "args": {
+            "X": "buff:03323",
+            "N": "35"
+          }
         }
       ],
       "reviewed": false
@@ -63078,8 +64284,11 @@
       "tips": "每层盛放使连击数+1",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_bloom_combo",
+          "args": {
+            "X": "buff:03323",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -63158,8 +64367,11 @@
       "tips": "恢复盛放值的体力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_bloom_heal",
+          "args": {
+            "X": "buff:03323",
+            "N": "35"
+          }
         }
       ],
       "reviewed": false
@@ -67758,8 +68970,11 @@
       "tips": "使自身获得1层体重增加",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03437",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -67923,8 +69138,12 @@
       "tips": "恢复自身最大体力的25%并获得3层体重增加",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_weight_heal",
+          "args": {
+            "N": "25",
+            "M": "buff:03437",
+            "L": "3"
+          }
         }
       ],
       "reviewed": false
@@ -67975,8 +69194,18 @@
       "tips": "使自身获得蓝色水球 红色水球",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03438",
+            "M": "1"
+          }
+        },
+        {
+          "effect": "buff_count_self",
+          "args": {
+            "N": "buff:03439",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -67987,8 +69216,12 @@
       "tips": "消耗1个蓝色水球增加40点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "consume_self_buff_count_power_up",
+          "args": {
+            "X": "buff:03439",
+            "A": "1",
+            "N": "40"
+          }
         }
       ],
       "reviewed": false
@@ -67999,8 +69232,12 @@
       "tips": "消耗2个蓝色水球附加40点伤害",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_water_blue_damage",
+          "args": {
+            "X": "buff:03439",
+            "A": "2",
+            "N": "40"
+          }
         }
       ],
       "reviewed": false
@@ -68023,8 +69260,12 @@
       "tips": "消耗1个红色水球威力2倍",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "consume_self_buff_count_power_multiplier",
+          "args": {
+            "X": "buff:03438",
+            "A": "1",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -68049,8 +69290,12 @@
       "tips": "消耗1个红色水球附加80点伤害",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_water_red_damage",
+          "args": {
+            "X": "buff:03438",
+            "A": "1",
+            "N": "80"
+          }
         }
       ],
       "reviewed": false
@@ -68113,8 +69358,12 @@
       "tips": "消耗1个红色水球先制+1",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "consume_self_buff_count_priority_up",
+          "args": {
+            "X": "buff:03438",
+            "A": "1",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -68125,8 +69374,12 @@
       "tips": "消耗1个蓝色水球恢复自身最大体力的16%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_water_blue_heal",
+          "args": {
+            "X": "buff:03439",
+            "A": "1",
+            "N": "16"
+          }
         }
       ],
       "reviewed": false
@@ -72714,8 +73967,11 @@
       "tips": "【实际效果】 使对手获得1层尘星 【设计效果】 使自身获得1层尘星 具有星宿领域时效果2倍",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_count_opponent",
+          "args": {
+            "N": "buff:03523",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -76865,8 +78121,10 @@
       "tips": "使自身获得变向",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_turn_order_mark",
+          "args": {
+            "N": "buff:03595"
+          }
         }
       ],
       "reviewed": false
@@ -76877,8 +78135,17 @@
       "tips": "连击3次 具有变向时连击4次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "multi_hit",
+          "args": {
+            "N": "3"
+          }
+        },
+        {
+          "effect": "cfg500_v5_v10_turn_order_combo",
+          "args": {
+            "N": "4",
+            "X": "buff:03595"
+          }
         }
       ],
       "reviewed": false
@@ -77043,8 +78310,11 @@
       "tips": "具有变向时使自身获得看穿",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_turn_order_next_damage",
+          "args": {
+            "N": "buff:03596",
+            "X": "buff:03595"
+          }
         }
       ],
       "reviewed": false
@@ -82020,8 +83290,11 @@
       "tips": "每层升空提高20点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_sky_power",
+          "args": {
+            "X": "buff:03678",
+            "N": "20"
+          }
         }
       ],
       "reviewed": false
@@ -82032,8 +83305,11 @@
       "tips": "每层升空恢复5点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_v10_sky_rage",
+          "args": {
+            "X": "buff:03678",
+            "N": "5"
+          }
         }
       ],
       "reviewed": false
@@ -89668,6 +90944,210 @@
           "args": {}
         }
       ]
+    },
+    {
+      "key": "buff:03187",
+      "name": "储备箱",
+      "tips": "每个减少5点特攻技能怒气消耗 最多3个",
+      "effects": [
+        {
+          "effect": "cfg500_v10_storage_cost",
+          "args": {
+            "N": "5"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03200",
+      "name": "花粉弥漫",
+      "tips": "每层受到伤害减少15% 自动叠加 最多3层",
+      "effects": [
+        {
+          "effect": "cfg500_v9_taken_pct_count",
+          "args": {
+            "N": "15"
+          }
+        },
+        {
+          "effect": "cfg500_v9_count_each_round",
+          "args": {
+            "N": "1"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03215",
+      "name": "蜂皇针",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "buff_marker_only",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "buff:03261",
+      "name": "大地之佑",
+      "tips": "每层增加25点物防值 最多3层",
+      "effects": [
+        {
+          "effect": "cfg500_v10_def_count",
+          "args": {
+            "N": "25"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03262",
+      "name": "沙暴之力",
+      "tips": "每层增加25点特攻值 最多3层",
+      "effects": [
+        {
+          "effect": "cfg500_v10_spk_count",
+          "args": {
+            "N": "25"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03283",
+      "name": "强攻",
+      "tips": "物攻值增加35点 最多3层",
+      "effects": [
+        {
+          "effect": "cfg500_v10_atk_count",
+          "args": {
+            "N": "35"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03323",
+      "name": "盛放",
+      "tips": "每层物防值增加35点 最多3层",
+      "effects": [
+        {
+          "effect": "cfg500_v10_def_count",
+          "args": {
+            "N": "35"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03437",
+      "name": "体重增加",
+      "tips": "使自身体重增加50KG 最多3次",
+      "effects": [
+        {
+          "effect": "buff_weight_up_layers",
+          "args": {
+            "A": "50",
+            "B": "3"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03523",
+      "name": "尘星",
+      "tips": "每层增加35点特防值 最多3层",
+      "effects": [
+        {
+          "effect": "cfg500_v10_spf_count",
+          "args": {
+            "N": "35"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03678",
+      "name": "升空",
+      "tips": "闪避率提高15% 最高4层 受到暴击后消失",
+      "effects": [
+        {
+          "effect": "cfg500_v10_evasion_count",
+          "args": {
+            "N": "15"
+          }
+        },
+        {
+          "effect": "cfg500_v10_crit_received_clear",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "buff:03167",
+      "name": "黑暗物质",
+      "tips": "每层降低自身5%命中率",
+      "effects": [
+        {
+          "effect": "cfg500_v10_dark_accuracy_count",
+          "args": {
+            "N": "5"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03438",
+      "name": "红色水球",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "buff_marker_only",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "buff:03439",
+      "name": "蓝色水球",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "buff_marker_only",
+          "args": {}
+        }
+      ]
+    },
+    {
+      "key": "buff:03595",
+      "name": "变向",
+      "tips": "若本回合后出手则下回合技能先制+1",
+      "effects": [
+        {
+          "effect": "cfg500_v10_next_round_after_priority",
+          "args": {
+            "N": "1"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03596",
+      "name": "看穿",
+      "tips": "下一次造成的伤害翻倍",
+      "effects": [
+        {
+          "effect": "cfg500_v10_next_damage_mult",
+          "args": {
+            "N": "2"
+          }
+        },
+        {
+          "effect": "cfg500_v10_next_damage_consume",
+          "args": {}
+        }
+      ]
     }
   ],
   "emblems": [
@@ -91055,8 +92535,11 @@
       "tips": "使黑暗物质效果2倍",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_emblem_v10_dark_extra_accuracy_down",
+          "args": {
+            "N": "5",
+            "X": "buff:03167"
+          }
         }
       ],
       "reviewed": false
@@ -91145,8 +92628,11 @@
       "tips": "使储备箱上限+1",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "emblem_self_buff_max_count_up",
+          "args": {
+            "N": "1",
+            "X": "buff:03187"
+          }
         }
       ],
       "reviewed": false
@@ -91183,8 +92669,12 @@
       "tips": "使荧光花粉额外使对手获得5点命中下降",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_emblem_v10_pollen_skill_extra_miss",
+          "args": {
+            "N": "buff:03013",
+            "M": "5",
+            "X": "skill:11125"
+          }
         }
       ],
       "reviewed": false
@@ -92283,8 +93773,11 @@
       "tips": "消耗蓝色水球时恢复自身10点怒气",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_emblem_v10_blue_consume",
+          "args": {
+            "N": "10",
+            "X": "buff:03439"
+          }
         }
       ],
       "reviewed": false
@@ -94650,8 +96143,11 @@
       "tips": "具有储备箱时造成伤害增加10%",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v10_storage_damage",
+          "args": {
+            "N": "10",
+            "X": "buff:03187"
+          }
         }
       ],
       "reviewed": false
@@ -94688,8 +96184,11 @@
       "tips": "具有花粉弥漫时使对手每回合失去25点体力",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v10_pollen_round_loss",
+          "args": {
+            "N": "25",
+            "X": "buff:03200"
+          }
         }
       ],
       "reviewed": false
@@ -94700,8 +96199,11 @@
       "tips": "使自身获得3根蜂皇针",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v10_bee_initial",
+          "args": {
+            "N": "buff:03215",
+            "M": "3"
+          }
         }
       ],
       "reviewed": false
@@ -94825,8 +96327,12 @@
       "tips": "特攻无视Miss使自身获得1层大地之佑 物攻无视Miss使自身获得1层沙暴之力",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v10_earth_sand_category",
+          "args": {
+            "N": "buff:03261",
+            "M": "buff:03262",
+            "L": "1"
+          }
         }
       ],
       "reviewed": false
@@ -95723,8 +97229,13 @@
       "tips": "仅有红色水球时水系伤害增加20%",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v10_red_water_damage",
+          "args": {
+            "N": "20",
+            "X": "buff:03438",
+            "Y": "buff:03439",
+            "Z": "petType:3"
+          }
         }
       ],
       "reviewed": false

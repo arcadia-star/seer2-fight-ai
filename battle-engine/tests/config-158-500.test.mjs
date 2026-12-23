@@ -460,3 +460,45 @@ for(const hasEmblem of [false,true]){
  t.debugRemoveBuff(p.pid,3634);assert.ok(!t.getViewState().teams[0].active.buffs.some(b=>b.id===3634));
 }
 console.log('✓ 第九轮：星斑纹章只免星耀来袭自然流逝，未佩戴仍正常3回合');
+// Tenth wave: storage caps including equipment, unknown cap resources and actual consumption.
+for(const hasEmblem of [false,true]){
+ const t=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:100,skillIds:[11070],emblems:hasEmblem?[300096]:[],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+ const p=t.getActivePet(1);t.debugAttachBuff(p.pid,3187,{count:5});
+ const c=hasEmblem?4:3;
+ assert.equal(t.getViewState().teams[0].active.buffs.find(b=>b.id===3187).count,c);
+ assert.equal(attrs(t,11070).combo.value,2+c);
+ t.submitRoundActions({type:'pass'},{type:'pass'});
+ assert.equal(t.getViewState().teams[0].active.buffs.find(b=>b.id===3187).count,c);
+}
+e=match([10978],161);pet=e.getActivePet(1);let foe10=e.getActivePet(2);
+e.debugAttachBuff(foe10.pid,3167,{count:5});let darkCount10=()=>e.getViewState().teams[1].active.buffs.find(b=>b.id===3167)?.count;
+assert.equal(darkCount10(),5);for(let i=0;i<3;i++){attrs(e,10978);assert.equal(darkCount10(),5);}
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:10978},{type:'pass'});assert.equal(darkCount10(),4);
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:100,skillIds:[11260],emblems:[],featureId:1100}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);assert.equal(e.getViewState().teams[0].active.buffs.find(b=>b.id===3215).count,3);
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:11260},{type:'pass'});
+assert.equal(e.getViewState().teams[0].active.buffs.find(b=>b.id===3215).count,2);
+assert.equal(e.getActivePet(2).spdStage,-1);
+e=match([11972,11973],3);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);
+e.submitRoundActions({type:'skill',skillId:11972},{type:'pass'});
+assert.equal(e.getViewState().teams[0].active.buffs.find(b=>b.id===3438).count,1);
+assert.equal(e.getViewState().teams[0].active.buffs.find(b=>b.id===3439).count,1);
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:11973},{type:'pass'});
+assert.ok(!e.getViewState().teams[0].active.buffs.some(b=>b.id===3439));assert.ok(e.getViewState().teams[0].active.buffs.some(b=>b.id===3438));
+e=match([10001],3);pet=e.getActivePet(1);e.debugAttachBuff(pet.pid,3678,{count:9});
+assert.equal(e.getViewState().teams[0].active.buffs.find(b=>b.id===3678).count,4);
+e.debugAttachBuff(e.getActivePet(2).pid,3666,{round:1});e.submitRoundActions({type:'pass'},{type:'skill',skillId:10001});
+assert.ok(!e.getViewState().teams[0].active.buffs.some(b=>b.id===3678));
+console.log('✓ 第十轮：储蓄盒上限含纹章、黑暗物质未知上限及准确消费、蜂针首发三枚、双色水球独立消费、升空上限与暴击清除');
+// Cast-order flag is captured on the actual turn and only applies in the following round.
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:100,skillIds:[12694,12695],emblems:[],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);const priority10=attrs(e,12695).priority.base;
+e.debugAttachBuff(e.getActivePet(2).pid,3576,{round:1}); // lower opposing priority
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:12694},{type:'pass'});
+assert.equal(attrs(e,12695).combo.value,4);
+assert.equal(attrs(e,12695).priority.value,priority10);
+e.submitRoundActions({type:'pass'},{type:'pass'});
+assert.equal(attrs(e,12695).combo.value,3);assert.equal(attrs(e,12695).priority.value,priority10);
+const hit10=(flag)=>{const t=match([10001],3);const p=t.getActivePet(1);if(flag)t.debugAttachBuff(p.pid,3596,{round:1});t.submitRoundActions({type:'pass'},{type:'pass'});if(flag)assert.ok(t.getViewState().teams[0].active.buffs.some(b=>b.id===3596));let before=t.getActivePet(2).hp;t.submitRoundActions({type:'skill',skillId:10001},{type:'pass'});assert.ok(!t.getViewState().teams[0].active.buffs.some(b=>b.id===3596));return before-t.getActivePet(2).hp;};
+assert.ok(Math.abs(hit10(true)-hit10(false)*2)<=1,'倍率在最终取整前计算');
+console.log('✓ 第十轮：变向下回合阶段、看穿下一次实际攻击伤害倍增与消耗');

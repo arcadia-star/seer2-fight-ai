@@ -13,8 +13,8 @@ const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/da
 const ws = createWorkspace(data);
 const definitions = ws.buffEffects;
 const buffs = ws.objects.filter(object => object.kind === 'buff');
-assert.equal(buffs.length,270);
-assert.equal(definitions.length,212);
+assert.equal(buffs.length,285);
+assert.equal(definitions.length,223);
 assert.ok(!definitions.some(effect=>/^【☀/.test(effect.name)));
 const deferredEffect=definitions.find(effect=>effect.key==='buff_not_implemented');
 assert.equal(deferredEffect.name,'暂未实现');
@@ -914,8 +914,8 @@ search.value='buff_marker_only';search.dispatchEvent(new window.Event('input',{b
 const row=view().querySelector('[data-effect-key="buff_marker_only"]');assert.ok(row);
 assert.equal(row.closest('.effect-outcome-card').querySelector('.effect-outcome-name').textContent,'空白标记');
 assert.equal(view().querySelector('[data-effect-group-header="buff-empty-effect"]').firstElementChild.textContent,'空效果');
-assert.equal(row.querySelector('.effect-reference-count').textContent,'25');
-assert.equal(buffs.filter(buff=>buff.effects.some(ref=>ref.effect==='buff_marker_only')).length,25);
+assert.equal(row.querySelector('.effect-reference-count').textContent,'28');
+assert.equal(buffs.filter(buff=>buff.effects.some(ref=>ref.effect==='buff_marker_only')).length,28);
 search.value='buff_random_priority';search.dispatchEvent(new window.Event('input',{bubbles:true}));
 const priorityRow=view().querySelector('[data-effect-key="buff_random_priority"]');
 assert.equal(priorityRow.closest('.effect-outcome-card').querySelector('.effect-outcome-name').textContent,'随机先制加N');
