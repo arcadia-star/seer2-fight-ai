@@ -61,3 +61,16 @@ e.debugSetHp(q.pid,1005);ss=castSnap(12577);assert.equal(e.getActivePet(1).spdSt
 e=makeSnap([13020,13025]);p=e.getActivePet(1);ss=castSnap(13025,30);assert.equal(e.getActivePet(1).spdStage,1);assert.equal(ss.teams[0].active.skills[1].vars.rage,5);
 castSnap(13025,32);assert.equal(e.getActivePet(1).spdStage,1);
 console.log('✓ 当前onTurnStart真实HP/怒气快照和严格尾数，怒气先扣费后采集');
+// Whole compatible components: mutual references cannot be migrated one buff at a time.
+const cycStatic=structuredClone(s);for(const id of [11543,11552,11727,11735])cycStatic.skills.find(x=>x.id===id).accuracy=100;
+const cyc=loadWasmWorkspace(d,cycStatic);
+const makeCycle=(ids,f=0)=>new BattleEngine({configStore:cyc.configStore,compiled:cyc.compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:30,mhp:10000,hp:10000,skillIds:ids,emblems:[],featureId:f}]},rightTeam:{pets:[{monsterId:6,level:30,mhp:10000,hp:10000,skillIds:[10001],emblems:[],featureId:0}]}});
+e=makeCycle([11543,11547,11552],1121);p=e.getActivePet(1);
+const passCycle=()=>e.submitRoundActions({type:'pass'},{type:'pass'});
+const castCycle=id=>{e.debugSetAnger(p.pid,100);e.submitRoundActions({type:'skill',skillId:id},{type:'pass'});};
+const idsOf=arr=>e.getActivePet(1).buffs.filter(b=>arr.includes(b.id)).map(b=>b.id);
+castCycle(11543);assert.deepEqual(idsOf([3301,3302,3303]),[3301]);passCycle();assert.deepEqual(idsOf([3301,3302,3303]),[3302]);passCycle();assert.deepEqual(idsOf([3301,3302,3303]),[3303]);passCycle();assert.deepEqual(idsOf([3301,3302,3303]),[3301]);
+castCycle(11552);assert.deepEqual(idsOf([3301,3302,3303]),[3303]);castCycle(11552);assert.deepEqual(idsOf([3301,3302,3303]),[3303]);passCycle();assert.deepEqual(idsOf([3301,3302,3303]),[3301]);
+e=makeCycle([11727,11735,11732],1129);p=e.getActivePet(1);assert.deepEqual(idsOf([3357,3358,3359]),[3357]);passCycle();assert.deepEqual(idsOf([3357,3358,3359]),[3358]);passCycle();assert.deepEqual(idsOf([3357,3358,3359]),[3359]);passCycle();assert.deepEqual(idsOf([3357,3358,3359]),[3357]);
+e=makeCycle([10001]);p=e.getActivePet(1);e.debugAttachBuff(p.pid,3263);e.debugAttachBuff(p.pid,3264);assert.deepEqual(idsOf([3263,3264]),[3264]);e.debugAttachBuff(p.pid,3263);assert.deepEqual(idsOf([3263,3264]),[3263]);
+console.log('✓ 当前WASM互斥组件：档位轮换/刷新、三态情绪循环及N/B计划替换');

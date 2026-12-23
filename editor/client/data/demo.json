@@ -26696,6 +26696,1768 @@
       "conditions": [
         "天气环境为X"
       ]
+    },
+    {
+      "key": "cfg500_v15_base_plan_spend",
+      "name": "恢复自身N点体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)||self.hasBuff($Y)){self.removeBuff($X);self.removeBuff($Y);self.hp+=$N;}"
+        }
+      ],
+      "conditions": [
+        "消耗X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_binary_cycle",
+      "name": "轮流获得N/M印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($N)){self.attachBuff($M);}else{self.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v15_both_mode_floor",
+      "name": "造成伤害不低于N点",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(nlt,$N,condition=()=>(self.hasBuff($X)&&oppo.hasBuff($X)));"
+        }
+      ],
+      "conditions": [
+        "双方具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_both_mode_power",
+      "name": "威力N倍",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power"
+          },
+          "code": "changeAttr(mul,$N,condition=()=>(self.hasBuff($X)&&oppo.hasBuff($X)));"
+        }
+      ],
+      "conditions": [
+        "双方具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_cross_mode_heal",
+      "name": "恢复自身最大体力N%",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if((self.hasBuff($X)&&oppo.hasBuff($Y))){self.hp+=self.mhp*$N/100;}"
+        }
+      ],
+      "conditions": [
+        "自身有X对手有Y"
+      ]
+    },
+    {
+      "key": "cfg500_v15_cross_mode_status",
+      "name": "使对手获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if((self.hasBuff($X)&&oppo.hasBuff($Y))){oppo.attachBuff($N);}"
+        }
+      ],
+      "conditions": [
+        "自身有X对手有Y"
+      ]
+    },
+    {
+      "key": "cfg500_v15_different_mode_anger",
+      "name": "减少对手N点怒气",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(((self.hasBuff($X)&&oppo.hasBuff($Y))||(self.hasBuff($Y)&&oppo.hasBuff($X)))){oppo.anger-=$N;}"
+        }
+      ],
+      "conditions": [
+        "双方X/Y模式不同"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode3_floor",
+      "name": "造成伤害不低于N点",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(nlt,$N,condition=()=>self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z));"
+        }
+      ],
+      "conditions": [
+        "自身具有XYZ印记任一"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_chance_def",
+      "name": "强化自身物防N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "R",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)&&rand100($R)){self.defStage+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记",
+        "概率R%"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_chance_spk",
+      "name": "强化自身特攻N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "R",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)&&rand100($R)){self.spkStage+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记",
+        "概率R%"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_crit_mul",
+      "name": "暴击率N倍",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "criticalRate"
+          },
+          "code": "changeAttr(mul,$N,condition=()=>self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_heal_pct",
+      "name": "恢复自身最大体力N%",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){self.hp+=self.mhp*$N/100;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_hit_anger",
+      "name": "恢复自身N点怒气",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){self.anger+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_pair_anger",
+      "name": "恢复自身N点怒气",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)||self.hasBuff($Y)){self.anger+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_pair_bonus",
+      "name": "附加N点伤害",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(add,$N,condition=()=>self.hasBuff($X)||self.hasBuff($Y));"
+        }
+      ],
+      "conditions": [
+        "自身具有X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_pair_combo",
+      "name": "连击N次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(set,$N,condition=()=>self.hasBuff($X)||self.hasBuff($Y));"
+        }
+      ],
+      "conditions": [
+        "自身具有X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_pair_hit",
+      "name": "必中",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "accuracy"
+          },
+          "code": "changeAttr(add,1,condition=()=>self.hasBuff($X)||self.hasBuff($Y));"
+        }
+      ],
+      "conditions": [
+        "自身具有X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_pair_power",
+      "name": "威力加N点",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power"
+          },
+          "code": "changeAttr(add,$N,condition=()=>self.hasBuff($X)||self.hasBuff($Y));"
+        }
+      ],
+      "conditions": [
+        "自身具有X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_pair_priority",
+      "name": "先制加N",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "priority"
+          },
+          "code": "changeAttr(add,$N,condition=()=>self.hasBuff($X)||self.hasBuff($Y));"
+        }
+      ],
+      "conditions": [
+        "自身具有X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_pair_self_def",
+      "name": "强化自身物防N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)||self.hasBuff($Y)){self.defStage+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_plan_boost",
+      "name": "强化自身双攻N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.atkStage+=$N;if(!(self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z))){self.spkStage+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身不具有XYZ印记时双攻，否则仅物攻"
+      ]
+    },
+    {
+      "key": "cfg500_v15_plan_combo",
+      "name": "连击N/M次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(set,value=()=>self.hasBuff($Y)?$M:$N,condition=()=>self.hasBuff($X)||self.hasBuff($Y));"
+        }
+      ],
+      "conditions": [
+        "自身具有X或Y印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_random_polarity",
+      "name": "使双方随机获得N/M印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.attachBuff(rand100(50)?$N:$M);oppo.attachBuff(rand100(50)?$N:$M);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v15_same_mode_boost_else_anger",
+      "name": "强化自身特攻N级或恢复M点怒气",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(((self.hasBuff($X)&&oppo.hasBuff($X))||(self.hasBuff($Y)&&oppo.hasBuff($Y)))){self.spkStage+=$N;}else{self.anger+=$M;}"
+        }
+      ],
+      "conditions": [
+        "双方X/Y模式相同，否则恢复怒气"
+      ]
+    },
+    {
+      "key": "cfg500_v15_same_mode_down_else_spf",
+      "name": "弱化对手速度N级或特防M级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(((self.hasBuff($X)&&oppo.hasBuff($X))||(self.hasBuff($Y)&&oppo.hasBuff($Y)))){oppo.spdStage-=$N;}else{oppo.spfStage-=$M;}"
+        }
+      ],
+      "conditions": [
+        "双方X/Y模式相同，否则特防"
+      ]
+    },
+    {
+      "key": "cfg500_v15_same_mode_power",
+      "name": "威力N倍",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power"
+          },
+          "code": "changeAttr(mul,$N,condition=()=>((self.hasBuff($X)&&oppo.hasBuff($X))||(self.hasBuff($Y)&&oppo.hasBuff($Y))));"
+        }
+      ],
+      "conditions": [
+        "双方X/Y模式相同"
+      ]
+    },
+    {
+      "key": "cfg500_v15_three_dice_roll",
+      "name": "掷出N/M/L/K印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "K",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "const a=randRange(1,6);const b=randRange(1,6);const c=randRange(1,6);\nif(a==b&&b==c){self.attachBuff($N);}\nelse if(a==b||a==c||b==c){self.attachBuff($L);}\nelse if(max(a,max(b,c))-min(a,min(b,c))==2){self.attachBuff($M);}\nelse{self.attachBuff($K);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v15_weighted_dice",
+      "name": "随机获得N/M印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "B",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(randRange(1,$A+$B)<=$A){self.attachBuff($N);}else{self.attachBuff($M);}"
+        }
+      ],
+      "conditions": [
+        "按A:B权重"
+      ]
+    },
+    {
+      "key": "cfg500_v16_gear_combo",
+      "name": "连击N/M次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(set,value=()=>self.hasBuff($X)?$M:$N);"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记时使用M"
+      ]
+    },
+    {
+      "key": "cfg500_v16_gear_heal",
+      "name": "恢复自身N点体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if((self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z))){self.hp+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有XYZ印记任一"
+      ]
+    },
+    {
+      "key": "cfg500_v16_gear_set",
+      "name": "使自身获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if((self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z))){if(self.hasBuff($N)){self.removeBuff($N);}self.attachBuff($N);}"
+        }
+      ],
+      "conditions": [
+        "自身具有XYZ印记任一"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mode_accuracy_down",
+      "name": "命中率降低N%",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "accuracyRate"
+          },
+          "code": "changeAttr(sub,$N,condition=()=>!self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身无X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mode_damage_mul",
+      "name": "造成伤害N倍",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(mul,$N,condition=()=>self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mode_flat_damage",
+      "name": "附加N点伤害",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(add,$N,condition=()=>self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mode_opponent_anger",
+      "name": "减少对手N点怒气",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){oppo.anger-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mode_opponent_atkStage",
+      "name": "弱化对手物攻N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){oppo.atkStage-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mode_opponent_defStage",
+      "name": "弱化对手物防N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){oppo.defStage-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mode_restart",
+      "name": "使自身获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($N)){self.removeBuff($N);}self.attachBuff($N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v16_mood_combo",
+      "name": "连击N/M/L次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "L",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(set,value=()=>self.hasBuff($X)?$N:self.hasBuff($Y)?$M:$L,condition=()=>(self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z)));"
+        }
+      ],
+      "conditions": [
+        "具有X/Y/Z印记时分别使用N/M/L"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mood_heal",
+      "name": "恢复自身N/M点体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "self.hp+=self.hasBuff($X)?$N:$M;"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记时使用N，否则M"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mood_recoil",
+      "name": "失去自身N点体力",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(!self.hasBuff($X)){self.hp-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身无X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v17_ice_chance_def_down",
+      "name": "弱化对手物防N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "R",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if((self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z))&&rand100($R)){oppo.defStage-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有XYZ印记任一",
+        "概率R%"
+      ]
+    },
+    {
+      "key": "cfg500_v17_ice_degrade_heal",
+      "name": "恢复自身最大体力N%",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($Z)){self.attachBuff($Y,value=0);self.hp+=self.mhp*$N/100;}else if(self.hasBuff($Y)){self.attachBuff($X,value=0);self.hp+=self.mhp*$N/100;}else if(self.hasBuff($X)){self.removeBuff($X);self.hp+=self.mhp*$N/100;}"
+        }
+      ],
+      "conditions": [
+        "消耗一级冰妖"
+      ]
+    },
+    {
+      "key": "cfg500_v17_ice_ignore_shield",
+      "name": "无视对手护盾",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "ignoreShield"
+          },
+          "code": "changeAttr(set,1,condition=()=>(self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z)));"
+        }
+      ],
+      "conditions": [
+        "自身具有XYZ印记任一"
+      ]
+    },
+    {
+      "key": "cfg500_v17_ice_slow",
+      "name": "弱化对手速度N级",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($X)){oppo.spdStage-=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v17_ice_summon",
+      "name": "使自身获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff($N)){self.removeBuff($N);}self.attachBuff($N,value=0);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v17_oppo_mode_chance_buff",
+      "name": "使对手获得N印记",
+      "group": "skill-default-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "R",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(oppo.hasBuff($X)&&rand100($R)){oppo.attachBuff($N);}"
+        }
+      ],
+      "conditions": [
+        "对手具有X印记",
+        "概率R%"
+      ]
+    },
+    {
+      "key": "cfg500_v17_oppo_mode_combo",
+      "name": "连击N/M次",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "combo"
+          },
+          "code": "changeAttr(set,value=()=>oppo.hasBuff($X)?$M:$N);"
+        }
+      ],
+      "conditions": [
+        "对手具有X印记时使用M"
+      ]
+    },
+    {
+      "key": "cfg500_v17_oppo_mode_crit_rate",
+      "name": "暴击率增加N%",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "criticalRate"
+          },
+          "code": "changeAttr(add,$N,condition=()=>oppo.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "对手具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v17_oppo_mode_floor",
+      "name": "造成伤害不低于N点",
+      "group": "damage-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "this",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(nlt,$N,condition=()=>oppo.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "对手具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v17_oppo_mode_power",
+      "name": "威力加N点",
+      "group": "skill-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "this",
+            "attr": "power"
+          },
+          "code": "changeAttr(add,$N,condition=()=>oppo.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "对手具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v25_steam_explosion",
+      "name": "具有档位时双方失去75点体力，免爆纹章免疫自损",
+      "group": "skill-default-this",
+      "params": [],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "this",
+            "when": "hit"
+          },
+          "code": "if(self.hasBuff(buff:03301)||self.hasBuff(buff:03302)||self.hasBuff(buff:03303)){oppo.hp-=75;if(!self.hasEmblem(emblem:300121)){self.hp-=75;}}"
+        }
+      ]
     }
   ],
   "buffEffects": [
@@ -33139,6 +34901,271 @@
           "code": "const r=arena.currentTurnRecord;if(r!=null&&r.movePid==oppo.pid&&r.enemyPid==self.pid&&r.hit>0&&r.damage>0){self.removeBuff(buff.id);}"
         }
       ]
+    },
+    {
+      "key": "cfg500_v15_nb_dealt",
+      "name": "自身造成伤害增加N%",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct,$N,condition=()=>!self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身无X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_nb_taken",
+      "name": "自身受到伤害减少N%",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(subPct,$N,condition=()=>!self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身无X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v16_cycle_next",
+      "name": "轮换为N印记",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "start",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "buff.vars.entryRound=arena.round;"
+        },
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0&&self.hasBuff(buff.id)&&arena.round>buff.vars.entryRound){self.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v16_mood_cycle_3357",
+      "name": "轮换为N印记",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0&&self.hasBuff(buff.id)){self.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v16_mood_cycle_3358",
+      "name": "轮换为N印记并恢复M点体力",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0&&self.hasBuff(buff.id)){self.hp+=$M;self.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v16_mood_cycle_3359",
+      "name": "轮换为N印记并恢复M点怒气",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0&&self.hasBuff(buff.id)){self.anger+=$M;self.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v17_bad_transform",
+      "name": "使自身获得N印记",
+      "group": "skill-default",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "A",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "hit"
+          },
+          "code": "if(isAttackCategory(currentAction.category)&&currentTurnDamage()>$A){self.attachBuff($N);}"
+        }
+      ],
+      "conditions": [
+        "造成伤害大于A点"
+      ]
+    },
+    {
+      "key": "cfg500_v17_ice_physical_up",
+      "name": "自身造成物攻伤害增加N%",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct,$N,condition=()=>currentAction.category==skillCategory:1);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v7_buff_evasion_rate",
+      "name": "自身闪避率提高N%",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "evasionRate"
+          },
+          "code": "changeAttr(add,$N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v7_buff_exclusive_circle",
+      "name": "获得时移除其他印记",
+      "group": "buff-attribute-this",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "this",
+            "when": "start",
+            "phase": "after",
+            "attr": "none",
+            "reason": "any"
+          },
+          "code": "if(self.hasBuff($X)){self.removeBuff($X);}"
+        }
+      ],
+      "conditions": [
+        "与X印记互斥"
+      ]
     }
   ],
   "emblemEffects": [
@@ -36095,6 +38122,99 @@
             "stage": "calculate"
           },
           "code": "changeAttr(addPct, $N, condition = () => self.hasBuff($X));"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_damage_down_flat",
+      "name": "自身受到伤害减少N点",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(sub,$N,condition=()=>self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_damage_up_flat",
+      "name": "自身造成伤害增加N点",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(add,$N,condition=()=>self.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_emblem_v7_watercircle_damage_1",
+      "name": "伤害变化N",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct, $N, condition = () => self.hasBuff($X)&&eventDamage.category==hurtCategory:1);"
         }
       ]
     }
@@ -40378,6 +42498,296 @@
       ],
       "conditions": [
         "天气为X"
+      ]
+    },
+    {
+      "key": "cfg500_v15_compare_round_mode",
+      "name": "获得N/M印记",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "M",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "let left=0;let right=0;for(const r of arena.turnRecords){\n if(r.round==arena.round&&r.damage>0){if(r.movePid==self.pid)left+=r.damage;if(r.movePid==oppo.pid)right+=r.damage;}\n}if(left>right){self.attachBuff($N);}else if(left<right){self.attachBuff($M);}"
+        }
+      ],
+      "conditions": [
+        "本回合造成伤害大于/小于对手"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode3_round_anger",
+      "name": "每回合恢复自身N点怒气",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0&&(self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z))){self.anger+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有XYZ印记任一"
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_first_appearance",
+      "name": "首次出场获得N印记",
+      "group": "pet-change",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onGameStart",
+          "args": {},
+          "code": "if(self.position>0){self.attachBuff($N);}"
+        },
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "in",
+            "reason": "any"
+          },
+          "code": "let n=0;for(const a of arena.appearedRecords){if(a.pid==self.pid)n+=1;}if(n==1){self.attachBuff($N);}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v15_mode_round_anger",
+      "name": "每回合恢复自身N点怒气",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.alive>0&&self.hasBuff($X)){self.anger+=$N;}"
+        }
+      ],
+      "conditions": [
+        "自身具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v16_gear_dual_attack",
+      "name": "增加自身双攻N点",
+      "group": "pet-attribute",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "atk"
+          },
+          "code": "changeAttr(add,$N,condition=()=>(self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z)));"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spk"
+          },
+          "code": "changeAttr(add,$N,condition=()=>(self.hasBuff($X)||self.hasBuff($Y)||self.hasBuff($Z)));"
+        }
+      ],
+      "conditions": [
+        "自身具有XYZ印记任一"
+      ]
+    },
+    {
+      "key": "cfg500_v16_mood_entry",
+      "name": "出场获得N印记",
+      "group": "pet-change",
+      "params": [
+        {
+          "key": "N",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onGameStart",
+          "args": {},
+          "code": "if(self.position>0){self.attachBuff($N);}"
+        },
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "in",
+            "reason": "any"
+          },
+          "code": "self.attachBuff($N);"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v17_ice_stage_round",
+      "name": "冰妖每N回合升级",
+      "group": "round-end",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Y",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "Z",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "if(self.hasBuff($X)){const n=self.buff($X).value+1;if(n>=$N){self.attachBuff($Y,value=0);}else{self.attachBuff($X,value=n,valueOp=set);}}else if(self.hasBuff($Y)){const n=self.buff($Y).value+1;if(n>=$N){self.attachBuff($Z,value=0);}else{self.attachBuff($Y,value=n,valueOp=set);}}"
+        }
+      ]
+    },
+    {
+      "key": "cfg500_v17_oppo_mode_damage_down",
+      "name": "自身受到伤害减少N%",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        },
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(subPct,$N,condition=()=>oppo.hasBuff($X));"
+        }
+      ],
+      "conditions": [
+        "对手具有X印记"
+      ]
+    },
+    {
+      "key": "cfg500_v5_feature_v7_watercircle_damage_2",
+      "name": "伤害变化N",
+      "group": "damage-attribute",
+      "params": [
+        {
+          "key": "N",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "X",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "blocks": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "dealt",
+            "channel": "attack",
+            "stage": "calculate"
+          },
+          "code": "changeAttr(addPct, $N, condition = () => self.hasBuff($X)&&eventDamage.category==hurtCategory:2);"
+        }
       ]
     }
   ],
@@ -62869,8 +65279,10 @@
       "tips": "使自身获得流水圈",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03208"
+          }
         }
       ],
       "reviewed": false
@@ -62881,8 +65293,10 @@
       "tips": "使自身获得激流圈",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03209"
+          }
         }
       ],
       "reviewed": false
@@ -62919,8 +65333,11 @@
       "tips": "具有流水圈时增加50点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_power_add",
+          "args": {
+            "X": "buff:03208",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -62931,8 +65348,17 @@
       "tips": "连击2次 具有流水圈时连击3次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "multi_hit",
+          "args": {
+            "N": "2"
+          }
+        },
+        {
+          "effect": "self_has_buff_multi_hit",
+          "args": {
+            "X": "buff:03208",
+            "N": "3"
+          }
         }
       ],
       "reviewed": false
@@ -62943,8 +65369,11 @@
       "tips": "具有激流圈时增加50点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_power_add",
+          "args": {
+            "X": "buff:03209",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -62995,8 +65424,10 @@
       "tips": "【80】具有流水圈时必中",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_sure_hit",
+          "args": {
+            "X": "buff:03208"
+          }
         }
       ],
       "reviewed": false
@@ -63007,8 +65438,10 @@
       "tips": "【80】具有激流圈时必中",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_sure_hit",
+          "args": {
+            "X": "buff:03209"
+          }
         }
       ],
       "reviewed": false
@@ -63019,8 +65452,17 @@
       "tips": "使自身获得流水圈 50%强化自身特攻1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03208"
+          }
+        },
+        {
+          "effect": "chance_self_special_attack_up",
+          "args": {
+            "N": "1",
+            "R": "50"
+          }
         }
       ],
       "reviewed": false
@@ -63031,8 +65473,17 @@
       "tips": "使自身获得激流圈 50%强化自身物攻1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03209"
+          }
+        },
+        {
+          "effect": "chance_self_physical_attack_up",
+          "args": {
+            "N": "1",
+            "R": "50"
+          }
         }
       ],
       "reviewed": false
@@ -64830,8 +67281,10 @@
       "tips": "使自身获得N计划",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03263"
+          }
         }
       ],
       "reviewed": false
@@ -64842,8 +67295,19 @@
       "tips": "具有N计划时增加40点威力 B计划时必中",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_pair_power",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03265",
+            "N": "40"
+          }
+        },
+        {
+          "effect": "cfg500_v15_pair_hit",
+          "args": {
+            "X": "buff:03264",
+            "Y": "buff:03265"
+          }
         }
       ],
       "reviewed": false
@@ -64854,8 +67318,21 @@
       "tips": "【实际效果】 具有N计划时连击2次 B计划时先制+1 NB计划时连击3次且先制+1 【设计效果】 具有N计划时连击2次 B计划时先制+1",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_plan_combo",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03265",
+            "N": "2",
+            "M": "3"
+          }
+        },
+        {
+          "effect": "cfg500_v15_pair_priority",
+          "args": {
+            "X": "buff:03264",
+            "Y": "buff:03265",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -64866,8 +67343,10 @@
       "tips": "使自身获得B计划",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03264"
+          }
         }
       ],
       "reviewed": false
@@ -64878,8 +67357,19 @@
       "tips": "具有N计划时必中 B计划时附加80点伤害",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_pair_hit",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03265"
+          }
+        },
+        {
+          "effect": "cfg500_v15_pair_bonus",
+          "args": {
+            "X": "buff:03264",
+            "Y": "buff:03265",
+            "N": "80"
+          }
         }
       ],
       "reviewed": false
@@ -64890,8 +67380,20 @@
       "tips": "具有N计划时先制+1 B计划时连击2次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_pair_priority",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03265",
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v15_pair_combo",
+          "args": {
+            "X": "buff:03264",
+            "Y": "buff:03265",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -64902,8 +67404,12 @@
       "tips": "消耗N/B计划恢复自身150点体力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_base_plan_spend",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03264",
+            "N": "150"
+          }
         }
       ],
       "reviewed": false
@@ -64914,8 +67420,13 @@
       "tips": "【实际效果】 具有N/B计划时强化自身物攻1级 不具有N/B计划时强化自身双攻1级 【设计效果】 具有N/B计划时强化自身物攻1级 不具有N/B计划时强化自身特攻1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_plan_boost",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03264",
+            "Z": "buff:03265",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -64938,8 +67449,17 @@
       "tips": "必中 具有计划时造成伤害不低于165点",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "cfg500_v15_mode3_floor",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03264",
+            "Z": "buff:03265",
+            "N": "165"
+          }
         }
       ],
       "reviewed": false
@@ -64950,8 +67470,10 @@
       "tips": "使自身获得NB计划",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03265"
+          }
         }
       ],
       "reviewed": false
@@ -64974,8 +67496,20 @@
       "tips": "具有N计划时增加25点威力 B计划时恢复20点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_pair_power",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03265",
+            "N": "25"
+          }
+        },
+        {
+          "effect": "cfg500_v15_pair_anger",
+          "args": {
+            "X": "buff:03264",
+            "Y": "buff:03265",
+            "N": "20"
+          }
         }
       ],
       "reviewed": false
@@ -64986,8 +67520,19 @@
       "tips": "具有N计划时必中 B计划时附加65点伤害",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_pair_hit",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03265"
+          }
+        },
+        {
+          "effect": "cfg500_v15_pair_bonus",
+          "args": {
+            "X": "buff:03264",
+            "Y": "buff:03265",
+            "N": "65"
+          }
         }
       ],
       "reviewed": false
@@ -65422,8 +67967,16 @@
       "tips": "先制+1 使对手获得坏蛋否",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "priority_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "buff_apply_opponent",
+          "args": {
+            "N": "buff:03275"
+          }
         }
       ],
       "reviewed": false
@@ -65434,8 +67987,12 @@
       "tips": "连击2次 对手具有坏蛋时连击4次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_oppo_mode_combo",
+          "args": {
+            "X": "buff:03276",
+            "N": "2",
+            "M": "4"
+          }
         }
       ],
       "reviewed": false
@@ -65446,8 +68003,12 @@
       "tips": "对手具有坏蛋时50%使对手冰冻",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_oppo_mode_chance_buff",
+          "args": {
+            "X": "buff:03276",
+            "N": "buff:00009",
+            "R": "50"
+          }
         }
       ],
       "reviewed": false
@@ -65458,8 +68019,11 @@
       "tips": "对手具有坏蛋时造成伤害不低于100点",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_oppo_mode_floor",
+          "args": {
+            "X": "buff:03276",
+            "N": "100"
+          }
         }
       ],
       "reviewed": false
@@ -65482,8 +68046,11 @@
       "tips": "对手具有坏蛋时暴击率增加50%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_oppo_mode_crit_rate",
+          "args": {
+            "X": "buff:03276",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -65494,8 +68061,17 @@
       "tips": "强化自身物攻1级 对手具有坏蛋时额外强化物防1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_physical_attack_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "opponent_has_buff_self_physical_defense_up",
+          "args": {
+            "X": "buff:03276",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -65572,8 +68148,11 @@
       "tips": "对手具有坏蛋时增加50点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_oppo_mode_power",
+          "args": {
+            "X": "buff:03276",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -65584,8 +68163,12 @@
       "tips": "对手具有坏蛋时50%使对手冰冻",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_oppo_mode_chance_buff",
+          "args": {
+            "X": "buff:03276",
+            "N": "buff:00009",
+            "R": "50"
+          }
         }
       ],
       "reviewed": false
@@ -66880,8 +69463,10 @@
       "tips": "使自身获得L档",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mode_restart",
+          "args": {
+            "N": "buff:03301"
+          }
         }
       ],
       "reviewed": false
@@ -66892,8 +69477,11 @@
       "tips": "L档时增加20怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_self_rage_restore",
+          "args": {
+            "X": "buff:03301",
+            "N": "20"
+          }
         }
       ],
       "reviewed": false
@@ -66904,8 +69492,11 @@
       "tips": "D档时弱化对手物防1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mode_opponent_defStage",
+          "args": {
+            "X": "buff:03302",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -66930,8 +69521,12 @@
       "tips": "【实际效果】 连击3次 S档时连击5次 【设计效果】 连击3次 S档时连击6次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_gear_combo",
+          "args": {
+            "X": "buff:03303",
+            "N": "3",
+            "M": "5"
+          }
         }
       ],
       "reviewed": false
@@ -66942,8 +69537,11 @@
       "tips": "L档时降低对手10点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mode_opponent_anger",
+          "args": {
+            "X": "buff:03301",
+            "N": "10"
+          }
         }
       ],
       "reviewed": false
@@ -66954,8 +69552,11 @@
       "tips": "D档时弱化对手物攻1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mode_opponent_atkStage",
+          "args": {
+            "X": "buff:03302",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -66966,8 +69567,10 @@
       "tips": "S档时必定暴击",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_sure_critical",
+          "args": {
+            "X": "buff:03303"
+          }
         }
       ],
       "reviewed": false
@@ -66978,8 +69581,19 @@
       "tips": "强化自身物攻1级 具有档位时恢复50体力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_physical_attack_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v16_gear_heal",
+          "args": {
+            "X": "buff:03301",
+            "Y": "buff:03302",
+            "Z": "buff:03303",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -66990,8 +69604,17 @@
       "tips": "必中 具有档位时使自身获得S档",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "cfg500_v16_gear_set",
+          "args": {
+            "X": "buff:03301",
+            "Y": "buff:03302",
+            "Z": "buff:03303",
+            "N": "buff:03303"
+          }
         }
       ],
       "reviewed": false
@@ -67002,8 +69625,25 @@
       "tips": "【实际效果】 L/D档时附加144点伤害 S档时附加60点伤害 【设计效果】 具有档位时附加60点固伤",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_bonus_damage",
+          "args": {
+            "X": "buff:03301",
+            "N": "144"
+          }
+        },
+        {
+          "effect": "self_has_buff_bonus_damage",
+          "args": {
+            "X": "buff:03302",
+            "N": "144"
+          }
+        },
+        {
+          "effect": "self_has_buff_bonus_damage",
+          "args": {
+            "X": "buff:03303",
+            "N": "60"
+          }
         }
       ],
       "reviewed": false
@@ -67014,7 +69654,7 @@
       "tips": "具有档位时使双方失去75点体力",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "cfg500_v25_steam_explosion",
           "args": {}
         }
       ],
@@ -69279,8 +71919,13 @@
       "tips": "随机掷出3个点数",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_three_dice_roll",
+          "args": {
+            "N": "buff:03353",
+            "M": "buff:03354",
+            "L": "buff:03355",
+            "K": "buff:03356"
+          }
         }
       ],
       "reviewed": false
@@ -69291,8 +71936,11 @@
       "tips": "一对时增加50点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_power_add",
+          "args": {
+            "X": "buff:03355",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -69303,8 +71951,11 @@
       "tips": "顺子时连击2次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_multi_hit",
+          "args": {
+            "X": "buff:03354",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -69315,8 +71966,11 @@
       "tips": "无对时恢复30点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode_hit_anger",
+          "args": {
+            "X": "buff:03356",
+            "N": "30"
+          }
         }
       ],
       "reviewed": false
@@ -69327,8 +71981,11 @@
       "tips": "豹子时暴击率2倍",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode_crit_mul",
+          "args": {
+            "X": "buff:03353",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -69351,8 +72008,17 @@
       "tips": "弱化对手特防1级 顺子时额外恢复自身最大体力的17%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "opponent_special_defense_down",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v15_mode_heal_pct",
+          "args": {
+            "X": "buff:03354",
+            "N": "17"
+          }
         }
       ],
       "reviewed": false
@@ -69363,8 +72029,17 @@
       "tips": "弱化对手特攻1级 无对时额外恢复自身30点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "opponent_special_attack_down",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v15_mode_hit_anger",
+          "args": {
+            "X": "buff:03356",
+            "N": "30"
+          }
         }
       ],
       "reviewed": false
@@ -69403,8 +72078,13 @@
       "tips": "使点数变为一对或顺子",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_weighted_dice",
+          "args": {
+            "A": "90",
+            "B": "24",
+            "N": "buff:03355",
+            "M": "buff:03354"
+          }
         }
       ],
       "reviewed": false
@@ -69415,8 +72095,13 @@
       "tips": "使点数变为无对或豹子",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_weighted_dice",
+          "args": {
+            "A": "6",
+            "B": "96",
+            "N": "buff:03353",
+            "M": "buff:03356"
+          }
         }
       ],
       "reviewed": false
@@ -69427,8 +72112,10 @@
       "tips": "【45】使点数变为豹子",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "buff_apply_self",
+          "args": {
+            "N": "buff:03353"
+          }
         }
       ],
       "reviewed": false
@@ -69439,8 +72126,17 @@
       "tips": "豹子时暴击率2倍且必中",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode_crit_mul",
+          "args": {
+            "X": "buff:03353",
+            "N": "2"
+          }
+        },
+        {
+          "effect": "self_has_buff_sure_hit",
+          "args": {
+            "X": "buff:03353"
+          }
         }
       ],
       "reviewed": false
@@ -69451,8 +72147,25 @@
       "tips": "兴奋/淡定/焦虑时强化自身物攻/特防/速度1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_self_physical_attack_up",
+          "args": {
+            "X": "buff:03357",
+            "N": "1"
+          }
+        },
+        {
+          "effect": "self_has_buff_self_special_defense_up",
+          "args": {
+            "X": "buff:03358",
+            "N": "1"
+          }
+        },
+        {
+          "effect": "self_has_buff_self_speed_up",
+          "args": {
+            "X": "buff:03359",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -69475,8 +72188,18 @@
       "tips": "焦虑时附加50点伤害 反之失去25点体力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mood_recoil",
+          "args": {
+            "X": "buff:03359",
+            "N": "25"
+          }
+        },
+        {
+          "effect": "cfg500_v16_mode_flat_damage",
+          "args": {
+            "X": "buff:03359",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -69487,8 +72210,12 @@
       "tips": "淡定时恢复120点体力 反之效果减半",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mood_heal",
+          "args": {
+            "X": "buff:03358",
+            "N": "120",
+            "M": "60"
+          }
         }
       ],
       "reviewed": false
@@ -69499,8 +72226,11 @@
       "tips": "焦虑时伤害2倍",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mode_damage_mul",
+          "args": {
+            "X": "buff:03359",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -69511,8 +72241,17 @@
       "tips": "兴奋时必定暴击 反之命中率下降15%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_sure_critical",
+          "args": {
+            "X": "buff:03357"
+          }
+        },
+        {
+          "effect": "cfg500_v16_mode_accuracy_down",
+          "args": {
+            "X": "buff:03357",
+            "N": "15"
+          }
         }
       ],
       "reviewed": false
@@ -69523,8 +72262,11 @@
       "tips": "焦虑时使自身逃避",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_buff_apply_self",
+          "args": {
+            "X": "buff:03359",
+            "N": "buff:00012"
+          }
         }
       ],
       "reviewed": false
@@ -69547,8 +72289,15 @@
       "tips": "淡定时连击2次 焦虑时连击3次 兴奋时连击4次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mood_combo",
+          "args": {
+            "X": "buff:03358",
+            "Y": "buff:03359",
+            "Z": "buff:03357",
+            "N": "2",
+            "M": "3",
+            "L": "4"
+          }
         }
       ],
       "reviewed": false
@@ -69559,8 +72308,11 @@
       "tips": "兴奋时恢复50点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_self_rage_restore",
+          "args": {
+            "X": "buff:03357",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -70088,8 +72840,10 @@
       "tips": "使自身获得1级冰妖",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_ice_summon",
+          "args": {
+            "N": "buff:03382"
+          }
         }
       ],
       "reviewed": false
@@ -70100,8 +72854,12 @@
       "tips": "具有冰妖时无视对手护盾",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_ice_ignore_shield",
+          "args": {
+            "X": "buff:03382",
+            "Y": "buff:03383",
+            "Z": "buff:03384"
+          }
         }
       ],
       "reviewed": false
@@ -70126,8 +72884,12 @@
       "tips": "具有2~3级冰妖时增加45点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_pair_power",
+          "args": {
+            "X": "buff:03383",
+            "Y": "buff:03384",
+            "N": "45"
+          }
         }
       ],
       "reviewed": false
@@ -70150,8 +72912,14 @@
       "tips": "具有冰妖时35%弱化对手物防1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_ice_chance_def_down",
+          "args": {
+            "X": "buff:03382",
+            "Y": "buff:03383",
+            "Z": "buff:03384",
+            "N": "1",
+            "R": "35"
+          }
         }
       ],
       "reviewed": false
@@ -70162,8 +72930,13 @@
       "tips": "退化1级冰妖并恢复自身最大体力的25%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_ice_degrade_heal",
+          "args": {
+            "X": "buff:03382",
+            "Y": "buff:03383",
+            "Z": "buff:03384",
+            "N": "25"
+          }
         }
       ],
       "reviewed": false
@@ -70174,8 +72947,11 @@
       "tips": "具有3级冰妖时弱化对手速度1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_ice_slow",
+          "args": {
+            "X": "buff:03384",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -70201,8 +72977,14 @@
       "tips": "必中 使自身获得3级冰妖",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "cfg500_v17_ice_summon",
+          "args": {
+            "N": "buff:03384"
+          }
         }
       ],
       "reviewed": false
@@ -71572,8 +74354,11 @@
       "tips": "使自身轮流获得站立 独立",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_binary_cycle",
+          "args": {
+            "N": "buff:03416",
+            "M": "buff:03417"
+          }
         }
       ],
       "reviewed": false
@@ -71584,8 +74369,12 @@
       "tips": "站立时恢复自身造成伤害25%的体力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_damage_hp_restore_ratio",
+          "args": {
+            "X": "buff:03416",
+            "N": "25",
+            "M": "100"
+          }
         }
       ],
       "reviewed": false
@@ -71608,8 +74397,11 @@
       "tips": "独立时连击2次",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_multi_hit",
+          "args": {
+            "X": "buff:03417",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -71620,8 +74412,11 @@
       "tips": "独立时先制+1",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_priority_add",
+          "args": {
+            "X": "buff:03417",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -71659,8 +74454,10 @@
       "tips": "站立时无视对手护盾",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_self_buff_present_ignore_opponent_shield",
+          "args": {
+            "X": "buff:03416"
+          }
         }
       ],
       "reviewed": false
@@ -71709,8 +74506,18 @@
       "tips": "强化自身特攻1级 站立或独立时额外强化自身物防1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_special_attack_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v15_pair_self_def",
+          "args": {
+            "X": "buff:03416",
+            "Y": "buff:03417",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -71721,8 +74528,19 @@
       "tips": "站立时恢复造成伤害25%的体力 独立时增加40点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_damage_hp_restore_ratio",
+          "args": {
+            "X": "buff:03416",
+            "N": "25",
+            "M": "100"
+          }
+        },
+        {
+          "effect": "self_has_buff_power_add",
+          "args": {
+            "X": "buff:03417",
+            "N": "40"
+          }
         }
       ],
       "reviewed": false
@@ -74047,8 +76865,11 @@
       "tips": "使双方随机获得正电极或负电极",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_random_polarity",
+          "args": {
+            "N": "buff:03452",
+            "M": "buff:03453"
+          }
         }
       ],
       "reviewed": false
@@ -76079,8 +78900,11 @@
       "tips": "双方具有正电极时威力2倍",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_both_mode_power",
+          "args": {
+            "X": "buff:03452",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -76091,8 +78915,11 @@
       "tips": "自身具有负电极时先制+1",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_priority_add",
+          "args": {
+            "X": "buff:03453",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -76103,8 +78930,13 @@
       "tips": "双方电极相同时强化自身特攻1级 失败时恢复自身40点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_same_mode_boost_else_anger",
+          "args": {
+            "X": "buff:03452",
+            "Y": "buff:03453",
+            "N": "1",
+            "M": "40"
+          }
         }
       ],
       "reviewed": false
@@ -76115,8 +78947,11 @@
       "tips": "双方具有负电极时造成伤害不低于100点",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_both_mode_floor",
+          "args": {
+            "X": "buff:03453",
+            "N": "100"
+          }
         }
       ],
       "reviewed": false
@@ -76127,8 +78962,13 @@
       "tips": "双方电极相同时弱化对手速度1级 失败时弱化对手特防1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_same_mode_down_else_spf",
+          "args": {
+            "X": "buff:03452",
+            "Y": "buff:03453",
+            "N": "1",
+            "M": "1"
+          }
         }
       ],
       "reviewed": false
@@ -76153,8 +78993,12 @@
       "tips": "双方电极不同时减少对手10点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_different_mode_anger",
+          "args": {
+            "X": "buff:03452",
+            "Y": "buff:03453",
+            "N": "10"
+          }
         }
       ],
       "reviewed": false
@@ -76196,8 +79040,12 @@
       "tips": "自身具有负电极对手具有正电极时恢复自身最大体力的13%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_cross_mode_heal",
+          "args": {
+            "X": "buff:03453",
+            "Y": "buff:03452",
+            "N": "13"
+          }
         }
       ],
       "reviewed": false
@@ -76208,8 +79056,12 @@
       "tips": "双方电极相同时威力2倍",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_same_mode_power",
+          "args": {
+            "X": "buff:03452",
+            "Y": "buff:03453",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -76240,8 +79092,12 @@
       "tips": "自身具有正电极对手具有负电极时使对手麻痹",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_cross_mode_status",
+          "args": {
+            "X": "buff:03452",
+            "Y": "buff:03453",
+            "N": "buff:00004"
+          }
         }
       ],
       "reviewed": false
@@ -77318,8 +80174,11 @@
       "tips": "日蚀时恢复自身最大体力的17%",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode_heal_pct",
+          "args": {
+            "X": "buff:03496",
+            "N": "17"
+          }
         }
       ],
       "reviewed": false
@@ -77330,8 +80189,11 @@
       "tips": "月蚀时增加50点威力",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_power_add",
+          "args": {
+            "X": "buff:03497",
+            "N": "50"
+          }
         }
       ],
       "reviewed": false
@@ -77356,8 +80218,11 @@
       "tips": "日蚀时使自身获得星涌",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_buff_apply_self",
+          "args": {
+            "X": "buff:03496",
+            "N": "buff:03498"
+          }
         }
       ],
       "reviewed": false
@@ -77380,8 +80245,11 @@
       "tips": "月蚀时造成伤害不低于120点",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_damage_minimum",
+          "args": {
+            "X": "buff:03497",
+            "N": "120"
+          }
         }
       ],
       "reviewed": false
@@ -77392,8 +80260,11 @@
       "tips": "日蚀时先制+1",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_priority_add",
+          "args": {
+            "X": "buff:03496",
+            "N": "1"
+          }
         }
       ],
       "reviewed": false
@@ -77416,8 +80287,10 @@
       "tips": "月蚀时必中",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_sure_hit",
+          "args": {
+            "X": "buff:03497"
+          }
         }
       ],
       "reviewed": false
@@ -77428,8 +80301,24 @@
       "tips": "必中 日蚀时20%强化自身物防1级 月蚀时20%强化自身特攻1级",
       "effects": [
         {
-          "effect": "not_implemented",
+          "effect": "sure_hit",
           "args": {}
+        },
+        {
+          "effect": "cfg500_v15_mode_chance_def",
+          "args": {
+            "X": "buff:03496",
+            "N": "1",
+            "R": "20"
+          }
+        },
+        {
+          "effect": "cfg500_v15_mode_chance_spk",
+          "args": {
+            "X": "buff:03497",
+            "N": "1",
+            "R": "20"
+          }
         }
       ],
       "reviewed": false
@@ -77454,8 +80343,12 @@
       "tips": "日蚀时45%强化自身特攻1级",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode_chance_spk",
+          "args": {
+            "X": "buff:03496",
+            "N": "1",
+            "R": "45"
+          }
         }
       ],
       "reviewed": false
@@ -77466,8 +80359,17 @@
       "tips": "强化自身物防1级 月蚀时恢复自身20点怒气",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_physical_defense_up",
+          "args": {
+            "N": "1"
+          }
+        },
+        {
+          "effect": "cfg500_v15_mode_hit_anger",
+          "args": {
+            "X": "buff:03497",
+            "N": "20"
+          }
         }
       ],
       "reviewed": false
@@ -77478,8 +80380,10 @@
       "tips": "月蚀时必定暴击",
       "effects": [
         {
-          "effect": "not_implemented",
-          "args": {}
+          "effect": "self_has_buff_sure_critical",
+          "args": {
+            "X": "buff:03497"
+          }
         }
       ],
       "reviewed": false
@@ -95559,6 +98463,577 @@
         }
       ],
       "reviewed": false
+    },
+    {
+      "key": "buff:03208",
+      "name": "流水圈",
+      "tips": "闪避率增加30% 不与激流圈共存",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03209"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_evasion_rate",
+          "args": {
+            "N": "30"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03209",
+      "name": "激流圈",
+      "tips": "不与流水圈共存",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03208"
+          }
+        }
+      ]
+    },
+    {
+      "key": "buff:03263",
+      "name": "N计划",
+      "tips": "造成伤害增加20% 不与B计划共存",
+      "effects": [
+        {
+          "effect": "buff_damage_up",
+          "args": {
+            "N": "20"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03264"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03264",
+      "name": "B计划",
+      "tips": "受到伤害减少20% 不与N计划共存",
+      "effects": [
+        {
+          "effect": "buff_taken_down",
+          "args": {
+            "N": "20"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03263"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03265",
+      "name": "NB计划",
+      "tips": "造成伤害增加20% 具有N计划时无效 受到伤害减少20% 具有B计划时无效",
+      "effects": [
+        {
+          "effect": "cfg500_v15_nb_dealt",
+          "args": {
+            "X": "buff:03263",
+            "N": "20"
+          }
+        },
+        {
+          "effect": "cfg500_v15_nb_taken",
+          "args": {
+            "X": "buff:03264",
+            "N": "20"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03416",
+      "name": "站立",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03417"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03417",
+      "name": "独立",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03416"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03452",
+      "name": "正电极",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03453"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03453",
+      "name": "负电极",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03452"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03496",
+      "name": "日蚀",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03497"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03497",
+      "name": "月蚀",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03496"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03353",
+      "name": "豹子",
+      "tips": "原版未提供说明",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03354"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03355"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03356"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03354",
+      "name": "顺子",
+      "tips": "原版未提供说明",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03353"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03355"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03356"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03355",
+      "name": "一对",
+      "tips": "原版未提供说明",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03353"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03354"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03356"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03356",
+      "name": "无对",
+      "tips": "原版未提供说明",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03353"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03354"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03355"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03301",
+      "name": "L档",
+      "tips": "受到伤害减少20%",
+      "effects": [
+        {
+          "effect": "buff_taken_down",
+          "args": {
+            "N": "20"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03302"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03303"
+          }
+        },
+        {
+          "effect": "cfg500_v16_cycle_next",
+          "args": {
+            "N": "buff:03302"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03302",
+      "name": "D档",
+      "tips": "造成伤害增加20%",
+      "effects": [
+        {
+          "effect": "buff_damage_up",
+          "args": {
+            "N": "20"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03301"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03303"
+          }
+        },
+        {
+          "effect": "cfg500_v16_cycle_next",
+          "args": {
+            "N": "buff:03303"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03303",
+      "name": "S档",
+      "tips": "原版未提供说明",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03301"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03302"
+          }
+        },
+        {
+          "effect": "cfg500_v16_cycle_next",
+          "args": {
+            "N": "buff:03301"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03357",
+      "name": "兴奋",
+      "tips": "造成伤害增加20%",
+      "effects": [
+        {
+          "effect": "buff_damage_up",
+          "args": {
+            "N": "20"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03358"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03359"
+          }
+        },
+        {
+          "effect": "cfg500_v16_mood_cycle_3357",
+          "args": {
+            "N": "buff:03358"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03358",
+      "name": "淡定",
+      "tips": "每回合恢复20点体力",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03357"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03359"
+          }
+        },
+        {
+          "effect": "cfg500_v16_mood_cycle_3358",
+          "args": {
+            "N": "buff:03359",
+            "M": "20"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03359",
+      "name": "焦虑",
+      "tips": "每回合恢复5点怒气",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03357"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03358"
+          }
+        },
+        {
+          "effect": "cfg500_v16_mood_cycle_3359",
+          "args": {
+            "N": "buff:03357",
+            "M": "5"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03382",
+      "name": "1级冰妖",
+      "tips": "物攻伤害增加10%",
+      "effects": [
+        {
+          "effect": "cfg500_v17_ice_physical_up",
+          "args": {
+            "N": "10"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03383"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03384"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03383",
+      "name": "2级冰妖",
+      "tips": "物攻伤害增加15%",
+      "effects": [
+        {
+          "effect": "cfg500_v17_ice_physical_up",
+          "args": {
+            "N": "15"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03382"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03384"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03384",
+      "name": "3级冰妖",
+      "tips": "物攻伤害增加20%",
+      "effects": [
+        {
+          "effect": "cfg500_v17_ice_physical_up",
+          "args": {
+            "N": "20"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03382"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03383"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03275",
+      "name": "坏蛋否",
+      "tips": "造成伤害＞99点时变为坏蛋",
+      "effects": [
+        {
+          "effect": "cfg500_v17_bad_transform",
+          "args": {
+            "N": "buff:03276",
+            "A": "99"
+          }
+        },
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03276"
+          }
+        }
+      ],
+      "reviewed": false
+    },
+    {
+      "key": "buff:03276",
+      "name": "坏蛋",
+      "tips": "无效果",
+      "effects": [
+        {
+          "effect": "cfg500_v7_buff_exclusive_circle",
+          "args": {
+            "X": "buff:03275"
+          }
+        }
+      ],
+      "reviewed": false
     }
   ],
   "emblems": [
@@ -97188,8 +100663,11 @@
       "tips": "具有流水圈时物攻伤害增加10%",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_emblem_v7_watercircle_damage_1",
+          "args": {
+            "N": "10",
+            "X": "buff:03208"
+          }
         }
       ],
       "reviewed": false
@@ -98278,8 +101756,18 @@
       "tips": "具有正电极时造成伤害增加15点 负电极时受到伤害减少15点",
       "effects": [
         {
-          "effect": "emblem_not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode_damage_up_flat",
+          "args": {
+            "X": "buff:03452",
+            "N": "15"
+          }
+        },
+        {
+          "effect": "cfg500_v15_mode_damage_down_flat",
+          "args": {
+            "X": "buff:03453",
+            "N": "15"
+          }
         }
       ],
       "reviewed": false
@@ -100616,8 +104104,13 @@
       "tips": "具有计划时每回合恢复5点怒气",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode3_round_anger",
+          "args": {
+            "X": "buff:03263",
+            "Y": "buff:03264",
+            "Z": "buff:03265",
+            "N": "5"
+          }
         }
       ],
       "reviewed": false
@@ -100739,8 +104232,11 @@
       "tips": "具有流水圈时特攻伤害增加10%",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v5_feature_v7_watercircle_damage_2",
+          "args": {
+            "N": "10",
+            "X": "buff:03208"
+          }
         }
       ],
       "reviewed": false
@@ -100865,8 +104361,11 @@
       "tips": "对手是坏蛋时自身受到伤害减少15%",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_oppo_mode_damage_down",
+          "args": {
+            "X": "buff:03276",
+            "N": "15"
+          }
         }
       ],
       "reviewed": false
@@ -100980,8 +104479,13 @@
       "tips": "自身具有档位时增加35点双攻值",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_gear_dual_attack",
+          "args": {
+            "X": "buff:03301",
+            "Y": "buff:03302",
+            "Z": "buff:03303",
+            "N": "35"
+          }
         }
       ],
       "reviewed": false
@@ -101119,8 +104623,10 @@
       "tips": "使自身轮流获得兴奋 淡定 焦虑",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v16_mood_entry",
+          "args": {
+            "N": "buff:03357"
+          }
         }
       ],
       "reviewed": false
@@ -101214,8 +104720,13 @@
       "tips": "冰妖每2回合会自动升级",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v17_ice_stage_round",
+          "args": {
+            "X": "buff:03382",
+            "Y": "buff:03383",
+            "Z": "buff:03384",
+            "N": "2"
+          }
         }
       ],
       "reviewed": false
@@ -101270,8 +104781,18 @@
       "tips": "站立时每回合恢复5点怒气 独立时伤害增加10%",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode_round_anger",
+          "args": {
+            "X": "buff:03416",
+            "N": "5"
+          }
+        },
+        {
+          "effect": "feature_self_buff_damage_up",
+          "args": {
+            "X": "buff:03417",
+            "N": "10"
+          }
         }
       ],
       "reviewed": false
@@ -101914,8 +105435,17 @@
       "tips": "首次出场获得日蚀 造成伤害＜对手时变为月蚀 ＞对手时变为日蚀",
       "effects": [
         {
-          "effect": "feature_not_implemented",
-          "args": {}
+          "effect": "cfg500_v15_mode_first_appearance",
+          "args": {
+            "N": "buff:03496"
+          }
+        },
+        {
+          "effect": "cfg500_v15_compare_round_mode",
+          "args": {
+            "N": "buff:03496",
+            "M": "buff:03497"
+          }
         }
       ],
       "reviewed": false
