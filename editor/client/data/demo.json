@@ -15274,16 +15274,16 @@
     },
     {
       "key": "cfg500_self_regen_pct",
-      "name": "自身最大体力N%的恢复印记",
+      "name": "使自身获得N印记，自身最大体力M%",
       "group": "skill-default-this",
       "params": [
         {
-          "key": "X",
+          "key": "N",
           "type": "buff",
           "options": []
         },
         {
-          "key": "N",
+          "key": "M",
           "type": "default",
           "options": []
         }
@@ -15295,22 +15295,22 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "self.attachBuff($X, value = self.mhp * $N / 100);"
+          "code": "self.attachBuff($N, value = self.mhp * $M / 100);"
         }
       ]
     },
     {
       "key": "cfg500_self_buff_round_add",
-      "name": "自身X印记回合数加N",
+      "name": "使自身N印记回合加M",
       "group": "skill-default-this",
       "params": [
         {
-          "key": "X",
+          "key": "N",
           "type": "buff",
           "options": []
         },
         {
-          "key": "N",
+          "key": "M",
           "type": "default",
           "options": []
         }
@@ -15322,22 +15322,22 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (self.buff($X).round > 0) { self.buff($X).round += $N; }"
+          "code": "if (self.buff($N).round > 0) { self.buff($N).round += $M; }"
         }
       ]
     },
     {
       "key": "cfg500_ignore_miss_oppo_buff_value",
-      "name": "无视Miss获得印记",
+      "name": "使对手获得N印记M点",
       "group": "skill-default-this",
       "params": [
         {
-          "key": "X",
+          "key": "N",
           "type": "buff",
           "options": []
         },
         {
-          "key": "N",
+          "key": "M",
           "type": "default",
           "options": []
         }
@@ -15349,8 +15349,11 @@
             "target": "this",
             "when": "any"
           },
-          "code": "oppo.attachBuff($X, value = $N);"
+          "code": "oppo.attachBuff($N, value = $M);"
         }
+      ],
+      "conditions": [
+        "无视Miss"
       ]
     },
     {
@@ -15530,16 +15533,16 @@
     },
     {
       "key": "cfg500_chance_oppo_buff_value",
-      "name": "概率R%使对手获得X印记N点",
+      "name": "使对手获得N印记M点",
       "group": "skill-default-this",
       "params": [
         {
-          "key": "X",
+          "key": "N",
           "type": "buff",
           "options": []
         },
         {
-          "key": "N",
+          "key": "M",
           "type": "default",
           "options": []
         },
@@ -15556,8 +15559,11 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if (rand100($R)) { oppo.attachBuff($X, value = $N); }"
+          "code": "if (rand100($R)) { oppo.attachBuff($N, value = $M); }"
         }
+      ],
+      "conditions": [
+        "概率R%"
       ]
     },
     {
@@ -46505,8 +46511,8 @@
         {
           "effect": "cfg500_self_regen_pct",
           "args": {
-            "X": "buff:03018",
-            "N": "13"
+            "N": "buff:03018",
+            "M": "13"
           }
         }
       ],
@@ -46560,8 +46566,8 @@
         {
           "effect": "cfg500_self_regen_pct",
           "args": {
-            "X": "buff:03018",
-            "N": "10"
+            "N": "buff:03018",
+            "M": "10"
           }
         }
       ],
@@ -46582,8 +46588,8 @@
         {
           "effect": "cfg500_self_buff_round_add",
           "args": {
-            "X": "buff:03018",
-            "N": "2"
+            "N": "buff:03018",
+            "M": "2"
           }
         }
       ],
@@ -46862,8 +46868,8 @@
         {
           "effect": "cfg500_ignore_miss_oppo_buff_value",
           "args": {
-            "X": "buff:01004",
-            "N": "60"
+            "N": "buff:01004",
+            "M": "60"
           }
         }
       ],
@@ -47167,8 +47173,8 @@
         {
           "effect": "cfg500_self_regen_pct",
           "args": {
-            "X": "buff:03018",
-            "N": "13"
+            "N": "buff:03018",
+            "M": "13"
           }
         }
       ],
@@ -57022,8 +57028,8 @@
         {
           "effect": "cfg500_chance_oppo_buff_value",
           "args": {
-            "X": "buff:01004",
-            "N": "50",
+            "N": "buff:01004",
+            "M": "50",
             "R": "10"
           }
         }
@@ -61004,8 +61010,8 @@
         {
           "effect": "cfg500_self_regen_pct",
           "args": {
-            "X": "buff:03018",
-            "N": "25"
+            "N": "buff:03018",
+            "M": "25"
           }
         }
       ],
@@ -64460,8 +64466,8 @@
         {
           "effect": "cfg500_self_regen_pct",
           "args": {
-            "X": "buff:03018",
-            "N": "8"
+            "N": "buff:03018",
+            "M": "8"
           }
         }
       ],
