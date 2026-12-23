@@ -30562,12 +30562,12 @@
             "target": "this",
             "when": "hit"
           },
-          "code": "if(rand100($R*(skill.vars.targetHp>=oppo.mhp?$M:1))){oppo.attachBuff($N);}"
+          "code": "if(rand100($R*(skill.vars.targetHp>=oppo.mhp?$M/100:1))){oppo.attachBuff($N);}"
         }
       ],
       "conditions": [
         "概率R%",
-        "对手满体力时概率倍率M"
+        "对手满体力时倍率M/100"
       ]
     }
   ],
@@ -88088,7 +88088,7 @@
           "args": {
             "N": "buff:00005",
             "R": "20",
-            "M": "1.75"
+            "M": "175"
           }
         }
       ],
