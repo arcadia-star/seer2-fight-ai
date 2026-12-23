@@ -359,7 +359,7 @@ for (const [key, name] of [
 const clearWeakness = skillEffects.find(effect => effect.key === 'clear_self_debuffs');
 const clearWeaknessRow = effectOutcomeRows(skillEffects).find(row => row.group === effectOutcomeKey(clearWeakness));
 const clearWeaknessCard = effectOutcomeCard(clearWeaknessRow, { selectedKey: clearWeakness.key, onSelect: () => {} });
-assert.deepEqual([...clearWeaknessCard.querySelectorAll('.effect-condition-label')].map(label => label.textContent), ['无额外条件', '自身具有X印记']);
+assert.deepEqual([...clearWeaknessCard.querySelectorAll('.effect-condition-label')].map(label => label.textContent), ['无额外条件', '自身具有X印记', '天气环境为X']);
 for (const [key, name, params] of [
   ['change_weather', '使环境变为N天气', [['N', 'weather']]],
   ['chance_weather_otherwise', '使环境变为NM天气之一', [['N', 'weather'], ['M', 'weather']]],
@@ -375,9 +375,9 @@ for (const [key, name, params] of [
 const damageRows = effectOutcomeRows(skillEffects);
 for (const [name, keys] of [
   ['造成伤害增加N%', ['damage_pct_up', 'oppo_hp_lt_ratio_damage_pct_up', 'acting_last_damage_pct_up', 'acting_first_damage_pct_up',
-    'self_has_buff_damage_pct_up', 'chance_damage_pct_up', 'consecutive_hit_damage', 'last_damage_gt_150_damage_pct_up']],
+    'self_has_buff_damage_pct_up', 'chance_damage_pct_up', 'consecutive_hit_damage', 'last_damage_gt_150_damage_pct_up', 'cfg500_oppo_buff_present_damage_pct_up', 'cfg500_self_atk_gt_oppo_damage_pct_up', 'cfg500_self_def_gt_oppo_damage_pct_up', 'cfg500_v5_v8_oppo_weak_pct_damage', 'cfg500_v5_v9_water2_pct']],
   ['造成伤害减少N%', ['self_has_buff_damage_pct_down', 'consume_self_buff_value_fail_damage_down', 'consecutive_hit_side_effect_damage_down']],
-  ['造成伤害不低于N点', ['damage_minimum', 'self_has_buff_damage_minimum']],
+  ['造成伤害不低于N点', ['damage_minimum', 'self_has_buff_damage_minimum', 'cfg500_last_act_damage_minimum', 'cfg500_self_hp_gt_oppo_damage_minimum', 'cfg500_self_weight_gt_oppo_damage_minimum', 'cfg500_v5_v8_attack_weak_min', 'cfg500_v5_v8_character_min_hurt', 'cfg500_v5_v9_water1_min']],
 ]) {
   const row = damageRows.find(row => row.name === name);
   assert.ok(row, name);

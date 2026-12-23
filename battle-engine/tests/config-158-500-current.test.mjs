@@ -35,3 +35,15 @@ e.debugSetWeather(20003);assert.equal(attrs(11053).power.value,attrs(11053).powe
 e.debugSetWeather(20009);assert.equal(attrs(10984).accuracy.value,1);
 e.debugSetWeather(0);assert.equal(attrs(10984).accuracy.value,0);
 console.log('✓ 最新引擎属性条件：严格体力阈值、天气实时切换与清除');
+// Reuse current upstream implementation, not the old range or consumption code.
+e=fixture([10853],163);p=e.getActivePet(1);e.debugSetHp(p.pid,Math.floor(p.mhp/2));e.debugSetAnger(p.pid,100);
+const beforeDrain=e.getActivePet(1).hp;const drainState=e.submitRoundActions({type:'skill',skillId:10853},{type:'pass'});
+const damage=drainState.turnRecords.find(r=>r.movePid===p.pid).damage;
+assert.ok(damage>0);assert.equal(e.getActivePet(1).hp,beforeDrain+Math.floor(damage/4));
+e=fixture([11024],186);assert.equal(attrs(11024).combo.minValue,2);assert.equal(attrs(11024).combo.maxValue,3);
+e=fixture([11653],255);p=e.getActivePet(1);assert.equal(attrs(11653).power.value,attrs(11653).power.base);
+e.debugAttachBuff(p.pid,3342,{count:1});assert.equal(attrs(11653).power.value,attrs(11653).power.base+50);
+assert.equal(e.getActivePet(1).buffs.find(b=>b.id===3342).count,1,'current preview must not consume');
+e.debugSetAnger(p.pid,100);e.submitRoundActions({type:'skill',skillId:11653},{type:'pass'});
+assert.ok(!e.getActivePet(1).buffs.some(b=>b.id===3342&&b.count>0),'actual resolution consumes one resource');
+console.log('✓ 当前上游兼容词条：单move实际伤害吸血、连击预测范围、读预览不扣除与实际消耗');

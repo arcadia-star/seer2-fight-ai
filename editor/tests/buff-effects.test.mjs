@@ -13,8 +13,8 @@ const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/da
 const ws = createWorkspace(data);
 const definitions = ws.buffEffects;
 const buffs = ws.objects.filter(object => object.kind === 'buff');
-assert.equal(buffs.length,286);
-assert.equal(definitions.length,210);
+assert.equal(buffs.length,292);
+assert.equal(definitions.length,215);
 assert.ok(!definitions.some(effect=>/^【☀/.test(effect.name)));
 const deferredEffect=definitions.find(effect=>effect.key==='buff_not_implemented');
 assert.equal(deferredEffect.name,'暂未实现');
@@ -22,10 +22,11 @@ assert.equal(deferredEffect.group,'buff-empty-effect');
 assert.deepEqual(deferredEffect.blocks,[]);
 assert.deepEqual(buffs.filter(buff => buff.effects.some(item => item.effect === deferredEffect.key)), []);
 const domains=buffs.filter(buff=>buff.name.includes('领域'));
-assert.equal(domains.length,36);
+assert.equal(domains.length,37);
 assert.ok(!definitions.some(effect=>effect.key==='special_yite_domain'));
 assert.ok(!definitions.some(effect=>effect.key.startsWith('buff_field_')));
 const singleEffectDomains=new Map([
+  [3518,{effect:"cfg500_v25_domain_low_hp_rage",args:{}}],
   [3415,{effect:"cfg500_v22_zodiac_domain",args:{N:"15"}}],
   [3220,{effect:'buff_evasion_up_value',args:{}}],
   [3221,{effect:'buff_evasion_up_value',args:{}}],

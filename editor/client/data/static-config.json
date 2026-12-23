@@ -55584,6 +55584,78 @@
       "countMerge": "set",
       "pointMerge": "add",
       "valueMerge": "set"
+    },
+    {
+      "id": 3306,
+      "name": "强力恢复",
+      "elapse": 1,
+      "defaultRound": 3,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3467,
+      "name": "冰结环",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 6,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3632,
+      "name": "星斑",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 7,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3633,
+      "name": "星耀闪光",
+      "elapse": 1,
+      "defaultRound": 3,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3200,
+      "name": "花粉弥漫",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 3,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "add",
+      "pointMerge": "add",
+      "valueMerge": "set"
+    },
+    {
+      "id": 3518,
+      "name": "烈火领域",
+      "elapse": 0,
+      "defaultRound": 1,
+      "maxCount": 0,
+      "maxPoint": 0,
+      "roundMerge": "set",
+      "countMerge": "set",
+      "pointMerge": "add",
+      "valueMerge": "set"
     }
   ],
   "characters": [
