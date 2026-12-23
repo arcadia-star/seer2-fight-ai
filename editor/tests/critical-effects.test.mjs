@@ -35,6 +35,9 @@ const fixtures = [
     [10694, 'critical_self_rage_restore', '20', [], () => [['write', 'self', 'anger', 40]]],
     [10717, 'critical_buff_apply_opponent', 'buff:01001', [], () => [['attachPetBuff', 'oppo', 'buff:01001']]],
     [10726, 'critical_buff_apply_opponent', 'buff:01001', [], () => [['attachPetBuff', 'oppo', 'buff:01001']]],
+    [11109, 'critical_self_rage_restore', '15', [], () => [['write', 'self', 'anger', 35]]],
+    [11119, 'critical_self_rage_restore', '20', [], () => [['write', 'self', 'anger', 40]]],
+    [13226, 'critical_buff_apply_opponent', 'buff:00005', [], () => [['attachPetBuff', 'oppo', 'buff:00005']]],
     [12337, 'critical_self_hp_restore', '50', [{ effect: 'critical_rate_up', args: { N: '20' } }], hp => [['write', 'self', 'hp', hp + 50]]],
 ];
 const references = ws.objects.filter(object => object.effects.some(item => variants.some(([key]) => key === item.effect)));
