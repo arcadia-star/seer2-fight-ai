@@ -550,6 +550,7 @@ export function createObject(partial = {}) {
     kind,
     name: partial.name || '',
     reviewed: partial.reviewed === true,
+    flavor: partial.flavor || '',
     tips: partial.tips || partial.description || partial.features || '',
     effects: (partial.effects || [
       ...(partial.instances || []).map((instance) => ({ ...instance, effect: instance.effect || instance.effectKey || instance.effectId || instance.entryKey || instance.entryId, args: instance.args || instance.values })),

@@ -231,6 +231,8 @@ pub struct ReplaySnapshot {
 pub struct SimpleMetaView {
     pub id: i32,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
 }
 
@@ -251,6 +253,8 @@ pub struct StagesView {
 pub struct BuffViewState {
     pub id: i32,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
     pub round: i32,
     pub count: i32,
@@ -346,6 +350,8 @@ pub struct DamagePreviewView {
 pub struct SkillViewState {
     pub id: i32,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
     pub category: i32,
     pub is_ultimate: bool,
@@ -1430,6 +1436,7 @@ impl BattleEngine {
                 .map(|f| SimpleMetaView {
                     id: f.id,
                     name: f.name.clone(),
+                    flavor: f.flavor.clone(),
                     tips: f.tips.clone(),
                 })
         } else {
@@ -1445,11 +1452,13 @@ impl BattleEngine {
                     .map(|e| SimpleMetaView {
                         id: e.id,
                         name: e.name.clone(),
+                        flavor: e.flavor.clone(),
                         tips: e.tips.clone(),
                     })
                     .unwrap_or_else(|| SimpleMetaView {
                         id: eid,
                         name: format!("纹章{}", eid),
+                        flavor: String::new(),
                         tips: String::new(),
                     })
             })
@@ -1465,6 +1474,7 @@ impl BattleEngine {
                 BuffViewState {
                     id: b.id,
                     name: b.name.clone(),
+                    flavor: cfg.flavor,
                     tips: cfg.tips,
                     round: b.round,
                     count: b.count,
@@ -1517,6 +1527,7 @@ impl BattleEngine {
             skills.push(SkillViewState {
                 id: cfg.id,
                 name: cfg.name,
+                flavor: cfg.flavor,
                 tips: cfg.tips,
                 category: cfg.category,
                 is_ultimate: cfg.category == 80 || cfg.category == 81,
@@ -1569,6 +1580,7 @@ impl BattleEngine {
                 .map(|w| SimpleMetaView {
                     id: w.id,
                     name: w.name.clone(),
+                    flavor: w.flavor.clone(),
                     tips: w.tips.clone(),
                 })
         } else {

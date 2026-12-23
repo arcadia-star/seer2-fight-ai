@@ -79,6 +79,20 @@ export function empty(text) {
   return h('div', { class: 'empty', text });
 }
 
+/** 多行文本输入（支持换行，例如技能/特性多段说明） */
+export function textareaInput(value, onInput, opts = {}) {
+  const el = h('textarea', {
+    class: `input ${opts.class || ''}`.trim(),
+    rows: opts.rows || 3,
+    placeholder: opts.placeholder || '',
+    title: opts.title || '',
+    disabled: opts.disabled,
+    oninput: (e) => onInput(e.target.value),
+  });
+  el.value = value ?? '';
+  return el;
+}
+
 /** 一行文本输入（逐字修改走 patch，不重建 DOM） */
 export function textInput(value, onInput, opts = {}) {
   return h('input', {

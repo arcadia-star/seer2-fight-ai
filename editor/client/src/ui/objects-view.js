@@ -158,7 +158,7 @@ export function mount(container, ctx) {
     return (ws.objects || []).filter((o) => {
       if (o.kind !== filter) return false;
       if (pendingOnly && o.reviewed === true) return false;
-      return matchesSearch(`${o.name} ${o.key || ''} ${o.tips || ''}`, search);
+      return matchesSearch(`${o.name} ${o.key || ''} ${o.flavor || ''} ${o.tips || ''}`, search);
     });
   }
 
@@ -303,7 +303,8 @@ export function mount(container, ctx) {
               field('名称', h('span', { text: obj.name || '—' })),
               field('唯一标识', h('span', { class: 'mono', text: obj.key || '—' })),
             ]),
-            field('说明', h('span', { text: obj.tips || '—' })),
+            obj.flavor ? field('风味描述', h('span', { class: 'faint', style: 'white-space:pre-line', text: obj.flavor })) : null,
+            field('说明', h('span', { style: 'white-space:pre-line', text: obj.tips || '—' })),
           ]),
         ]),
         h('div', { class: 'card' }, [

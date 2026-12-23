@@ -92,6 +92,10 @@ pub fn esc_html(s: &str) -> String {
     out
 }
 
+fn esc_html_br(s: &str) -> String {
+    esc_html(s).replace("\r\n", "\n").replace('\n', "<br>")
+}
+
 fn format_num_val(v: &NumVal) -> String {
     match v {
         NumVal::Int(i) => i.to_string(),
@@ -320,8 +324,15 @@ fn format_damage_preview_sections(preview: &DamagePreviewView) -> Vec<String> {
 /// Format skill tooltip HTML matching web FightUI (`SkillTip.as` htmlText).
 pub fn build_skill_tips_html(sk: &SkillViewState) -> String {
     let mut sections = Vec::new();
+    let mut desc_lines = Vec::new();
+    if !sk.flavor.is_empty() {
+        desc_lines.push(format!("<font color='#94A3B8'>{}</font>", esc_html_br(&sk.flavor)));
+    }
     if !sk.tips.is_empty() {
-        sections.push(format!("<font color='#CBD5E1'>{}</font>", esc_html(&sk.tips)));
+        desc_lines.push(format!("<font color='#E2E8F0'>{}</font>", esc_html_br(&sk.tips)));
+    }
+    if !desc_lines.is_empty() {
+        sections.push(desc_lines.join("<br>"));
     }
     if let Some(preview) = &sk.damage_preview {
         sections.extend(format_damage_preview_sections(preview));
@@ -466,9 +477,15 @@ pub fn build_compact_buff(b: &BuffViewState) -> CompactBuff {
         "<font color='#7DD3FC'>{}</font>",
         esc_html(&meta.join("　"))
     ));
+    if !b.flavor.is_empty() {
+        lines.push(format!(
+            "<font color='#94A3B8'>{}</font>",
+            esc_html_br(&b.flavor)
+        ));
+    }
     let rendered = format_buff_tips_text(b);
     if !rendered.is_empty() {
-        lines.push(format!("<font color='#E2E8F0'>{}</font>", esc_html(&rendered)));
+        lines.push(format!("<font color='#E2E8F0'>{}</font>", esc_html_br(&rendered)));
     }
     if !b.vars.is_empty() {
         let vars_str: Vec<String> = b.vars.iter().map(|(k, v)| format!("{}={}", k, v)).collect();
@@ -619,10 +636,16 @@ pub fn build_feature_badge(feature: &SimpleMetaView) -> CompactBadgeItem {
         esc_html(&name),
         feature.id
     )];
+    if !feature.flavor.is_empty() {
+        lines.push(format!(
+            "<font color='#94A3B8'>{}</font>",
+            esc_html_br(&feature.flavor)
+        ));
+    }
     if !feature.tips.is_empty() {
         lines.push(format!(
             "<font color='#E2E8F0'>{}</font>",
-            esc_html(&feature.tips)
+            esc_html_br(&feature.tips)
         ));
     }
     CompactBadgeItem {
@@ -641,10 +664,16 @@ pub fn build_emblem_badge(emblem: &SimpleMetaView) -> CompactBadgeItem {
         esc_html(&emblem.name),
         emblem.id
     )];
+    if !emblem.flavor.is_empty() {
+        lines.push(format!(
+            "<font color='#94A3B8'>{}</font>",
+            esc_html_br(&emblem.flavor)
+        ));
+    }
     if !emblem.tips.is_empty() {
         lines.push(format!(
             "<font color='#E2E8F0'>{}</font>",
-            esc_html(&emblem.tips)
+            esc_html_br(&emblem.tips)
         ));
     }
     CompactBadgeItem {
@@ -1128,16 +1157,14 @@ impl FightUiFrameEncoder {
         let (w_code, w_tips) = match &state.weather {
             Some(w) => {
                 let code = weather_code_from_id(w.id);
-                let tips = if w.tips.is_empty() {
-                    format!("<font color='#38BDF8'><b>{}</b></font>", esc_html(&w.name))
-                } else {
-                    format!(
-                        "<font color='#38BDF8'><b>{}</b></font><br><font color='#E2E8F0'>{}</font>",
-                        esc_html(&w.name),
-                        esc_html(&w.tips)
-                    )
-                };
-                (code, tips)
+                let mut w_lines = vec![format!("<font color='#38BDF8'><b>{}</b></font>", esc_html(&w.name))];
+                if !w.flavor.is_empty() {
+                    w_lines.push(format!("<font color='#94A3B8'>{}</font>", esc_html_br(&w.flavor)));
+                }
+                if !w.tips.is_empty() {
+                    w_lines.push(format!("<font color='#E2E8F0'>{}</font>", esc_html_br(&w.tips)));
+                }
+                (code, w_lines.join("<br>"))
             }
             None => (0, String::new()),
         };

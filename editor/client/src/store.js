@@ -50,6 +50,7 @@ function compactWorkspace(ws) {
   const compactObject = (object) => ({
     key: object.key,
     name: object.name,
+    ...(object.flavor ? { flavor: object.flavor } : {}),
     tips: object.tips || '',
     effects: (object.effects || []).map((item) => item.effect !== undefined
       ? { effect: item.effect, args: item.args || {} }

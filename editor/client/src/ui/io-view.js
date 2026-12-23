@@ -92,6 +92,7 @@ export type EffectItem = Instance | Block;
 export interface Skill {
   key: string;
   name: string;
+  flavor?: string;
   tips: string;
   effects: EffectItem[];
   reviewed?: boolean;
@@ -99,6 +100,7 @@ export interface Skill {
 export interface Buff {
   key: string;
   name: string;
+  flavor?: string;
   tips: string;
   effects: EffectItem[];
   reviewed?: boolean;
@@ -106,6 +108,7 @@ export interface Buff {
 export interface Emblem {
   key: string;
   name: string;
+  flavor?: string;
   tips: string;
   effects: EffectItem[];
   reviewed?: boolean;
@@ -113,6 +116,7 @@ export interface Emblem {
 export interface Feature {
   key: string;
   name: string;
+  flavor?: string;
   tips: string;
   effects: EffectItem[];
   reviewed?: boolean;
@@ -120,6 +124,7 @@ export interface Feature {
 export interface Item {
   key: string;
   name: string;
+  flavor?: string;
   tips: string;
   effects: EffectItem[];
   reviewed?: boolean;
@@ -127,6 +132,7 @@ export interface Item {
 export interface Weather {
   key: string;
   name: string;
+  flavor?: string;
   tips: string;
   effects: EffectItem[];
   reviewed?: boolean;

@@ -93,10 +93,10 @@ export class WasmConfigStore {
         hp: 60, atk: 60, def: 60, spk: 60, spf: 60, spd: 60, height: 50, weight: 50, moveIds: [],
       },
       skill: (id) => this.skillsById.get(Number(id)) || {
-        id: Number(id), name: '', tips: '', category: 1, type1: 1, power: 0, anger: 0, combo: 1, accuracy: 100, critical: 5, priority: 0,
+        id: Number(id), name: '', flavor: '', tips: '', category: 1, type1: 1, power: 0, anger: 0, combo: 1, accuracy: 100, critical: 5, priority: 0,
       },
       buff: (id) => this.buffsById.get(Number(id)) || {
-        id: Number(id), name: '', tips: '', elapse: 0, defaultRound: 1, maxCount: 0, maxPoint: 0,
+        id: Number(id), name: '', flavor: '', tips: '', elapse: 0, defaultRound: 1, maxCount: 0, maxPoint: 0,
         roundMerge: 'set', countMerge: 'add', pointMerge: 'add', valueMerge: 'set',
       },
       character: (id) => this.charactersById.get(Number(id)) || {

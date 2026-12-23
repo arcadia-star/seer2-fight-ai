@@ -1837,4 +1837,33 @@ test('统一 dealHurt：平分（split = 1）、盾反/吸收反弹（reflect）
   }
 });
 
+test('双字段 flavor + 多行 tips 拼接渲染与天气本系精灵（STAB）增伤校验', () => {
+  // 1. 飞流瀑布 (10011) 同时含浪漫 flavor 与多行 tips，且不改 FightUI 由适配层拼成双色 HTML
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20001, weatherId: 20001, // 晴天（草/光精灵本系 +35%）
+    leftTeam: { pets: [{ monsterId: 3, normalSkillIds: [10011, 10035], emblems: [], featureId: 0 }] }, // 迪兰特（水系）带草系技能 10035
+    rightTeam: { pets: [{ monsterId: 9, normalSkillIds: [10035], emblems: [], featureId: 0 }] }, // 拉奥叶（草系）带草系技能 10035
+  });
+  const s = eng.getViewState();
+  const sk10011 = s.teams[0].active.skills.find(sk => sk.id === 10011);
+  assert.equal(sk10011.flavor, '从上倾下瀑布攻击对手');
+  assert.ok(sk10011.tips.includes('\n'), '飞流瀑布多行 tips 应保留换行');
+  const html = buildSkillTipsHtml(sk10011);
+  assert.ok(
+    html.startsWith(`<font color='#94A3B8'>从上倾下瀑布攻击对手</font><br><font color='#E2E8F0'>【💠】清空弱点记号<br>每个增加50点威力</font>`),
+    `SkillTip 应先柔和展示 flavor 再换行展示多行 tips，实际：${html}`
+  );
+  // 2. 160 个原改服【数字】命中前缀均已清理，且无空印记 tips / 烈日 bug 备注
+  assert.ok(!store.skillsById.get(10015).tips.includes('【85】'));
+  assert.ok(!store.weathersById.get(20022).tips.includes('bug'));
+  assert.ok([...store.buffsById.values()].every(b => b.tips.trim().length > 0), '所有印记均应有非空说明');
+
+  // 3. 晴天下，仅草/光精灵使用本系技能享受 35% 增伤，水系精灵使用草系技能 10035 不享受晴天加成
+  const waterUsingGrass = s.teams[0].active.skills.find(sk => sk.id === 10035);
+  const grassUsingGrass = s.teams[1].active.skills.find(sk => sk.id === 10035);
+  const hasSunnyMod = (sk) => (sk.damagePreview?.attack?.modifiers || []).some(m => m.active && m.op === 'addPct' && m.value === 35);
+  assert.equal(hasSunnyMod(waterUsingGrass), false, '水系精灵使用草系技能不应享受晴天本系增伤');
+  assert.equal(hasSunnyMod(grassUsingGrass), true, '草系精灵使用草系技能应享受晴天 35% 本系增伤');
+});
+
 console.log(`\n✓ 全部 ${passed} 项 BattleEngine 核心测试通过 ✅`);

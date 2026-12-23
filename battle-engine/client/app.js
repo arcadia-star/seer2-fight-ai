@@ -50,6 +50,7 @@ const esc = (s) => String(s ?? '')
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
+const escBr = (s) => esc(s).replace(/\r\n/g, '\n').replace(/\n/g, '<br>');
 
 const appTop = document.getElementById('app-top');
 const appRoot = document.getElementById('app');
@@ -738,15 +739,15 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
             <label class="form-field">精灵特性
               <select class="select" data-pet-field="featureId">${featOptions}</select>
             </label>
-            ${featObj?.tips ? `<div class="trait-hint">${esc(featObj.tips)}</div>` : ''}
+            ${featObj?.tips ? `<div class="trait-hint">${escBr(featObj.tips)}</div>` : ''}
             <label class="form-field">第一纹章
               <select class="select" data-pet-field="emblem0">${buildEmblemOpts(emb1)}</select>
             </label>
-            ${emb1Obj?.tips ? `<div class="trait-hint" style="border-left-color:var(--amber)">${esc(emb1Obj.tips)}</div>` : ''}
+            ${emb1Obj?.tips ? `<div class="trait-hint" style="border-left-color:var(--amber)">${escBr(emb1Obj.tips)}</div>` : ''}
             <label class="form-field">第二纹章
               <select class="select" data-pet-field="emblem1">${buildEmblemOpts(emb2)}</select>
             </label>
-            ${emb2Obj?.tips ? `<div class="trait-hint" style="border-left-color:var(--amber)">${esc(emb2Obj.tips)}</div>` : ''}
+            ${emb2Obj?.tips ? `<div class="trait-hint" style="border-left-color:var(--amber)">${escBr(emb2Obj.tips)}</div>` : ''}
           </div>
 
           <div class="editor-section">
@@ -799,7 +800,8 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
                       ${sk.priority ? `<span>先制 ${sk.priority > 0 ? '+' : ''}${sk.priority}</span>` : ''}
                       ${sk.combo > 1 ? `<span>连击 ${sk.combo}</span>` : ''}
                     </div>
-                    <div class="skill-slot-tips">${esc(sk.tips || '无特殊效果')}</div>
+                    ${sk.flavor ? `<div class="skill-slot-tips" style="color:var(--text-muted)">${escBr(sk.flavor)}</div>` : ''}
+                    <div class="skill-slot-tips">${escBr(sk.tips || '无特殊效果')}</div>
                   </div>
                 `;
               }).join('')}
@@ -824,7 +826,8 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
                         ${ult ? '<button class="btn xs danger" id="btn-clear-ultimate">清空</button>' : ''}
                       </div>
                     </div>
-                    ${ult ? `<div class="skill-slot-tips">${esc(ult.tips || '无特殊效果')}</div>` : ''}
+                    ${ult?.flavor ? `<div class="skill-slot-tips" style="color:var(--text-muted)">${escBr(ult.flavor)}</div>` : ''}
+                    ${ult ? `<div class="skill-slot-tips">${escBr(ult.tips || '无特殊效果')}</div>` : ''}
                   </div>
                 `;
               })()}
@@ -954,6 +957,7 @@ function renderPickerListItems() {
     const origin = learnableOrigins.get(s.id);
     return s.name.toLowerCase().includes(q)
       || String(s.id).includes(q)
+      || (s.flavor || '').toLowerCase().includes(q)
       || (s.tips || '').toLowerCase().includes(q)
       || (origin && origin.name.toLowerCase().includes(q));
   }).slice(0, 100);
@@ -974,7 +978,8 @@ function renderPickerListItems() {
             ${fromPreBadge}
             <span class="badge">威 ${s.power} · 怒 ${s.anger} · 命 ${s.accuracy}%${s.priority ? ` · 先制 ${s.priority > 0 ? '+' : ''}${s.priority}` : ''}</span>
           </div>
-          <div class="picker-item-sub">${esc(s.tips || '无特殊效果')}</div>
+          ${s.flavor ? `<div class="picker-item-sub" style="color:var(--text-muted)">${escBr(s.flavor)}</div>` : ''}
+          <div class="picker-item-sub">${escBr(s.tips || '无特殊效果')}</div>
         </div>
         <span class="btn xs primary">装备</span>
       </div>
@@ -1602,7 +1607,8 @@ function renderSkillCard(team, pet, sk, state) {
         </div>
         <span style="font-family:var(--mono);font-size:11px;color:var(--text-muted)">#${sk.id}</span>
       </div>
-      ${sk.tips ? `<div class="skill-card-tips">${esc(sk.tips)}</div>` : ''}
+      ${sk.flavor ? `<div class="skill-card-tips" style="color:var(--text-muted)">${escBr(sk.flavor)}</div>` : ''}
+      ${sk.tips ? `<div class="skill-card-tips">${escBr(sk.tips)}</div>` : ''}
       ${sk.damagePreview ? (() => {
         const dp = sk.damagePreview;
         const fmtPct = (v) => `${Number.isInteger(v) ? v : Number(v.toFixed(1))}%`;

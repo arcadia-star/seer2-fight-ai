@@ -52,6 +52,8 @@ pub struct SkillCfg {
     pub id: i32,
     pub key: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
     pub category: i32,
     pub type1: i32,
@@ -69,6 +71,8 @@ pub struct BuffCfg {
     pub id: i32,
     pub key: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
     pub elapse: i32,
     pub default_round: i32,
@@ -134,6 +138,8 @@ pub struct MetaCfg {
     pub id: i32,
     pub key: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub flavor: String,
     pub tips: String,
 }
 
@@ -404,6 +410,8 @@ pub struct RawEntityObj {
     #[serde(default)]
     pub name: String,
     #[serde(default)]
+    pub flavor: String,
+    #[serde(default)]
     pub tips: String,
     #[serde(default)]
     pub effects: Vec<RawEffectRef>,
@@ -527,6 +535,7 @@ impl DslConfigStore {
                     .filter(|v| !v.is_empty())
                     .unwrap_or_else(|| format!("技能{}", s.id))
             };
+            let flavor = ds.map(|d| d.flavor.clone()).unwrap_or_default();
             let tips = ds.map(|d| d.tips.clone()).unwrap_or_default();
             skills_by_id.insert(
                 s.id,
@@ -534,6 +543,7 @@ impl DslConfigStore {
                     id: s.id,
                     key: format!("skill:{}", s.id),
                     name,
+                    flavor,
                     tips,
                     category: s.category,
                     type1: s.type1,
@@ -555,6 +565,7 @@ impl DslConfigStore {
                 } else {
                     ds.name.clone()
                 },
+                flavor: ds.flavor.clone(),
                 tips: ds.tips.clone(),
                 category: 1,
                 type1: 1,
@@ -586,6 +597,7 @@ impl DslConfigStore {
                 .map(|d| d.key.clone())
                 .filter(|k| !k.is_empty())
                 .unwrap_or_else(|| format!("buff:{:05}", b.id));
+            let flavor = db.map(|d| d.flavor.clone()).unwrap_or_default();
             let tips = db.map(|d| d.tips.clone()).unwrap_or_default();
             buffs_by_id.insert(
                 b.id,
@@ -593,6 +605,7 @@ impl DslConfigStore {
                     id: b.id,
                     key,
                     name,
+                    flavor,
                     tips,
                     elapse: b.elapse,
                     default_round: b.default_round,
@@ -617,6 +630,7 @@ impl DslConfigStore {
                 } else {
                     db.name.clone()
                 },
+                flavor: db.flavor.clone(),
                 tips: db.tips.clone(),
                 elapse: 1,
                 default_round: 3,
@@ -683,6 +697,7 @@ impl DslConfigStore {
                         } else {
                             e.name.clone()
                         },
+                        flavor: e.flavor.clone(),
                         tips: e.tips.clone(),
                     },
                 )
@@ -703,6 +718,7 @@ impl DslConfigStore {
                         } else {
                             f.name.clone()
                         },
+                        flavor: f.flavor.clone(),
                         tips: f.tips.clone(),
                     },
                 )
@@ -723,6 +739,7 @@ impl DslConfigStore {
                         } else {
                             w.name.clone()
                         },
+                        flavor: w.flavor.clone(),
                         tips: w.tips.clone(),
                     },
                 )
@@ -743,6 +760,7 @@ impl DslConfigStore {
                         } else {
                             s.name.clone()
                         },
+                        flavor: s.flavor.clone(),
                         tips: s.tips.clone(),
                     },
                 )
@@ -900,6 +918,7 @@ impl DslConfigStore {
             id,
             key: format!("skill:{}", id),
             name: format!("技能{}", id),
+            flavor: String::new(),
             tips: String::new(),
             category: 1,
             type1: 1,
@@ -925,6 +944,7 @@ impl DslConfigStore {
             id,
             key: format!("buff:{:05}", id),
             name: format!("印记{}", id),
+            flavor: String::new(),
             tips: String::new(),
             elapse: 0,
             default_round: 1,
