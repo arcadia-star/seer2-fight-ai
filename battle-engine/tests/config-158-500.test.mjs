@@ -502,3 +502,54 @@ assert.equal(attrs(e,12695).combo.value,3);assert.equal(attrs(e,12695).priority.
 const hit10=(flag)=>{const t=match([10001],3);const p=t.getActivePet(1);if(flag)t.debugAttachBuff(p.pid,3596,{round:1});t.submitRoundActions({type:'pass'},{type:'pass'});if(flag)assert.ok(t.getViewState().teams[0].active.buffs.some(b=>b.id===3596));let before=t.getActivePet(2).hp;t.submitRoundActions({type:'skill',skillId:10001},{type:'pass'});assert.ok(!t.getViewState().teams[0].active.buffs.some(b=>b.id===3596));return before-t.getActivePet(2).hp;};
 assert.ok(Math.abs(hit10(true)-hit10(false)*2)<=1,'倍率在最终取整前计算');
 console.log('✓ 第十轮：变向下回合阶段、看穿下一次实际攻击伤害倍增与消耗');
+// Eleventh wave: permanent, contagious twin heart counters transfer on received attack only.
+e=match([10912,10916],3);pet=e.getActivePet(1);
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:10912},{type:'pass'});
+const count11=(t,side,id)=>t.getViewState().teams[side].active.buffs.find(b=>b.id===id)?.count||0;
+assert.equal(count11(e,1,3155),1,'fresh mark must start on actual target');assert.equal(count11(e,0,3155),0);
+assert.equal(attrs(e,10916).power.value,attrs(e,10916).power.base+50);
+e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(count11(e,1,3155),1);
+e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:10916},{type:'pass'});
+assert.equal(count11(e,1,3155),0);assert.equal(count11(e,0,3155),2);
+for(const id of [3155,3162]){
+ const t=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0},{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+ const p=t.getActivePet(1),foe=t.getActivePet(2);
+ t.debugAttachBuff(p.pid,id,{count:3});t.debugAttachBuff(foe.pid,id,{count:3});
+ t.submitRoundActions({type:'pass'},{type:'skill',skillId:10001});
+ assert.equal(count11(t,0,id),0);assert.equal(count11(t,1,id),5,'same-name collision adds and caps');
+ t.submitRoundActions({type:'skill',skillId:10001},{type:'pass'});assert.equal(count11(t,1,id),0);assert.equal(count11(t,0,id),5);
+ t.submitRoundActions({type:'switch',toPid:102},{type:'pass'});assert.equal(count11(t,0,id),0);
+ t.submitRoundActions({type:'switch',toPid:101},{type:'pass'});assert.equal(count11(t,0,id),5);
+}
+console.log('✓ 第十一轮：双子永续感染印记，实际转移、同名合并封顶、跨换宠保留');
+for(const f of [1151,1152]){
+ const t=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:f}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+ t.debugAttachBuff(t.getActivePet(1).pid,1003,{round:3});assert.equal(count11(t,0,1003),0);
+ t.debugAttachBuff(t.getActivePet(2).pid,3666,{round:1});t.submitRoundActions({type:'pass'},{type:'skill',skillId:10001});
+ assert.equal(t.getActivePet(1)[f===1151?'atkStage':'defStage'],1);
+ assert.equal(t.getActivePet(1)[f===1151?'spkStage':'spfStage'],1);
+}
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[300107],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+pet=e.getActivePet(1);e.debugSetHp(pet.pid,100);e.debugAttachBuff(e.getActivePet(2).pid,6,{round:3});e.submitRoundActions({type:'pass'},{type:'pass'});assert.equal(e.getActivePet(1).hp,100+Math.floor(pet.mhp/8));
+e=new BattleEngine({configStore:store,compiled,seed:42,leftTeam:{pets:[{monsterId:3,level:100,skillIds:[10001,13122],emblems:[300225],featureId:0}]},rightTeam:{pets:[{monsterId:3,level:100,skillIds:[10001],emblems:[],featureId:0}]}});
+for(let i=1;i<=8;i++){
+ e.submitRoundActions({type:'pass'},{type:'pass'});
+ assert.equal(count11(e,0,3689),Math.min(6,i));
+ assert.equal(attrs(e,13122).power.value,attrs(e,13122).power.base+20*Math.min(6,i));
+ assert.equal(attrs(e,10001).power.value,attrs(e,10001).power.base);
+}
+console.log('✓ 第十一轮：爪/月灵不良免疫与受暴击强化，梦回睡眠恢复1/8，爆瀑逐轮仅指定技能封顶120');
+// Historical twin guide explicitly places stage reduction before actual attack.
+for(const id of [10913,10927]){
+ e=match([id],3);pet=e.getActivePet(1);e.debugAttachBuff(pet.pid,id===10913?3155:3162,{count:1});
+ e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:id},{type:'pass'});
+ assert.equal(e.getActivePet(2)[id===10913?'defStage':'spfStage'],-1);
+ e=match([id],3);pet=e.getActivePet(1);e.debugAttachBuff(pet.pid,id===10913?3155:3162,{count:1});
+ e.debugAttachBuff(pet.pid,6,{round:2});e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:id},{type:'pass'});
+ assert.equal(e.getActivePet(2)[id===10913?'defStage':'spfStage'],0,'blocked skill must not weaken opponent');
+}
+e=match([10946,10001],3);pet=e.getActivePet(1);e.debugSetAnger(pet.pid,100);e.submitRoundActions({type:'skill',skillId:10946},{type:'pass'});
+assert.equal(e.getActivePet(1).spkStage,1);
+for(let i=0;i<4;i++){assert.equal(attrs(e,10001).accuracy.value,1);e.submitRoundActions({type:'pass'},{type:'pass'});}
+assert.equal(attrs(e,10001).accuracy.value,0);
+console.log('✓ 第十一轮：强袭/审判攻击前且被控制不弱化、光线锁定特攻+1及未来四回合必中');
