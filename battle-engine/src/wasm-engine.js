@@ -66,6 +66,7 @@ export class WasmConfigStore {
     this.itemsById = new Map((meta.items || []).map((it) => [it.id, Object.freeze(it)]));
     this.emblemsById = new Map((meta.emblems || []).map((e) => [e.id, Object.freeze(e)]));
     this.featuresById = new Map((meta.features || []).map((f) => [f.id, Object.freeze(f)]));
+    this.transformsById = new Map((meta.transforms || []).map((t) => [t.id, Object.freeze(t)]));
     this.weathersById = new Map((meta.weathers || []).map((w) => [w.id, Object.freeze(w)]));
 
     this.typeRates = new Map();
@@ -80,6 +81,7 @@ export class WasmConfigStore {
     this.items = Object.freeze([...this.itemsById.values()].sort((a, b) => a.id - b.id));
     this.emblems = Object.freeze([...this.emblemsById.values()].sort((a, b) => a.id - b.id));
     this.features = Object.freeze([...this.featuresById.values()].sort((a, b) => a.id - b.id));
+    this.transforms = Object.freeze([...this.transformsById.values()].sort((a, b) => a.id - b.id));
     this.weathers = Object.freeze([...this.weathersById.values()].sort((a, b) => a.id - b.id));
 
     this.dslConfig = Object.freeze({
@@ -149,6 +151,7 @@ export class WasmConfigStore {
     if (kind === 'buff') return this.buffsById.get(n)?.name || `印记${n}`;
     if (kind === 'emblem') return this.emblemsById.get(n)?.name || `纹章${n}`;
     if (kind === 'feature') return this.featuresById.get(n)?.name || `特性${n}`;
+    if (kind === 'transform') return this.transformsById.get(n)?.name || `变身${n}`;
     if (kind === 'item') return this.itemsById.get(n)?.name || `道具${n}`;
     if (kind === 'weather') return this.weathersById.get(n)?.name || `天气${n}`;
     return `${kind}:${n}`;
@@ -166,6 +169,7 @@ export class WasmCompiledWorkspace {
       buff: Object.freeze({ size: stats.buffCount }),
       emblem: Object.freeze({ size: stats.emblemCount }),
       feature: Object.freeze({ size: stats.featureCount }),
+      transform: Object.freeze({ size: stats.transformCount || 0 }),
       weather: Object.freeze({ size: stats.weatherCount }),
       system: Object.freeze({ size: stats.systemCount }),
     });
@@ -198,6 +202,13 @@ export function loadWasmWorkspace(demoData, staticConfig) {
 function normalizeActionForRust(action) {
   if (!action || action.type === 'pass') return { type: 'pass' };
   if (action.type === 'switch') return { type: 'switch', toPid: Number(action.toPid) };
+  if (action.type === 'useItem') {
+    return {
+      type: 'useItem',
+      itemId: Number(action.itemId || 0),
+      targetPid: Number(action.targetPid || 0),
+    };
+  }
   if (action.type === 'skill') {
     return {
       type: 'skill',
@@ -226,10 +237,14 @@ function normalizeTeamForRust(team) {
       if (Array.isArray(p.normalSkillIds)) out.normalSkillIds = p.normalSkillIds.map(Number);
       if (p.ultimateSkillId !== undefined) out.ultimateSkillId = Number(p.ultimateSkillId);
       if (p.featureId !== undefined) out.featureId = Number(p.featureId);
+      if (p.transformId !== undefined) out.transformId = Number(p.transformId);
       if (Array.isArray(p.emblems)) out.emblems = p.emblems.map(Number);
       if (Array.isArray(p.items)) out.items = p.items.map((it) => ({ id: Number(it.id), count: Number(it.count ?? 1) }));
       return out;
     }),
+    bagItems: Array.isArray(team?.bagItems)
+      ? team.bagItems.map((it) => ({ id: Number(it.id), count: Number(it.count ?? 1) })).filter((it) => it.id > 0 && it.count > 0)
+      : [],
   };
 }
 
@@ -275,11 +290,12 @@ export class BattleEngine {
       this.compiled = init.compiled;
       this._recordTimeline = Boolean(init.recordTimeline);
     } else {
-      const { configStore, compiled, seed = 20260101, weatherId = 0, leftTeam, rightTeam, recordTimeline = false } = init;
+      const { configStore, compiled, seed = 20260101, weatherId = 0, allowItems = true, leftTeam, rightTeam, recordTimeline = false } = init;
       const adapter = requireAdapter();
       const setup = {
         seed: (Number(seed) >>> 0) || 1,
         weatherId: Number(weatherId || 0),
+        allowItems: allowItems !== false,
         leftTeam: normalizeTeamForRust(leftTeam),
         rightTeam: normalizeTeamForRust(rightTeam),
         recordTimeline: Boolean(recordTimeline),
@@ -330,6 +346,7 @@ export class BattleEngine {
         version: replay.version || 1,
         seed: (Number(replay.seed) >>> 0) || 1,
         weatherId: Number(replay.weatherId || 0),
+        allowItems: replay.allowItems !== false,
         leftTeam: normalizeTeamForRust(replay.leftTeam),
         rightTeam: normalizeTeamForRust(replay.rightTeam),
         actions: (replay.actions || []).map((a) => (

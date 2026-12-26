@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -216,7 +217,7 @@ for (const owner of [{ kind: 'buff', key: 'buff:13506' }, { kind: 'skill', key: 
 }
 
 // Real Yite output uses parameterized domain checks and annotates each buff.
-const data = JSON.parse(fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const data = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const snapshot = JSON.stringify(data), ws = createWorkspace(data);
 const workspaceSnapshot = JSON.stringify(ws);
 const heartSkill = ws.objects.find(item => item.key === 'skill:10424');

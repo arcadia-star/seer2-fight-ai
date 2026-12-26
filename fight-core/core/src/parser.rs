@@ -79,8 +79,10 @@ fn is_typed_literal_prefix(ident: &str) -> bool {
             | "system"
             | "petType"
             | "petSex"
+            | "petCharacter"
             | "skillCategory"
             | "hurtCategory"
+            | "itemCategory"
     )
 }
 

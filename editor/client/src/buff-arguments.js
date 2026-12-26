@@ -7,6 +7,7 @@ export const BUFF_NAMED_OPTIONS = {
   consumeBuff: ['count', 'point'],
 };
 export const CHANGE_STATE_NAMED_OPTIONS = Object.freeze(['sideEffect', 'transferred']);
+export const TRANSFORM_NAMED_OPTIONS = Object.freeze(['keepSkills', 'keepFeature', 'keepEmblems', 'keepHpMode', 'keepStages', 'keepBuffs', 'keepTransform']);
 export const CHANGE_ATTR_NAMED_OPTIONS = Object.freeze(['value', 'lazy', 'preview', 'condition', 'description', 'sideEffect']);
 export const DEAL_HURT_NAMED_OPTIONS = Object.freeze(['category', 'critical', 'ignoreShield', 'sideEffect', 'nonLethal', 'split', 'typeRate']);
 const hasValue = raw => Boolean(raw?.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '').trim());
@@ -19,6 +20,11 @@ function namedBuffMethod(call, mask) {
 function isChangeStateMethod(call, mask) {
   const key = call.name.split('.').at(-1);
   return key === 'changeState' && (call.name !== key || /\.\s*$/.test(mask.slice(0, call.index)));
+}
+
+function isTransformMethod(call, mask) {
+  const key = call.name.split('.').at(-1);
+  return key === 'transform' && (call.name !== key || /\.\s*$/.test(mask.slice(0, call.index)));
 }
 
 export function readBuffOption(arg) {
@@ -111,14 +117,40 @@ export function changeStateMethodArguments(call) {
   return { options, issues };
 }
 
+export function transformMethodArguments(call) {
+  const [monsterArg, ...rest] = call.args || [];
+  const options = [];
+  const issues = [];
+  const seen = new Set();
+  const names = TRANSFORM_NAMED_OPTIONS;
+  if (!hasValue(monsterArg?.raw) || readBuffOption(monsterArg)) {
+    issues.push({ index: monsterArg?.start ?? call.open, length: monsterArg?.raw.length || 1, message: 'transform 的第一个参数必须是目标形态 ID' });
+  }
+  for (const arg of rest) {
+    const option = readBuffOption(arg);
+    let message;
+    if (!option) message = `transform 的可选参数须写成 ${names.map(name => name + ' = 表达式').join(' 或 ')}`;
+    else if (!names.includes(option.name)) message = `transform 不支持命名参数「${option.name}」`;
+    else if (seen.has(option.name)) message = `transform 的命名参数「${option.name}」重复`;
+    else if (!hasValue(option.value)) message = `transform 的命名参数「${option.name}」缺少值`;
+    if (message) issues.push({ index: option?.index ?? arg.start, length: option?.name.length || arg.raw.length || 1, message });
+    if (option) {
+      options.push(option);
+      seen.add(option.name);
+    }
+  }
+  return { options, issues };
+}
+
 export function buffOptionLabelOffsets(code, mask = maskNonCode(code)) {
   const offsets = new Set();
-  if (!/\b(?:attachBuff|consumeBuff|changeState|changeAttr|dealHurt)\b/.test(mask)) return offsets;
+  if (!/\b(?:attachBuff|consumeBuff|changeState|transform|changeAttr|dealHurt)\b/.test(mask)) return offsets;
   for (const call of codeCalls(code, mask)) {
     if (!call.args) continue;
     const isDealHurt = call.name === 'dealHurt';
     const isChangeState = isChangeStateMethod(call, mask);
-    if (!namedBuffMethod(call, mask) && !isChangeState && call.name !== 'changeAttr' && !isDealHurt) continue;
+    const isTransform = isTransformMethod(call, mask);
+    if (!namedBuffMethod(call, mask) && !isChangeState && !isTransform && call.name !== 'changeAttr' && !isDealHurt) continue;
     const startIdx = isDealHurt ? 4 : isChangeState ? 3 : 1;
     for (const arg of call.args.slice(startIdx)) {
       const option = readBuffOption(arg);
@@ -128,7 +160,7 @@ export function buffOptionLabelOffsets(code, mask = maskNonCode(code)) {
   return offsets;
 }
 
-/** Translate DSL named options (buff methods, changeState, changeAttr and dealHurt) into object arguments, preserving order and comments. */
+/** Translate DSL named options (buff methods, changeState, transform, changeAttr and dealHurt) into object arguments, preserving order and comments. */
 export function lowerBuffMethodCalls(code) {
   const mask = maskNonCode(code);
   const edits = [];
@@ -145,6 +177,14 @@ export function lowerBuffMethodCalls(code) {
     }
     if (isChangeStateMethod(call, mask)) {
       const { options, issues } = changeStateMethodArguments(call);
+      if (issues.length) throw new SyntaxError(issues[0].message);
+      if (!options.length) continue;
+      edits.push([options[0].index, 0, '{ '], [call.end, 0, ' }']);
+      for (const option of options) edits.push([option.equals, 1, ':']);
+      continue;
+    }
+    if (isTransformMethod(call, mask)) {
+      const { options, issues } = transformMethodArguments(call);
       if (issues.length) throw new SyntaxError(issues[0].message);
       if (!options.length) continue;
       edits.push([options[0].index, 0, '{ '], [call.end, 0, ' }']);

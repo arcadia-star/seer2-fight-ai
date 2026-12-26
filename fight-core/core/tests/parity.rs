@@ -1,3 +1,4 @@
+use seer2_fight_core::config::{load_demo_value_from_data_dir, load_static_value_from_data_dir};
 use seer2_fight_core::{
     AttachBuffOpts, BattleAction, BattleEngine, BattleSetup, CompiledWorkspace, DslConfigStore,
     FightUiFrameEncoder, PetSetupInput, SideSetupInput,
@@ -9,13 +10,13 @@ fn load_real_workspace() -> (Arc<DslConfigStore>, Arc<CompiledWorkspace>) {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let editor_data = manifest_dir.join("..").join("..").join("editor").join("client").join("data");
     let server_data = manifest_dir.join("..").join("config").join("dsl");
-    let data_dir = if editor_data.join("demo.json").exists() {
+    let data_dir = if editor_data.join("workspace").join("meta.json").exists() || editor_data.join("demo.json").exists() {
         editor_data
     } else {
         server_data
     };
     let (demo, store) =
-        DslConfigStore::load_files(&data_dir.join("demo.json"), &data_dir.join("static-config.json"))
+        DslConfigStore::load_dir(&data_dir)
             .expect("failed to load demo.json & static-config.json");
     let compiled = CompiledWorkspace::compile(&demo).expect("failed to compile demo.json");
     (Arc::new(store), Arc::new(compiled))
@@ -26,15 +27,18 @@ fn compiles_all_real_demo_json_and_runs_core_scenarios() {
     let (store, compiled) = load_real_workspace();
     assert!(compiled.total_blocks > 1900, "blocks={}", compiled.total_blocks);
     assert_eq!(compiled.extended_functions.len(), 24);
-    assert_eq!(compiled.skills.len(), 8658);
-    assert_eq!(compiled.buffs.len(), 245);
-    assert_eq!(compiled.systems.len(), 21);
+    assert!(compiled.skills.len() >= 8658);
+    assert!(compiled.buffs.len() >= 1929);
+    assert!(compiled.items.len() >= 24);
+    assert!(compiled.systems.len() >= 22);
 
     // 1. Deterministic match + replay
     let setup = BattleSetup {
         seed: 20260101,
         weather_id: 20001,
+        allow_items: true,
         left_team: SideSetupInput {
+            bag_items: vec![],
             pets: vec![PetSetupInput {
                 monster_id: 110,
                 normal_skill_ids: Some(vec![10774, 10761, 10772]),
@@ -43,6 +47,7 @@ fn compiles_all_real_demo_json_and_runs_core_scenarios() {
             }],
         },
         right_team: SideSetupInput {
+            bag_items: vec![],
             pets: vec![PetSetupInput {
                 monster_id: 6,
                 normal_skill_ids: Some(vec![10023, 10026]),
@@ -116,7 +121,9 @@ fn compiles_all_real_demo_json_and_runs_core_scenarios() {
         BattleSetup {
             seed: 88,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 1,
                     normal_skill_ids: Some(vec![10001]),
@@ -126,6 +133,7 @@ fn compiles_all_real_demo_json_and_runs_core_scenarios() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 4,
                     normal_skill_ids: Some(vec![10011]),
@@ -186,7 +194,9 @@ fn fight_ui_frame_encoder_deltas_and_pvp_perspectives() {
     let setup = BattleSetup {
         seed: 20260101,
         weather_id: 20001,
+        allow_items: true,
         left_team: SideSetupInput {
+            bag_items: vec![],
             pets: vec![PetSetupInput {
                 monster_id: 3,
                 normal_skill_ids: Some(vec![10002, 10004, 10005, 10009]),
@@ -195,6 +205,7 @@ fn fight_ui_frame_encoder_deltas_and_pvp_perspectives() {
             }],
         },
         right_team: SideSetupInput {
+            bag_items: vec![],
             pets: vec![PetSetupInput {
                 monster_id: 6,
                 normal_skill_ids: Some(vec![10023, 10026]),
@@ -280,7 +291,9 @@ fn change_attr_preview_deterministic_range_and_shield_in_rust_fight_ui() {
     let setup = BattleSetup {
         seed: 2026,
         weather_id: 0,
+        allow_items: true,
         left_team: SideSetupInput {
+            bag_items: vec![],
             pets: vec![PetSetupInput {
                 monster_id: 3,
                 normal_skill_ids: Some(vec![10011, 10035, 10566, 10774]),
@@ -290,6 +303,7 @@ fn change_attr_preview_deterministic_range_and_shield_in_rust_fight_ui() {
             }],
         },
         right_team: SideSetupInput {
+            bag_items: vec![],
             pets: vec![PetSetupInput {
                 monster_id: 6,
                 mhp: Some(2000),
@@ -374,7 +388,9 @@ fn change_state_fixes_transfer_self_debuffs_and_absorb_anger_delta() {
         let setup = BattleSetup {
             seed: 42,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 3,
                     normal_skill_ids: Some(vec![10373, 10741]),
@@ -384,6 +400,7 @@ fn change_state_fixes_transfer_self_debuffs_and_absorb_anger_delta() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     mhp: Some(5000),
@@ -484,7 +501,9 @@ fn change_state_fixes_transfer_self_debuffs_and_absorb_anger_delta() {
         let setup = BattleSetup {
             seed: 20260101,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 29,
                     normal_skill_ids: Some(vec![10166, 10168, 10172, 10173]),
@@ -495,6 +514,7 @@ fn change_state_fixes_transfer_self_debuffs_and_absorb_anger_delta() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     mhp: Some(5000),
@@ -549,19 +569,13 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let editor_data = manifest_dir.join("..").join("..").join("editor").join("client").join("data");
     let server_data = manifest_dir.join("..").join("config").join("dsl");
-    let data_dir = if editor_data.join("demo.json").exists() {
+    let data_dir = if editor_data.join("workspace").join("meta.json").exists() || editor_data.join("demo.json").exists() {
         editor_data
     } else {
         server_data
     };
-    let mut demo_val: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(data_dir.join("demo.json")).unwrap(),
-    )
-    .unwrap();
-    let mut static_val: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(data_dir.join("static-config.json")).unwrap(),
-    )
-    .unwrap();
+    let mut demo_val: serde_json::Value = load_demo_value_from_data_dir(&data_dir).unwrap();
+    let mut static_val: serde_json::Value = load_static_value_from_data_dir(&data_dir).unwrap();
 
     // Inject synthetic static skills & buffs for testing all 6 new mechanisms + 4 small patches
     let sc_skills = static_val["skills"].as_array_mut().unwrap();
@@ -734,7 +748,9 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         let setup = BattleSetup {
             seed: 101,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     normal_skill_ids: Some(vec![99001, 99008]),
@@ -744,6 +760,7 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 3,
                     mhp: Some(5000),
@@ -785,13 +802,16 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         let setup = BattleSetup {
             seed: 102,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput { monster_id: 3, mhp: Some(100), hp: Some(100), normal_skill_ids: Some(vec![10001]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() },
                     PetSetupInput { monster_id: 6, normal_skill_ids: Some(vec![10023]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() },
                 ],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput { monster_id: 6, normal_skill_ids: Some(vec![99005]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() }],
             },
             record_timeline: false,
@@ -815,7 +835,9 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         let setup = BattleSetup {
             seed: 103,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 3,
                     normal_skill_ids: Some(vec![99003, 99004]),
@@ -825,6 +847,7 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     normal_skill_ids: Some(vec![99002, 99004]),
@@ -860,7 +883,9 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         let setup = BattleSetup {
             seed: 104,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     mhp: Some(1000),
@@ -872,6 +897,7 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput { monster_id: 3, mhp: Some(500), hp: Some(120), normal_skill_ids: Some(vec![10001]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() },
                     PetSetupInput { monster_id: 6, normal_skill_ids: Some(vec![10023]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() },
@@ -894,10 +920,13 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         let setup = BattleSetup {
             seed: 105,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput { monster_id: 3, normal_skill_ids: Some(vec![10001]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput { monster_id: 6, normal_skill_ids: Some(vec![10023]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() }],
             },
             record_timeline: false,
@@ -931,13 +960,16 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         let setup = BattleSetup {
             seed: 106,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput { monster_id: 6, normal_skill_ids: Some(vec![99005]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() },
                     PetSetupInput { monster_id: 3, normal_skill_ids: Some(vec![10001]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() },
                 ],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput { monster_id: 3, mhp: Some(100), hp: Some(100), normal_skill_ids: Some(vec![10001]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() },
                     PetSetupInput { monster_id: 6, normal_skill_ids: Some(vec![10023]), emblems: Some(vec![]), feature_id: Some(0), ..Default::default() },
@@ -975,7 +1007,9 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
         let setup = BattleSetup {
             seed: 107,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     mhp: Some(1000),
@@ -987,6 +1021,7 @@ fn yuesefu_biluo_dsl_mechanisms_and_small_patches() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 3,
                     mhp: Some(1000),
@@ -1060,7 +1095,9 @@ fn yuesefu_king_999_full_design_effects_runtime() {
         let setup = BattleSetup {
             seed: 99901,
             weather_id: 20001,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput {
                         monster_id: 3,
@@ -1078,6 +1115,7 @@ fn yuesefu_king_999_full_design_effects_runtime() {
                 ],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput {
                         monster_id: 999,
@@ -1109,7 +1147,9 @@ fn yuesefu_king_999_full_design_effects_runtime() {
             BattleSetup {
                 seed: 99901,
                 weather_id: 0,
+                allow_items: true,
                 left_team: SideSetupInput {
+                    bag_items: vec![],
                     pets: vec![PetSetupInput {
                         monster_id: 3,
                         normal_skill_ids: Some(vec![10001]),
@@ -1119,6 +1159,7 @@ fn yuesefu_king_999_full_design_effects_runtime() {
                     }],
                 },
                 right_team: SideSetupInput {
+                    bag_items: vec![],
                     pets: vec![PetSetupInput {
                         monster_id: 6,
                         normal_skill_ids: Some(vec![10023]),
@@ -1184,7 +1225,9 @@ fn yuesefu_king_999_full_design_effects_runtime() {
         let setup = BattleSetup {
             seed: 99902,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput {
                         monster_id: 999,
@@ -1203,6 +1246,7 @@ fn yuesefu_king_999_full_design_effects_runtime() {
                 ],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     mhp: Some(5000),
@@ -1340,7 +1384,9 @@ fn kados_248_multi_move_side_effects_revive_and_emblem() {
     let setup = BattleSetup {
         seed: 24801,
         weather_id: 0,
+        allow_items: true,
         left_team: SideSetupInput {
+            bag_items: vec![],
             pets: vec![PetSetupInput {
                 monster_id: 248,
                 mhp: Some(1000),
@@ -1350,6 +1396,7 @@ fn kados_248_multi_move_side_effects_revive_and_emblem() {
             }],
         },
         right_team: SideSetupInput {
+            bag_items: vec![],
             pets: vec![PetSetupInput {
                 monster_id: 6,
                 mhp: Some(10000),
@@ -1429,19 +1476,13 @@ fn p0_p1_first500_dsl_mechanisms() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let editor_data = manifest_dir.join("..").join("..").join("editor").join("client").join("data");
     let server_data = manifest_dir.join("..").join("config").join("dsl");
-    let data_dir = if editor_data.join("demo.json").exists() {
+    let data_dir = if editor_data.join("workspace").join("meta.json").exists() || editor_data.join("demo.json").exists() {
         editor_data
     } else {
         server_data
     };
-    let mut demo_val: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(data_dir.join("demo.json")).unwrap(),
-    )
-    .unwrap();
-    let mut static_val: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(data_dir.join("static-config.json")).unwrap(),
-    )
-    .unwrap();
+    let mut demo_val: serde_json::Value = load_demo_value_from_data_dir(&data_dir).unwrap();
+    let mut static_val: serde_json::Value = load_static_value_from_data_dir(&data_dir).unwrap();
 
     // Inject synthetic static skills & buffs for P0-1..P0-4 and P1-1..P1-4
     let sc_skills = static_val["skills"].as_array_mut().unwrap();
@@ -1592,7 +1633,9 @@ fn p0_p1_first500_dsl_mechanisms() {
         let setup = BattleSetup {
             seed: 50001,
             weather_id: 20001,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 248,
                     mhp: Some(2000),
@@ -1605,6 +1648,7 @@ fn p0_p1_first500_dsl_mechanisms() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     mhp: Some(5000),
@@ -1676,7 +1720,9 @@ fn p0_p1_first500_dsl_mechanisms() {
         let setup = BattleSetup {
             seed: 50002,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput {
                         monster_id: 3,
@@ -1699,6 +1745,7 @@ fn p0_p1_first500_dsl_mechanisms() {
                 ],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 6,
                     mhp: Some(5000),
@@ -1761,7 +1808,9 @@ fn p0_p1_first500_dsl_mechanisms() {
             let setup = BattleSetup {
                 seed: 50003,
                 weather_id: 0,
+                allow_items: true,
                 left_team: SideSetupInput {
+                    bag_items: vec![],
                     pets: vec![PetSetupInput {
                         monster_id: 6,
                         mhp: Some(2000),
@@ -1773,6 +1822,7 @@ fn p0_p1_first500_dsl_mechanisms() {
                     }],
                 },
                 right_team: SideSetupInput {
+                    bag_items: vec![],
                     pets: vec![PetSetupInput {
                         monster_id: 3,
                         mhp: Some(5000),
@@ -1826,24 +1876,18 @@ fn p0_p1_first500_dsl_mechanisms() {
 
 #[test]
 fn p0_p1_501_1000_dsl_mechanisms() {
-    use seer2_fight_core::{fight_ui::pet_type_name, NumVal};
+use seer2_fight_core::{fight_ui::pet_type_name, NumVal};
 
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let editor_data = manifest_dir.join("..").join("..").join("editor").join("client").join("data");
     let server_data = manifest_dir.join("..").join("config").join("dsl");
-    let data_dir = if editor_data.join("demo.json").exists() {
+    let data_dir = if editor_data.join("workspace").join("meta.json").exists() || editor_data.join("demo.json").exists() {
         editor_data
     } else {
         server_data
     };
-    let mut demo_val: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(data_dir.join("demo.json")).unwrap(),
-    )
-    .unwrap();
-    let mut static_val: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(data_dir.join("static-config.json")).unwrap(),
-    )
-    .unwrap();
+    let mut demo_val: serde_json::Value = load_demo_value_from_data_dir(&data_dir).unwrap();
+    let mut static_val: serde_json::Value = load_static_value_from_data_dir(&data_dir).unwrap();
 
     // Inject synthetic static skills & buffs for 501-1000 P0/P1 mechanisms
     let sc_skills = static_val["skills"].as_array_mut().unwrap();
@@ -2000,8 +2044,13 @@ fn p0_p1_501_1000_dsl_mechanisms() {
                 { "hook": "onSkillAttr", "args": { "target": "oppo", "attr": "oppoEvasionRate", "phase": "modify" }, "code": "if (eventSkill.category == skillCategory:1) { changeAttr(add, 100); }" }
             ]
         }),
-        // 99214: placeholder
-        serde_json::json!({ "key": "buff:99214", "name": "备用", "tips": "", "effects": [] }),
+        // 99214: dynamically sets defender type1 to grass (2) via onPetAttr(type1)
+        serde_json::json!({
+            "key": "buff:99214", "name": "草系化", "tips": "",
+            "effects": [
+                { "hook": "onPetAttr", "args": { "target": "self", "attr": "type1", "phase": "modify" }, "code": "changeAttr(set, petType:2);" }
+            ]
+        }),
     ] {
         d_buffs.push(bf);
     }
@@ -2031,7 +2080,9 @@ fn p0_p1_501_1000_dsl_mechanisms() {
         let setup = BattleSetup {
             seed: 60001,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput {
                         monster_id: 3, // 水 (type1=3)
@@ -2054,6 +2105,7 @@ fn p0_p1_501_1000_dsl_mechanisms() {
                 ],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 12, // 法伊娜 普通 (type1=1)
                     mhp: Some(5000),
@@ -2122,7 +2174,7 @@ fn p0_p1_501_1000_dsl_mechanisms() {
         let preview_neutral = eng.get_view_state().teams[0].active.as_ref().unwrap().skills
             .iter().find(|s| s.id == 99202).unwrap()
             .damage_preview.as_ref().unwrap().attack.as_ref().unwrap().max;
-        eng.pet_mut(201).unwrap().type1 = 2; // 草 -> 火打草 = 200%
+        eng.attach_buff(201, 99214, AttachBuffOpts::default(), None); // 草 -> 火打草 = 200%
         eng.invalidate_attr_cache();
         let preview_super = eng.get_view_state().teams[0].active.as_ref().unwrap().skills
             .iter().find(|s| s.id == 99202).unwrap()
@@ -2134,7 +2186,7 @@ fn p0_p1_501_1000_dsl_mechanisms() {
             preview_super,
             preview_neutral
         );
-        eng.pet_mut(201).unwrap().type1 = 1;
+        eng.remove_buff(201, 99214);
         eng.invalidate_attr_cache();
 
         // P1-2: Cycle-safe cross-attribute equalization (phase = post) in BOTH read orders
@@ -2245,16 +2297,16 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let editor_data = manifest_dir.join("..").join("..").join("editor").join("client").join("data");
     let server_data = manifest_dir.join("..").join("config").join("dsl");
-    let data_dir = if editor_data.join("demo.json").exists() {
+    let data_dir = if editor_data.join("workspace").join("meta.json").exists() || editor_data.join("demo.json").exists() {
         editor_data
     } else {
         server_data
     };
 
     let mut demo_val: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(data_dir.join("demo.json")).unwrap()).unwrap();
+        load_demo_value_from_data_dir(&data_dir).unwrap();
     let mut static_val: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(data_dir.join("static-config.json")).unwrap()).unwrap();
+        load_static_value_from_data_dir(&data_dir).unwrap();
 
     // Inject minimal synthetic skills/buffs/feature to test the last 4 DSL mechanisms
     static_val["skills"].as_array_mut().unwrap().extend([
@@ -2319,7 +2371,7 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
     .expect("from_json_strs failed");
     let store = Arc::new(store_raw);
     let compiled = Arc::new(CompiledWorkspace::compile(&demo_raw).unwrap());
-    assert_eq!(store.monsters.len(), 994, "导入后的可玩非系统精灵应为 994 只");
+    assert!(store.monsters.len() >= 1009, "导入后的可玩非系统精灵应不少于 1009 只，实际 {}", store.monsters.len());
     assert_eq!(store.monster(1, None).star_lv, 2);
     assert_eq!(store.monster(999, None).star_lv, 6);
 
@@ -2328,7 +2380,9 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
         let setup = BattleSetup {
             seed: 70001,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 1, // starLv = 2
                     mhp: Some(5000),
@@ -2340,6 +2394,7 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 999, // starLv = 6
                     mhp: Some(5000),
@@ -2429,7 +2484,9 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
         let setup = BattleSetup {
             seed: 70002,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 1,
                     mhp: Some(5000),
@@ -2442,6 +2499,7 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
                 }],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 2595, // newly imported playable monster (>2500)!
                     mhp: Some(5000),
@@ -2536,7 +2594,8 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
         assert!(eng.pet(201).unwrap().anger <= 25, "对手怒气先降至 5，再加受击/回合末怒气");
 
         // 17982 雷魂地裂破: typeRate floored at 100, sure hit, attaches 麻痹 (buff:00004)
-        eng.pet_mut(201).unwrap().type1 = 13; // 暗影 vs 普通 (typeRate normally 50)
+        eng.pet_mut(201).unwrap().monster_id = 977; // 暗影 (type1=13) vs 普通 (typeRate normally 50)
+        eng.pet_mut(201).unwrap().type1 = 13;
         eng.pet_mut(201).unwrap().hp = 500000;
         eng.pet_mut(201).unwrap().mhp = 500000;
         eng.invalidate_attr_cache();
@@ -2554,7 +2613,9 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
         let setup = BattleSetup {
             seed: 70003,
             weather_id: 0,
+            allow_items: true,
             left_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![
                     PetSetupInput {
                         monster_id: 1,
@@ -2586,6 +2647,7 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
                 ],
             },
             right_team: SideSetupInput {
+                bag_items: vec![],
                 pets: vec![PetSetupInput {
                     monster_id: 4,
                     mhp: Some(5000),
@@ -2623,5 +2685,1969 @@ fn final_four_dsl_mechanisms_and_system_skill_pool() {
         assert_eq!(eng.pet(101).unwrap().anger, 0, "阵亡离场精灵怒气归零");
         assert_eq!(eng.pet(103).unwrap().entry.anger, 40, "阵亡补位同样继承 80% 怒气 (50*0.8=40)");
         assert_eq!(eng.pet(103).unwrap().anger, 40);
+    }
+}
+
+#[test]
+fn battle_medicines_hp_anger_revive_and_allow_items() {
+    use seer2_fight_core::ItemSetupInput;
+    let (store, compiled) = load_real_workspace();
+    let setup = BattleSetup {
+        seed: 20260707,
+        weather_id: 0,
+        allow_items: true,
+        left_team: SideSetupInput {
+            bag_items: vec![
+                ItemSetupInput { id: 200013, count: 2 }, // 高级体力药剂 +100 HP
+                ItemSetupInput { id: 200023, count: 1 }, // 高级怒气药剂 +30 anger
+                ItemSetupInput { id: 200062, count: 1 }, // 初级复活药水 1/2 mhp
+                ItemSetupInput { id: 200063, count: 1 }, // 集体复活药水 full mhp all fainted
+            ],
+            pets: vec![
+                PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(400),
+                    hp: Some(150),
+                    normal_skill_ids: Some(vec![10011]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                },
+                PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(400),
+                    hp: Some(400),
+                    normal_skill_ids: Some(vec![10025]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                },
+                PetSetupInput {
+                    monster_id: 9,
+                    mhp: Some(500),
+                    hp: Some(500),
+                    normal_skill_ids: Some(vec![10035]),
+                    emblems: Some(vec![]),
+                    feature_id: Some(0),
+                    ..Default::default()
+                },
+            ],
+        },
+        right_team: SideSetupInput {
+            bag_items: vec![],
+            pets: vec![PetSetupInput {
+                monster_id: 3,
+                mhp: Some(400),
+                hp: Some(400),
+                normal_skill_ids: Some(vec![10011]),
+                emblems: Some(vec![]),
+                feature_id: Some(0),
+                ..Default::default()
+            }],
+        },
+        record_timeline: true,
+    };
+    let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+    // 1. HP potion (+100 HP) works on alive active pet
+    eng.pet_mut(101).unwrap().hp = 150;
+    eng.pet_mut(101).unwrap().anger = 20;
+    let st0 = eng.get_view_state();
+    assert_eq!(st0.allow_items, true);
+    let hp_item = st0.teams[0].bag_items.iter().find(|it| it.id == 200013).unwrap();
+    assert_eq!(hp_item.count, 2);
+    assert!(hp_item.enabled_targets.contains(&101));
+    // Revive potion not usable when nobody is fainted
+    let rev_item = st0.teams[0].bag_items.iter().find(|it| it.id == 200062).unwrap();
+    assert!(rev_item.enabled_targets.is_empty());
+
+    eng.submit_round_actions(
+        BattleAction::UseItem { item_id: 200013, target_pid: 101 },
+        BattleAction::Pass,
+    )
+    .unwrap();
+    assert_eq!(eng.pet(101).unwrap().hp, 250, "高级体力药剂恢复 100 体力");
+    assert_eq!(eng.bag_item_count(1, 200013), 1, "消耗 1 个高级体力药剂");
+
+    // 2. Anger potion (+30 anger) works on alive pet (+15 round-end anger)
+    let anger_before = eng.pet(101).unwrap().anger;
+    eng.submit_round_actions(
+        BattleAction::UseItem { item_id: 200023, target_pid: 101 },
+        BattleAction::Pass,
+    )
+    .unwrap();
+    assert_eq!(eng.pet(101).unwrap().anger, (anger_before + 30 + 15).min(100));
+    assert_eq!(eng.bag_item_count(1, 200023), 0, "高级怒气药剂已用完");
+    // Re-using depleted anger potion must fail
+    assert!(eng
+        .submit_round_actions(
+            BattleAction::UseItem { item_id: 200023, target_pid: 101 },
+            BattleAction::Pass,
+        )
+        .is_err());
+
+    // 3. Single revive (200062) restores fainted bench pet 102 to 1/2 mhp (200)
+    eng.pet_mut(102).unwrap().hp = 0;
+    eng.pet_mut(102).unwrap().alive = 0;
+    eng.pet_mut(103).unwrap().hp = 0;
+    eng.pet_mut(103).unwrap().alive = 0;
+    eng.submit_round_actions(
+        BattleAction::UseItem { item_id: 200062, target_pid: 102 },
+        BattleAction::Pass,
+    )
+    .unwrap();
+    assert_eq!(eng.pet(102).unwrap().alive, 1, "初级复活药水复活 102");
+    assert_eq!(eng.pet(102).unwrap().hp, 200, "初级复活药水恢复 1/2 最大体力");
+    assert_eq!(eng.pet(103).unwrap().alive, 0, "单体复活不影响 103");
+
+    // 4. Collective revive (200063) revives all fainted teammates to full mhp
+    eng.pet_mut(102).unwrap().hp = 0;
+    eng.pet_mut(102).unwrap().alive = 0;
+    eng.submit_round_actions(
+        BattleAction::UseItem { item_id: 200063, target_pid: 0 },
+        BattleAction::Pass,
+    )
+    .unwrap();
+    assert_eq!(eng.pet(102).unwrap().alive, 1);
+    assert_eq!(eng.pet(102).unwrap().hp, 400);
+    assert_eq!(eng.pet(103).unwrap().alive, 1);
+    assert_eq!(eng.pet(103).unwrap().hp, 500);
+
+    // 5. allow_items = false blocks remaining HP potion
+    eng.arena.allow_items = false;
+    assert!(eng
+        .submit_round_actions(
+            BattleAction::UseItem { item_id: 200013, target_pid: 101 },
+            BattleAction::Pass,
+        )
+        .is_err());
+}
+
+#[test]
+fn combat_transform_miracles_biluo_fusions_and_skipped_items() {
+    let (store, compiled) = load_real_workspace();
+
+    // 1. 神迹米咔 (939 -> 940): HP < 1/2 -> type1=22, skill type1=22, FightUiFrameEncoder syncs transform
+    {
+        let setup = BattleSetup {
+            seed: 91001,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 939,
+                    mhp: Some(1000),
+                    hp: Some(1000),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: true,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        let mut enc = FightUiFrameEncoder::new(false, false, false);
+        let init_state = eng.get_view_state();
+        let init_events = eng.drain_ui_timeline();
+        let _ = enc.encode_init_batch(&init_state, &init_events, &store, None, "operate", &|pid| pid);
+
+        let before_sid = eng.pet(101).unwrap().skill_ids[0];
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 12, "变身前神迹米咔为光系(12)");
+        assert_ne!(eng.read_skill_attr(101, before_sid, "type1", true).value, 22);
+
+        eng.change_pet_state(101, "hp", "sub", 600.0, 0); // 1000 -> 400 (< 1/2)
+        assert_eq!(eng.pet(101).unwrap().monster_id, 940, "神迹米咔体力<1/2自动变身为940");
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 22, "神迹米咔变身后为神迹系(22)");
+        assert_eq!(eng.read_skill_attr(101, before_sid, "type1", true).value, 22, "system:601 强制技能为神迹系(22)");
+
+        let events = eng.drain_ui_timeline();
+        let cur_state = eng.get_view_state();
+        let batch = enc.encode_timeline_batch(&events, &cur_state, &store, None, "operate", &|pid| pid);
+        let saw_transform_patch = batch.frames.iter().any(|f| {
+            f.patch.as_ref().and_then(|p| p.left.as_ref()).map(|list| {
+                list.iter().any(|pp| pp.pid == 101 && pp.monster_id == Some(940) && pp.type1 == Some(22))
+            }).unwrap_or(false)
+        });
+        assert!(saw_transform_patch, "FightUI 帧增量应同步变身后的 monster_id=940 与 type1=22");
+    }
+
+    // 2. 神迹雷伊 (982 -> 983): lethal damage endure 1 HP + transform, preview must NOT mutate
+    {
+        let setup = BattleSetup {
+            seed: 91002,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 982,
+                    mhp: Some(100),
+                    hp: Some(100),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        // Damage preview must NOT trigger transform
+        let _vs = eng.get_view_state();
+        assert_eq!(eng.pet(101).unwrap().monster_id, 982, "预览不可触发神迹雷伊变身");
+
+        // Deal lethal 999 attack damage to 982
+        eng.deal_hurt(Some(201), Some(101), 999.0, "attack", 0, Some(1), 0, 0, 0, 0, 0, 100);
+        assert_eq!(eng.pet(101).unwrap().alive, 1, "神迹雷伊受到致死打击应保1血存活");
+        assert_eq!(eng.pet(101).unwrap().hp, 1, "神迹雷伊保1血");
+        assert_eq!(eng.pet(101).unwrap().monster_id, 983, "神迹雷伊触发变身 983");
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 22, "神迹雷伊变身后为神迹系(22)");
+    }
+
+    // 3. 神遁拉奥叶 (993 -> 2503): HP < 1/3 uses 生命遁迹 (17790) -> type1=23 (神盾系) & skill type1=23
+    {
+        let setup = BattleSetup {
+            seed: 91003,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 993,
+                    mhp: Some(900),
+                    hp: Some(250),
+                    normal_skill_ids: Some(vec![17790]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        eng.pet_mut(101).unwrap().anger = 100;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 17790, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().monster_id, 2503, "神遁拉奥叶应触发神盾变身 2503");
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 23, "神遁拉奥叶变身后为神盾系(23)");
+        assert_eq!(eng.read_skill_attr(101, 17790, "type1", true).value, 23, "system:601 强制技能为神盾系(23)");
+    }
+
+    // 4. 神迹晨璨 (2507 -> 2508): 3 distinct songs (excludes 13355 璀璨天星)
+    {
+        let setup = BattleSetup {
+            seed: 91004,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 2507,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![13343, 13345, 13348, 17885]),
+                    ultimate_skill_id: Some(13355),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(50000),
+                    hp: Some(50000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        for sid in [13343, 13343, 13345, 13355] {
+            eng.pet_mut(101).unwrap().anger = 100;
+            eng.submit_round_actions(BattleAction::Skill { skill_id: sid, target_pid: 0 }, BattleAction::Pass).unwrap();
+            assert_eq!(eng.pet(101).unwrap().monster_id, 2507, "未唱满3首不同歌曲不应提前变身 (sid={})", sid);
+        }
+        eng.pet_mut(101).unwrap().anger = 100;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 13348, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().monster_id, 2508, "唱出第3首不同歌曲后触发神迹变身 2508");
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 22);
+    }
+
+    // 5. 神迹撒旦 (955 -> 956): 冥翼 >= 4 -> type1=22, maxCount=9, emblem:300212 冥变 must NOT heal
+    {
+        let setup = BattleSetup {
+            seed: 91005,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 955,
+                    mhp: Some(1000),
+                    hp: Some(500),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        eng.attach_buff(101, 11526, AttachBuffOpts { count: Some(4), ..Default::default() }, None);
+        assert_eq!(eng.pet(101).unwrap().monster_id, 956, "神迹撒旦冥翼>=4触发变身 956");
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 22);
+        assert_eq!(eng.pet(101).unwrap().hp, 500, "冥变纹章对神迹撒旦无效，不应回复1/3体力");
+        eng.attach_buff(101, 11526, AttachBuffOpts { count: Some(5), count_op: Some("add".into()), ..Default::default() }, None);
+        let wing_cnt = eng.pet(101).unwrap().buffs.iter().find(|b| b.id == 11526 && !b.removed).unwrap().count;
+        assert_eq!(wing_cnt, 9, "神迹撒旦变身后冥翼上限解锁为9层");
+    }
+
+    // 6. 碧珞·逍遥 -> 碧珞·天道 (2592 -> 2593): 北冥 + 通天>=8 -> type1=7(飞行) + 1-to-1 skill upgrade
+    {
+        let setup = BattleSetup {
+            seed: 91006,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 2592,
+                    normal_skill_ids: Some(vec![18885, 18887, 18888, 18890]),
+                    ultimate_skill_id: Some(18886),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        let old_mhp = eng.pet(101).unwrap().mhp;
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 3, "碧珞·逍遥为水系(3)");
+        eng.attach_buff(101, 12073, AttachBuffOpts { count: Some(8), ..Default::default() }, None);
+        assert_eq!(eng.pet(101).unwrap().monster_id, 2593, "持有北冥且通天>=8层自动飞升为碧珞·天道(2593)");
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 7, "碧珞·天道为飞行系(7)");
+        assert!(eng.pet(101).unwrap().mhp > old_mhp, "碧珞·天道种族值提升后最大体力同步提高");
+        assert_eq!(
+            eng.pet(101).unwrap().skill_ids,
+            vec![18902, 18904, 18905, 18907, 18903],
+            "碧珞整套技能槽应 1-to-1 升级为天道形态技能"
+        );
+    }
+
+    // 7. 撒旦暴走 (496 -> 497) + 冥变回血 + 禁换场 + 禁复活药
+    {
+        let setup = BattleSetup {
+            seed: 91007,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![seer2_fight_core::ItemSetupInput { id: 200062, count: 2 }],
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 496,
+                        mhp: Some(900),
+                        hp: Some(300),
+                        normal_skill_ids: Some(vec![12903, 12905, 12906, 12907]),
+                        ultimate_skill_id: Some(12908),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 1,
+                        mhp: Some(500),
+                        hp: Some(500),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(50000),
+                    hp: Some(50000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        eng.pet_mut(102).unwrap().hp = 0;
+        eng.pet_mut(102).unwrap().alive = 0;
+        assert_eq!(eng.read_item_attr(101, 200062, 102, "enable").value, 0, "撒旦出战时禁用复活药");
+        eng.pet_mut(101).unwrap().anger = 100;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 12908, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().monster_id, 497, "使用冥王灭世变身为暴走撒旦 497");
+        assert!(eng.pet(101).unwrap().skill_ids.contains(&12909), "12908 应映射为 12909");
+        assert_eq!(eng.pet(101).unwrap().hp, 600, "冥变纹章通过 onPetChange(in, transform) 回复 1/3 最大体力 (300 -> 600)");
+        assert_eq!(eng.read_pet_attr(101, "canSwitch").value, 0, "暴走撒旦受合体惩罚无法主动换场");
+    }
+
+    // 8. 创世大帝觉醒 (788 -> 810) + emblem:300703 禁用复活药
+    {
+        let setup = BattleSetup {
+            seed: 91008,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![seer2_fight_core::ItemSetupInput { id: 200062, count: 2 }, seer2_fight_core::ItemSetupInput { id: 200013, count: 2 }],
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 1,
+                        mhp: Some(500),
+                        hp: Some(200),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 788, // carries emblem2Id=300703
+                        mhp: Some(1000),
+                        hp: Some(1000),
+                        normal_skill_ids: Some(vec![15925, 15926, 15927, 16077]),
+                        ultimate_skill_id: Some(15924),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 3,
+                        mhp: Some(500),
+                        hp: Some(500),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(50000),
+                    hp: Some(50000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        eng.pet_mut(103).unwrap().hp = 0;
+        eng.pet_mut(103).unwrap().alive = 0;
+        // Even while 788 is on bench, emblem:300703 disables revive medicine (200062) for the team, while HP potion (200013) still works!
+        assert_eq!(eng.read_item_attr(101, 200062, 103, "enable").value, 0, "创世觉醒石在队内即整场禁用复活药");
+        assert_eq!(eng.read_item_attr(101, 200013, 101, "enable").value, 1, "普通体力药剂不受复活药禁令影响");
+        // Switch in 788 and use 16077 创世觉醒
+        eng.submit_round_actions(BattleAction::Switch { to_pid: 102 }, BattleAction::Pass).unwrap();
+        eng.pet_mut(102).unwrap().anger = 100;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 16077, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(102).unwrap().monster_id, 810, "使用创世觉醒变身为 810 创世大帝觉醒");
+        assert!(eng.pet(102).unwrap().buffs.iter().any(|b| b.id == 11227 && !b.removed), "应附加创世觉醒印记(11227)");
+    }
+
+    // 9. 合体变身 (90 雷伊 + 234 凯萨 -> 2999 凯伊) + 合体惩罚
+    {
+        let setup = BattleSetup {
+            seed: 91009,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![seer2_fight_core::ItemSetupInput { id: 200062, count: 2 }],
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 90,
+                        mhp: Some(500),
+                        hp: Some(150),
+                        normal_skill_ids: Some(vec![11180, 11187, 11190, 11192]),
+                        ultimate_skill_id: Some(11619),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 234,
+                        mhp: Some(500),
+                        hp: Some(500),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 1,
+                        mhp: Some(500),
+                        hp: Some(500),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 1,
+                    mhp: Some(50000),
+                    hp: Some(50000),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        eng.pet_mut(103).unwrap().hp = 0;
+        eng.pet_mut(103).unwrap().alive = 0;
+        assert_eq!(eng.read_item_attr(101, 200062, 103, "enable").value, 0, "雷伊+凯萨合体组合禁用复活药");
+        eng.pet_mut(101).unwrap().anger = 100;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 11619, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(102).unwrap().alive, 0, "合体消耗队友凯萨(234)");
+        assert_eq!(eng.pet(101).unwrap().monster_id, 2999, "雷伊+凯萨合体为 2999 凯伊");
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 19, "凯伊为精灵王系(19)");
+        assert_eq!(eng.pet(101).unwrap().hp, eng.pet(101).unwrap().mhp, "合体变身回满体力");
+        assert_eq!(eng.pet(101).unwrap().skill_ids, vec![12995, 12996, 12997, 12998], "凯伊切换完整合体技能组");
+        assert_eq!(eng.read_pet_attr(101, "canSwitch").value, 0, "凯伊受合体惩罚无法换场");
+    }
+}
+
+#[test]
+fn selectable_transform_and_official_pet_character_skills() {
+    let (store, compiled) = load_real_workspace();
+
+    // 1. Verify official 37 Seer2 characters & neutral default 25 (认真)
+    assert_eq!(store.characters.len(), 37);
+    assert_eq!(store.character(2, None).name, "固执");
+    assert_eq!(store.character(2, None).atk, 110);
+    assert_eq!(store.character(2, None).spk, 90);
+    assert_eq!(store.character(19, None).name, "开朗");
+    assert_eq!(store.character(19, None).spd, 110);
+    assert_eq!(store.character(25, None).name, "认真");
+    assert_eq!(store.character(25, None).atk, 100);
+    assert_eq!(store.character(66, None).name, "六冷");
+    assert_eq!(store.character(67, None).name, "六热");
+
+    // 2. Selectable transform: equip transform:939 (神迹变身·米咔) on an arbitrary pet (3 休伊特)
+    {
+        let setup = BattleSetup {
+            seed: 99001,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(1000),
+                    hp: Some(1000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    transform_id: Some(939),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10023]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        let vs_before = eng.get_view_state();
+        assert_eq!(
+            vs_before.teams[0].active.as_ref().and_then(|p| p.transform.as_ref()).map(|t| t.id),
+            Some(939),
+            "PetViewState 应暴露当前装备的可选变身 transform:939"
+        );
+        assert_eq!(vs_before.teams[0].active.as_ref().unwrap().character.id, 25, "默认性格应为 25 认真");
+        eng.change_pet_state(101, "hp", "sub", 600.0, 0);
+        assert_eq!(eng.pet(101).unwrap().monster_id, 940, "任意精灵装备 transform:939 后掉血低于1/2应触发变身 940");
+        assert_eq!(eng.read_pet_attr(101, "type1").value, 22, "变身后切换为神迹系(22)");
+    }
+
+    // 3. Disabling transform on 939 (transform_id = Some(0)) prevents passive transform
+    {
+        let setup = BattleSetup {
+            seed: 99002,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 939,
+                    mhp: Some(1000),
+                    hp: Some(1000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    transform_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10023]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+        eng.change_pet_state(101, "hp", "sub", 600.0, 0);
+        assert_eq!(eng.pet(101).unwrap().monster_id, 939, "关闭变身(transform_id=0)时不再触发神迹变身");
+    }
+
+    // 4. Official petCharacter:* skill check: skill:17886 (烟花易冷)
+    //    固执(2) -> spdStage +1; 开朗(19) -> buff:11672
+    {
+        let run_17886 = |char_id: i32| {
+            let setup = BattleSetup {
+                seed: 99003,
+                weather_id: 0,
+                allow_items: true,
+                left_team: SideSetupInput {
+                    bag_items: vec![],
+                    pets: vec![PetSetupInput {
+                        monster_id: 3,
+                        character: Some(char_id),
+                        mhp: Some(5000),
+                        hp: Some(5000),
+                        normal_skill_ids: Some(vec![17886]),
+                        feature_id: Some(0),
+                        emblems: Some(vec![]),
+                        ..Default::default()
+                    }],
+                },
+                right_team: SideSetupInput {
+                    bag_items: vec![],
+                    pets: vec![PetSetupInput {
+                        monster_id: 6,
+                        character: Some(25),
+                        mhp: Some(5000),
+                        hp: Some(5000),
+                        normal_skill_ids: Some(vec![10023]),
+                        feature_id: Some(0),
+                        emblems: Some(vec![]),
+                        ..Default::default()
+                    }],
+                },
+                record_timeline: false,
+            };
+            let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+            eng.pet_mut(101).unwrap().anger = 100;
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 17886, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let p = eng.pet(101).unwrap();
+            (p.spd_stage, p.buffs.iter().any(|b| !b.removed && b.id == 11672))
+        };
+
+        let (spd_adamant, has_crit_adamant) = run_17886(2); // 固执
+        assert_eq!(spd_adamant, 1, "固执(petCharacter:2)使用烟花易冷应提升1级速度");
+        assert!(!has_crit_adamant, "固执不应触发开朗分支");
+
+        let (spd_jolly, has_crit_jolly) = run_17886(19); // 开朗
+        assert_eq!(spd_jolly, 0, "开朗不应触发固执分支");
+        assert!(has_crit_jolly, "开朗(petCharacter:19)使用烟花易冷应获得暴击提升印记 11672");
+    }
+}
+
+#[test]
+fn gate_composition_runtime_and_preview_semantics() {
+    let (store, compiled) = load_real_workspace();
+    assert!(compiled.gates.len() >= 7, "compiled.gates={}", compiled.gates.len());
+
+    let make_engine = |seed: u32, left_skill: i32| {
+        let setup = BattleSetup {
+            seed,
+            weather_id: 0,
+            allow_items: true,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    specific_atk: Some(150),
+                    specific_spk: Some(150),
+                    normal_skill_ids: Some(vec![left_skill]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    specific_def: Some(800),
+                    specific_spf: Some(800),
+                    normal_skill_ids: Some(vec![10023]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng = BattleEngine::from_setup(
+            Arc::clone(&store),
+            Arc::clone(&compiled),
+            None,
+            setup,
+        )
+        .unwrap();
+        eng.pet_mut(101).unwrap().anger = 100;
+        eng
+    };
+
+    // 1. skill:16412 银河爆破: Cross-hook Gate (onSkillAttr accuracy + onDamageAttr nlt 200)
+    //    Must consume 2 stacks of 星隧 ONLY ONCE per move (4 -> 2), and preview must not consume!
+    {
+        let mut eng = make_engine(70001, 16412);
+        eng.attach_buff(
+            201,
+            11301,
+            AttachBuffOpts {
+                count: Some(4),
+                ..Default::default()
+            },
+            None,
+        );
+        // Set accuracy stage to -6 so only sure_hit guarantees hit
+        eng.pet_mut(101).unwrap().accuracy_stage = -6;
+        eng.pet_mut(201).unwrap().evasion_stage = 6;
+
+        let v0 = eng.get_view_state();
+        assert_eq!(v0.rng_calls, 0, "preview must not advance RNG");
+        let sk_view = v0.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 16412).unwrap();
+        let dp = sk_view.damage_preview.as_ref().unwrap();
+        assert_eq!(dp.hit.mode, "guaranteed", "preview with >=2 星隧 should show guaranteed hit");
+        assert!(dp.attack.as_ref().unwrap().min >= 200, "preview attack min should be >= 200");
+        let stacks_after_preview = eng.pet(201).unwrap().buffs.iter().find(|b| !b.removed && b.id == 11301).map(|b| b.count).unwrap_or(0);
+        assert_eq!(stacks_after_preview, 4, "preview must NOT consume 星隧");
+
+        let hp_before = eng.pet(201).unwrap().hp;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 16412, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg = hp_before - eng.pet(201).unwrap().hp;
+        let stacks_after_cast = eng.pet(201).unwrap().buffs.iter().find(|b| !b.removed && b.id == 11301).map(|b| b.count).unwrap_or(0);
+        assert!(dmg >= 200, "银河爆破 with 4 星隧 must hit and deal >= 200 damage, got {}", dmg);
+        assert_eq!(stacks_after_cast, 2, "cross-hook Gate must consume 星隧 ONCE (4 -> 2), not twice!");
+
+        // When only 1 stack remains, gate must fail without partial consumption and preview must show normal hit
+        eng.consume_buff(201, 11301, seer2_fight_core::ConsumeBuffOpts { count: Some(1), point: None });
+        let v1 = eng.get_view_state();
+        let sk1 = v1.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 16412).unwrap();
+        assert_ne!(sk1.damage_preview.as_ref().unwrap().hit.mode, "guaranteed");
+        eng.pet_mut(101).unwrap().accuracy_stage = 0;
+        eng.pet_mut(201).unwrap().evasion_stage = 0;
+        eng.pet_mut(101).unwrap().anger = 100;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 16412, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let stacks_after_fail = eng.pet(201).unwrap().buffs.iter().find(|b| !b.removed && b.id == 11301).map(|b| b.count).unwrap_or(0);
+        assert_eq!(stacks_after_fail, 1, "gate failure must not partially consume 1 stack");
+    }
+
+    // 2. skill:12121 影魔的逆袭: Gate consuming 6 影子 (maxCount=6) -> 4x power + sure_hit (single Gate settlement)
+    {
+        let mut eng_base = make_engine(70002, 12121);
+        let hp_base_before = eng_base.pet(201).unwrap().hp;
+        eng_base.submit_round_actions(BattleAction::Skill { skill_id: 12121, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg_base = hp_base_before - eng_base.pet(201).unwrap().hp;
+
+        let mut eng = make_engine(70002, 12121);
+        eng.attach_buff(101, 3457, AttachBuffOpts { count: Some(6), ..Default::default() }, None);
+        eng.pet_mut(101).unwrap().accuracy_stage = -6;
+        eng.pet_mut(201).unwrap().evasion_stage = 6;
+        let v0 = eng.get_view_state();
+        let sk0 = v0.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 12121).unwrap();
+        let pw = sk0.attrs.as_ref().unwrap().get("power").unwrap();
+        assert_eq!(pw.value, pw.base * 4, "preview with >=6 影子 should show 4x power");
+        assert_eq!(sk0.damage_preview.as_ref().unwrap().hit.mode, "guaranteed");
+
+        let hp_before = eng.pet(201).unwrap().hp;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 12121, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg_boosted = hp_before - eng.pet(201).unwrap().hp;
+        let shadows_left = eng.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3457).map(|b| b.count).unwrap_or(0);
+        let gate_logs = eng.logs.iter().filter(|l| l.text.contains("[Gate结算]")).count();
+        assert_eq!(shadows_left, 0, "影魔的逆袭 must consume 6 影子");
+        assert_eq!(gate_logs, 1, "power + accuracy must settle the shared Gate EXACTLY ONCE");
+        assert!(dmg_boosted >= dmg_base * 3, "4x power + sure_hit must land boosted hit ({} vs base {})", dmg_boosted, dmg_base);
+    }
+
+    // 3. skill:14905 天神万钧: Cross-scope Round Gate (35% -> anger=0 AND combo+1)
+    {
+        let mut eng_prev = make_engine(70003, 14905);
+        let v0 = eng_prev.get_view_state();
+        assert_eq!(v0.rng_calls, 0);
+        let sk0 = v0.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 14905).unwrap();
+        let anger_attr = sk0.attrs.as_ref().unwrap().get("anger").unwrap();
+        assert_eq!(anger_attr.min_value, Some(0));
+        assert_eq!(anger_attr.max_value, Some(anger_attr.base));
+        assert!(!anger_attr.has_pending_lazy);
+        assert_eq!(anger_attr.modifiers[0].chance, Some(35));
+        let combo_attr = sk0.attrs.as_ref().unwrap().get("combo").unwrap();
+        assert_eq!(combo_attr.min_value, Some(1));
+        assert_eq!(combo_attr.max_value, Some(2));
+        assert!(!combo_attr.has_pending_lazy);
+        assert_eq!(combo_attr.modifiers[0].chance, Some(35));
+
+        let mut hit_proc = 0;
+        let mut hit_miss = 0;
+        for s in 1..=30u32 {
+            let mut eng = make_engine(71000 + s, 14905);
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 14905, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let rec = eng.arena.turn_records.iter().find(|r| r.skill == 14905).unwrap();
+            let free = rec.anger_cost == 0;
+            let doubled = rec.combo == 2;
+            assert_eq!(free, doubled, "seed {}: anger_cost={} vs combo={} must ALWAYS match!", s, rec.anger_cost, rec.combo);
+            if free { hit_proc += 1; } else { hit_miss += 1; }
+        }
+        assert!(hit_proc > 0 && hit_miss > 0, "expected both proc ({}) and non-proc ({}) across 30 seeds", hit_proc, hit_miss);
+    }
+
+    // 4. skill:14953 种子机枪: $gateValue dataflow (multi_hit_range(2,3) + gate_clear_self_buff -> sk_combo_add($gateValue))
+    {
+        let mut eng = make_engine(70004, 14953);
+        eng.attach_buff(101, 3960, AttachBuffOpts { count: Some(3), ..Default::default() }, None);
+        let v0 = eng.get_view_state();
+        let sk0 = v0.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 14953).unwrap();
+        let combo_attr = sk0.attrs.as_ref().unwrap().get("combo").unwrap();
+        assert_eq!(combo_attr.min_value, Some(5), "2 + 3 bullets = 5 min combo");
+        assert_eq!(combo_attr.max_value, Some(6), "3 + 3 bullets = 6 max combo");
+        assert_eq!(eng.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3960).map(|b| b.count).unwrap_or(0), 3);
+
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14953, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let rec = eng.arena.turn_records.iter().find(|r| r.skill == 14953).unwrap();
+        assert!(rec.combo == 5 || rec.combo == 6, "种子机枪 with 3 bullets must combo 5~6, got {}", rec.combo);
+        let bullets_left = eng.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3960).map(|b| b.count).unwrap_or(0);
+        assert_eq!(bullets_left, 0, "种子机枪 must clear all 奇异子弹");
+    }
+
+    // 5. skill:12983 欺骗空间: timing=hit gate_clear_oppo_shields -> sk_self_anger_full
+    {
+        // 5a: Oppo has a shield buff (buff:03451 星尘幻盾, shield=1) -> removed & self anger becomes 100
+        let mut eng_hit = make_engine(70005, 12983);
+        eng_hit.pet_mut(101).unwrap().anger = 30;
+        eng_hit.attach_buff(201, 3451, AttachBuffOpts { round: Some(3), point: Some(200), ..Default::default() }, None);
+        eng_hit.submit_round_actions(BattleAction::Skill { skill_id: 12983, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let has_shield = eng_hit.pet(201).unwrap().buffs.iter().any(|b| !b.removed && b.id == 3451);
+        assert!(!has_shield, "欺骗空间 must clear opponent shield");
+        assert_eq!(eng_hit.pet(101).unwrap().anger, 100, "欺骗空间 clearing shield must fill self anger to 100");
+
+        // 5b: Oppo has NO shield -> self anger must NOT jump to 100
+        let mut eng_none = make_engine(70005, 12983);
+        eng_none.pet_mut(101).unwrap().anger = 30;
+        eng_none.submit_round_actions(BattleAction::Skill { skill_id: 12983, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng_none.pet(101).unwrap().anger < 100, "without shield, 欺骗空间 must not fill anger to 100");
+    }
+
+    // 6. skill:11126 麻痹毒粉: timing=hit gate_chance_attach_oppo_buff + else branch
+    {
+        let mut got_para = false;
+        let mut got_else_spk = false;
+        for s in 1..=40u32 {
+            let mut eng = make_engine(72000 + s, 11126);
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 11126, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let para = eng.pet(201).unwrap().buffs.iter().any(|b| !b.removed && b.id == 4);
+            let spk = eng.pet(101).unwrap().spk_stage;
+            if para {
+                assert_eq!(spk, 0, "when 麻痹 succeeds, else branch must NOT trigger");
+                got_para = true;
+            } else if spk > 0 {
+                assert_eq!(spk, 1);
+                got_else_spk = true;
+            }
+        }
+        assert!(got_para && got_else_spk, "expected both then(麻痹={}) and else(spk+1={}) outcomes", got_para, got_else_spk);
+    }
+
+    // 7. R24: skill:14411 暗影地煞绝 (gate_consume_self_hp(50) -> ignore oppo def & spf boosts; consumes 50 HP ONCE!)
+    {
+        let mut eng = make_engine(70007, 14411);
+        eng.pet_mut(101).unwrap().hp = 500;
+        eng.pet_mut(201).unwrap().def_stage = 4;
+        eng.pet_mut(201).unwrap().spf_stage = 4;
+        let v0 = eng.get_view_state();
+        let sk0 = v0.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 14411).unwrap();
+        assert_eq!(sk0.attrs.as_ref().unwrap().get("oppoDefStage").unwrap().value, 0);
+        assert_eq!(sk0.attrs.as_ref().unwrap().get("oppoSpfStage").unwrap().value, 0);
+        assert_eq!(eng.pet(101).unwrap().hp, 500, "preview must NOT consume 50 HP");
+
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14411, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 450, "暗影地煞绝 must consume 50 HP ONCE across oppoDefStage+oppoSpfStage");
+    }
+
+    // 8. R24: skill:15907 绝望妨主 (gate_remove_self_buff(11184) -> 2x power + dmg >= 230 + self 混乱)
+    {
+        let mut eng = make_engine(70008, 15907);
+        eng.attach_buff(101, 11184, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        let v0 = eng.get_view_state();
+        let sk0 = v0.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 15907).unwrap();
+        let pw = sk0.attrs.as_ref().unwrap().get("power").unwrap();
+        assert_eq!(pw.value, pw.base * 2, "preview with 妨主 should show 2x power");
+        assert!(sk0.damage_preview.as_ref().unwrap().attack.as_ref().unwrap().min >= 230);
+        assert!(eng.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11184), "preview must NOT consume 妨主");
+
+        let hp_before = eng.pet(201).unwrap().hp;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 15907, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let dmg = hp_before - eng.pet(201).unwrap().hp;
+        assert!(dmg >= 230, "绝望妨主 consuming 妨主 must deal >= 230 damage, got {}", dmg);
+        assert!(eng.pet(101).unwrap().buffs.iter().all(|b| b.id != 11184 || b.removed), "妨主 must be removed");
+        assert!(
+            eng.logs.iter().any(|l| l.text.contains("混乱")),
+            "绝望妨主 must apply 混乱 to self during hit (defaultRound=1 expires at round end)"
+        );
+    }
+
+    // 9. R24: skill:18909 螺旋升天炮 (gate_chance(50) -> then: sure_crit+100% recoil, else: +100% dmg+full heal)
+    {
+        let mut got_then = false;
+        let mut got_else = false;
+        for s in 1..=30u32 {
+            let mut eng = make_engine(73000 + s, 18909);
+            eng.pet_mut(101).unwrap().hp = 2000;
+            eng.pet_mut(101).unwrap().accuracy_stage = 6;
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 18909, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let rec = eng.arena.turn_records.iter().find(|r| r.skill == 18909).unwrap();
+            assert_eq!(rec.hit, 1, "seed {} must hit with accuracy_stage=6", s);
+            let hp_after = eng.pet(101).unwrap().hp;
+            if hp_after == 5000 {
+                got_else = true;
+            } else {
+                assert!(rec.critical > 0, "then branch must always crit");
+                assert!(hp_after < 2000, "then branch must take recoil damage");
+                got_then = true;
+            }
+        }
+        assert!(got_then && got_else, "螺旋升天炮 should hit both then({}) and else({}) across 30 seeds", got_then, got_else);
+    }
+
+    // 10. R24: skill:13011 黄泉沙暴 ($gateValue cap 514 -> sk_power_add($gateValue))
+    {
+        let mut eng = make_engine(70010, 13011);
+        eng.pet_mut(101).unwrap().hp = 1000;
+        let v0 = eng.get_view_state();
+        let sk0 = v0.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 13011).unwrap();
+        let pw = sk0.attrs.as_ref().unwrap().get("power").unwrap();
+        assert_eq!(pw.value, pw.base + 514, "preview must show +514 capped power");
+        assert_eq!(eng.pet(101).unwrap().hp, 1000, "preview must NOT drop HP to 1");
+
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 13011, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 1, "黄泉沙暴 must drop self HP to 1");
+    }
+
+    // 11. R24: skill:17700 恶影痛击 (gate_clear_oppo_buff_count_mul(11618, 10) -> sk_power_add($gateValue))
+    {
+        let mut eng = make_engine(70011, 17700);
+        eng.attach_buff(201, 11618, AttachBuffOpts { count: Some(4), ..Default::default() }, None);
+        let v0 = eng.get_view_state();
+        let sk0 = v0.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 17700).unwrap();
+        let pw = sk0.attrs.as_ref().unwrap().get("power").unwrap();
+        assert_eq!(pw.value, pw.base + 40, "4 stacks * 10 = +40 power in preview");
+
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 17700, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng.pet(201).unwrap().buffs.iter().all(|b| b.id != 11618 || b.removed), "恶影痛击 must clear 罪恶之触");
+    }
+
+    // 12. R24: skill:15842 风车妖精 (gate_weather_is(20007) -> damage_minimum 150 else 100) & skill:16339 亡命炙针
+    {
+        let mut eng = make_engine(70012, 15842);
+        let v_clear = eng.get_view_state();
+        let sk_clear = v_clear.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 15842).unwrap();
+        assert!(sk_clear.damage_preview.as_ref().unwrap().attack.as_ref().unwrap().min >= 100);
+        eng.arena.weather_id = 20007;
+        let v_storm = eng.get_view_state();
+        let sk_storm = v_storm.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 15842).unwrap();
+        assert!(sk_storm.damage_preview.as_ref().unwrap().attack.as_ref().unwrap().min >= 150);
+
+        let mut eng2 = make_engine(70013, 16339);
+        let v_no = eng2.get_view_state();
+        let combo_no = v_no.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 16339).unwrap().attrs.as_ref().unwrap().get("combo").unwrap().clone();
+        assert_eq!((combo_no.min_value, combo_no.max_value), (Some(4), Some(6)));
+        eng2.attach_buff(101, 11284, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        let v_yes = eng2.get_view_state();
+        let combo_yes = v_yes.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 16339).unwrap().attrs.as_ref().unwrap().get("combo").unwrap().clone();
+        assert_eq!(combo_yes.value, 6);
+        eng2.submit_round_actions(BattleAction::Skill { skill_id: 16339, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng2.arena.turn_records.iter().find(|r| r.skill == 16339).unwrap().combo, 6);
+        assert!(eng2.pet(101).unwrap().buffs.iter().all(|b| b.id != 11284 || b.removed));
+    }
+
+    // 13. R25: skill:14420 暗煞绝影 (共享自身弱化: copies self debuffs to oppo without clearing self)
+    {
+        let mut eng = make_engine(70014, 14420);
+        eng.pet_mut(101).unwrap().atk_stage = -2;
+        eng.pet_mut(101).unwrap().def_stage = -1;
+        eng.pet_mut(101).unwrap().accuracy_stage = 6;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 14420, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!((eng.pet(201).unwrap().atk_stage, eng.pet(201).unwrap().def_stage), (-2, -1));
+        assert_eq!((eng.pet(101).unwrap().atk_stage, eng.pet(101).unwrap().def_stage), (-2, -1));
+    }
+
+    // 14. R25: skill:18480 寒月冰舞 (使自身强化翻倍 + values 恢复自身最大体力1/3最多350)
+    {
+        let mut eng = make_engine(70015, 18480);
+        eng.pet_mut(101).unwrap().atk_stage = 2;
+        eng.pet_mut(101).unwrap().hp = 1000;
+        eng.attach_buff(201, 11913, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 18480, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().atk_stage, 4, "使自身强化翻倍 should double atk_stage 2->4");
+        assert_eq!(eng.pet(101).unwrap().def_stage, 2, "self_defense_up(1) then double -> 2");
+        assert_eq!(eng.pet(101).unwrap().hp, 1350, "mhp=5000 1/3 capped at 350 -> 1350");
+    }
+
+    // 15. R25: skill:17820 万劫轮回 (values 吸收对手最大体力1/4最多150)
+    {
+        let mut eng = make_engine(70016, 17820);
+        eng.pet_mut(101).unwrap().hp = 1000;
+        eng.pet_mut(101).unwrap().accuracy_stage = 6;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 17820, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(101).unwrap().hp, 1150, "oppo mhp=5000 1/4 capped at 150 drain");
+    }
+
+    // 16. R25: skill:16743 虫群壁垒 (gate_self_no_max_debuff -> 弱化自身全能力2级 + 印记)
+    {
+        let mut eng = make_engine(70017, 16743);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 16743, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let p = eng.pet(101).unwrap();
+        assert_eq!((p.atk_stage, p.def_stage, p.spk_stage, p.spf_stage, p.spd_stage), (-2, -2, -2, -2, -2));
+        assert!(p.buffs.iter().any(|b| !b.removed && b.id == 11373));
+
+        let mut eng_max = make_engine(70018, 16743);
+        eng_max.pet_mut(101).unwrap().atk_stage = -6;
+        eng_max.submit_round_actions(BattleAction::Skill { skill_id: 16743, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let pm = eng_max.pet(101).unwrap();
+        assert_eq!(pm.def_stage, 0, "when any stat is already -6, gate must fail");
+        assert!(pm.buffs.iter().all(|b| b.id != 11373 || b.removed));
+    }
+
+    // 17. R25: skill:13967 龙王的怒击 (gate_consec_chance(R=20) -> sk_power_mul(2))
+    {
+        let mut eng = make_engine(70019, 13967);
+        let v1 = eng.get_view_state();
+        let pw1 = v1.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 13967).unwrap().attrs.as_ref().unwrap().get("power").unwrap().clone();
+        assert_eq!(pw1.value, pw1.base * 2, "first use preview must be deterministic 2x power");
+        assert_eq!(pw1.modifiers[0].chance, None, "first use must not be chance-based");
+
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 13967, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let v2 = eng.get_view_state();
+        let pw2 = v2.teams[0].active.as_ref().unwrap().skills.iter().find(|s| s.id == 13967).unwrap().attrs.as_ref().unwrap().get("power").unwrap().clone();
+        assert_eq!(pw2.modifiers[0].chance, Some(20), "consecutive use preview must report 20% chance-based 2x power");
+    }
+
+    // 18. R26: skill:10985 暗之衣 (clear oppo spd boost normally; reverse oppo spd boost in Night weather:20009)
+    {
+        let mut eng = make_engine(70020, 10985);
+        eng.pet_mut(201).unwrap().spd_stage = 3;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 10985, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng.pet(201).unwrap().spd_stage, 0, "outside Night, 暗之衣 must clear oppo spd boost");
+
+        let mut eng_n = make_engine(70021, 10985);
+        eng_n.arena.weather_id = 20009;
+        eng_n.pet_mut(201).unwrap().spd_stage = 3;
+        eng_n.submit_round_actions(BattleAction::Skill { skill_id: 10985, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_n.pet(201).unwrap().spd_stage, -3, "in Night, 暗之衣 must reverse oppo spd boost");
+    }
+
+    // 19. R26: skill:18435 熔骨净圣炎 (high HP reverses oppo def/spf boosts; HP < 1/2 sets changed def/spf to -6)
+    {
+        let mut eng_hi = make_engine(70022, 18435);
+        eng_hi.pet_mut(101).unwrap().accuracy_stage = 6;
+        eng_hi.pet_mut(201).unwrap().def_stage = 2;
+        eng_hi.pet_mut(201).unwrap().spf_stage = -1;
+        eng_hi.submit_round_actions(BattleAction::Skill { skill_id: 18435, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!((eng_hi.pet(201).unwrap().def_stage, eng_hi.pet(201).unwrap().spf_stage), (-2, -1));
+
+        let mut eng_lo = make_engine(70023, 18435);
+        eng_lo.pet_mut(101).unwrap().hp = 1000;
+        eng_lo.pet_mut(101).unwrap().accuracy_stage = 6;
+        eng_lo.pet_mut(201).unwrap().def_stage = 2;
+        eng_lo.pet_mut(201).unwrap().spf_stage = -1;
+        eng_lo.submit_round_actions(BattleAction::Skill { skill_id: 18435, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!((eng_lo.pet(201).unwrap().def_stage, eng_lo.pet(201).unwrap().spf_stage), (-6, -6));
+    }
+
+    // 20. R26: skill:18622 尘云幻象 (doubles oppo def/spf debuffs then deals (def_lv + spf_lv) * 50 fixed hurt)
+    {
+        let mut eng = make_engine(70024, 18622);
+        eng.pet_mut(201).unwrap().def_stage = -2;
+        eng.pet_mut(201).unwrap().spf_stage = -1;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 18622, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!((eng.pet(201).unwrap().def_stage, eng.pet(201).unwrap().spf_stage), (-4, -2));
+        assert_eq!(5000 - eng.pet(201).unwrap().hp, 300, "(4 + 2) * 50 = 300 fixed hurt");
+    }
+
+    // 21. R26: skill:18813 阳翼回展 (when=any gate reverses 7-stat oppo boosts and boosts self all 5 stats +1)
+    {
+        let mut eng = make_engine(70025, 18813);
+        eng.pet_mut(201).unwrap().atk_stage = 3;
+        eng.pet_mut(201).unwrap().evasion_stage = 2;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 18813, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!((eng.pet(201).unwrap().atk_stage, eng.pet(201).unwrap().evasion_stage), (-3, -2));
+        let p = eng.pet(101).unwrap();
+        assert_eq!((p.atk_stage, p.def_stage, p.spk_stage, p.spf_stage, p.spd_stage), (1, 1, 1, 1, 1));
+    }
+
+    // 22. R26: skill:18879 日月祥光 & skill:16987 天降金币 (gate_rand_range exact split + non-lethal self hurt)
+    {
+        let mut eng = make_engine(70026, 18879);
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 18879, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let self_loss = 5000 - eng.pet(101).unwrap().hp;
+        let oppo_loss = 5000 - eng.pet(201).unwrap().hp;
+        assert!(self_loss > 0 && self_loss <= 300, "self_loss={} must be in (0, 300]", self_loss);
+        assert!(oppo_loss >= 300 - self_loss, "oppo_loss={} must include at least 300 - self_loss={}", oppo_loss, 300 - self_loss);
+
+        let mut eng_nl = make_engine(70027, 18879);
+        eng_nl.pet_mut(101).unwrap().hp = 1;
+        eng_nl.submit_round_actions(BattleAction::Skill { skill_id: 18879, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_nl.pet(101).unwrap().hp, 1, "日月祥光 self damage must be non-lethal");
+
+        let mut saw_split = false;
+        for s in 1..=12u32 {
+            let mut eng_coins = make_engine(70100 + s, 16987);
+            eng_coins.submit_round_actions(BattleAction::Skill { skill_id: 16987, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let c1 = eng_coins.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 11429).map(|b| b.count).unwrap_or(0);
+            let c2 = eng_coins.pet(201).unwrap().buffs.iter().find(|b| !b.removed && b.id == 11429).map(|b| b.count).unwrap_or(0);
+            assert!(c1 + c2 == 7 || (c1 == 0 && c2 == 0), "天降金币 must split 7 coins (or self-clear at 7), got ({}, {})", c1, c2);
+            if c1 > 0 && c2 > 0 && c1 + c2 == 7 { saw_split = true; }
+        }
+        assert!(saw_split, "expected at least one non-trivial 7-coin split across 12 seeds");
+    }
+
+    // 23. R27: parameterized N-item actions (13062 clear 2 distinct boosts, 11757 copy 2 distinct boosts, 18459 steal $gateValue boosts, 18628 debuff 4 distinct stats)
+    {
+        // skill:13062 二维控制: clears exactly 2 distinct positive boosts on oppo
+        let mut eng = make_engine(70201, 13062);
+        eng.pet_mut(201).unwrap().atk_stage = 2;
+        eng.pet_mut(201).unwrap().def_stage = 3;
+        eng.pet_mut(201).unwrap().spk_stage = 4;
+        eng.submit_round_actions(BattleAction::Skill { skill_id: 13062, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let o = eng.pet(201).unwrap();
+        let rem_boosts = [o.atk_stage, o.def_stage, o.spk_stage].iter().filter(|&&v| v > 0).count();
+        assert_eq!(rem_boosts, 1, "二维控制 must clear 2 of 3 oppo boosts, leaving 1");
+
+        // skill:11757 极限涂鸦: with both 03378 & 03379, copies 2 distinct positive boosts from oppo
+        let mut eng2 = make_engine(70202, 11757);
+        eng2.attach_buff(101, 3378, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng2.attach_buff(101, 3379, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng2.pet_mut(201).unwrap().atk_stage = 2;
+        eng2.pet_mut(201).unwrap().def_stage = 3;
+        eng2.pet_mut(201).unwrap().spd_stage = 4;
+        eng2.submit_round_actions(BattleAction::Skill { skill_id: 11757, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let p2 = eng2.pet(101).unwrap();
+        let copied = [p2.atk_stage, p2.def_stage, p2.spd_stage].iter().filter(|&&v| v > 0).count();
+        assert_eq!(copied, 2, "极限涂鸦 must copy exactly 2 distinct boosts from oppo");
+
+        // skill:18459 镜像虹膜: consumes up to 4 影钩 (11906) and steals $gateValue distinct boosts
+        let mut eng3 = make_engine(70203, 18459);
+        eng3.attach_buff(101, 11906, AttachBuffOpts { count: Some(3), ..Default::default() }, None);
+        eng3.pet_mut(201).unwrap().atk_stage = 2;
+        eng3.pet_mut(201).unwrap().def_stage = 2;
+        eng3.pet_mut(201).unwrap().spk_stage = 2;
+        eng3.pet_mut(201).unwrap().spf_stage = 2;
+        eng3.submit_round_actions(BattleAction::Skill { skill_id: 18459, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let p3 = eng3.pet(101).unwrap();
+        let o3 = eng3.pet(201).unwrap();
+        assert_eq!([p3.atk_stage, p3.def_stage, p3.spk_stage, p3.spf_stage].iter().filter(|&&v| v == 2).count(), 3);
+        assert_eq!([o3.atk_stage, o3.def_stage, o3.spk_stage, o3.spf_stage].iter().filter(|&&v| v == 2).count(), 1);
+
+        // skill:18628 泯灭龙心: merged sk_rand_oppo_stat_sub(N=4, M=1) debuffs 4 distinct stats by 1
+        let mut eng4 = make_engine(70204, 18628);
+        eng4.submit_round_actions(BattleAction::Skill { skill_id: 18628, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let o4 = eng4.pet(201).unwrap();
+        let debuffed = [o4.atk_stage, o4.def_stage, o4.spk_stage, o4.spf_stage, o4.spd_stage].iter().filter(|&&v| v == -1).count();
+        assert_eq!(debuffed, 4, "泯灭龙心 must debuff exactly 4 distinct stats by -1");
+    }
+
+    // 24. R28: attachBuff actual delta return + emblem:300147 count fix + feature:1137 (no vars.ghostConsumed) + Plan A actions
+    {
+        let make_ghost_engine = |seed: u32, with_emblem: bool, with_feature: bool| {
+            let setup = BattleSetup {
+                seed,
+                weather_id: 0,
+                allow_items: false,
+                left_team: SideSetupInput {
+                    bag_items: vec![],
+                    pets: vec![PetSetupInput {
+                        monster_id: 3,
+                        mhp: Some(5000),
+                        hp: Some(5000),
+                        normal_skill_ids: Some(vec![11797]),
+                        feature_id: Some(if with_feature { 1137 } else { 0 }),
+                        emblems: Some(if with_emblem { vec![300147] } else { vec![] }),
+                        ..Default::default()
+                    }],
+                },
+                right_team: SideSetupInput {
+                    bag_items: vec![],
+                    pets: vec![PetSetupInput {
+                        monster_id: 6,
+                        mhp: Some(5000),
+                        hp: Some(5000),
+                        normal_skill_ids: Some(vec![10023]),
+                        feature_id: Some(0),
+                        emblems: Some(vec![]),
+                        ..Default::default()
+                    }],
+                },
+                record_timeline: false,
+            };
+            BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap()
+        };
+
+        // (a) 11797 without emblem: 1~2 ghosts -> never > 2, def +1, spf 0
+        for s in 70300..70308 {
+            let mut eng = make_ghost_engine(s, false, false);
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 11797, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let p = eng.pet(101).unwrap();
+            let g = p.buffs.iter().find(|b| !b.removed && b.id == 3387).map(|b| b.count).unwrap_or(0);
+            assert!((1..=2).contains(&g), "without emblem 11797 gains 1..=2 ghosts, got {}", g);
+            assert_eq!(p.def_stage, 1);
+            assert_eq!(p.spf_stage, 0);
+        }
+
+        // (b) 11797 WITH emblem:300147 (+1 count): gains 2..=3 ghosts; spf +1 iff gained == 3
+        let mut saw_two = false;
+        let mut saw_three = false;
+        for s in 70310..70330 {
+            let mut eng = make_ghost_engine(s, true, false);
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 11797, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let p = eng.pet(101).unwrap();
+            let g = p.buffs.iter().find(|b| !b.removed && b.id == 3387).map(|b| b.count).unwrap_or(0);
+            assert!((2..=3).contains(&g), "with emblem:300147 11797 must gain 2..=3 ghosts, got {}", g);
+            assert_eq!(p.def_stage, 1);
+            if g == 3 {
+                assert_eq!(p.spf_stage, 1, "gained 3 > 2 must trigger spf +1");
+                saw_three = true;
+            } else {
+                assert_eq!(p.spf_stage, 0, "gained 2 <= 2 must not trigger spf +1");
+                saw_two = true;
+            }
+        }
+        assert!(saw_two && saw_three, "expected both gained=2 and gained=3 across seeds");
+
+        // (c) 11797 starting at 10 ghosts + emblem:300147 + feature:1137 (consumes 11 on after hook -> 狂欢时刻 3388)
+        //     Proves attachBuff returns delta BEFORE after-hook consumption, without vars.ghostConsumed!
+        let mut saw_consumed_and_spf = false;
+        for s in 70340..70360 {
+            let mut eng = make_ghost_engine(s, true, true);
+            // Seed 9 so emblem:300147 (+1) brings pre-cast count to exactly 10 (not yet >= 11)
+            eng.attach_buff(101, 3387, AttachBuffOpts { count: Some(9), count_op: Some("set".to_string()), ..Default::default() }, None);
+            assert_eq!(eng.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3387).map(|b| b.count).unwrap_or(0), 10);
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 11797, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let p = eng.pet(101).unwrap();
+            let has_carnival = p.buffs.iter().any(|b| !b.removed && b.id == 3388);
+            let rem_ghost = p.buffs.iter().find(|b| !b.removed && b.id == 3387).map(|b| b.count).unwrap_or(0);
+            assert!(has_carnival, "10 + (2..=3) >= 11 must trigger feature:1137 狂欢时刻");
+            assert!((1..=2).contains(&rem_ghost), "after consuming 11, 1..=2 ghosts remain, got {}", rem_ghost);
+            if rem_ghost == 2 {
+                assert_eq!(p.spf_stage, 1, "gained 3 (10+3-11=2) must still trigger spf +1 despite feature:1137 consumption");
+                saw_consumed_and_spf = true;
+            } else {
+                assert_eq!(p.spf_stage, 0);
+            }
+        }
+        assert!(saw_consumed_and_spf, "expected at least one seed gaining 3 on top of 10 ghosts");
+
+        // (d) 11797 under 狂欢时刻 (3388 blocks 3387): attachBuff returns 0 -> def +1, spf 0, ghosts 0
+        let mut eng_blk = make_ghost_engine(70370, true, false);
+        eng_blk.attach_buff(101, 3388, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_blk.submit_round_actions(BattleAction::Skill { skill_id: 11797, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let pb = eng_blk.pet(101).unwrap();
+        assert_eq!(pb.buffs.iter().find(|b| !b.removed && b.id == 3387).map(|b| b.count).unwrap_or(0), 0);
+        assert_eq!(pb.def_stage, 1);
+        assert_eq!(pb.spf_stage, 0);
+
+        // (e) skill:12795 冥咒: clears highest-stat boost (make_engine sets oppo specific_def=800 > atk); else weakens highest stat by 1
+        let mut eng_mz1 = make_engine(70380, 12795);
+        eng_mz1.pet_mut(201).unwrap().atk_stage = 2;
+        eng_mz1.pet_mut(201).unwrap().def_stage = 1;
+        eng_mz1.submit_round_actions(BattleAction::Skill { skill_id: 12795, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let om1 = eng_mz1.pet(201).unwrap();
+        assert_eq!(om1.def_stage, 0, "冥咒 clears highest-stat boost (def=800)");
+        assert_eq!(om1.atk_stage, 2, "冥咒 leaves lower-stat boost (atk) intact");
+
+        let mut eng_mz2 = make_engine(70381, 12795);
+        eng_mz2.submit_round_actions(BattleAction::Skill { skill_id: 12795, target_pid: 0 }, BattleAction::Pass).unwrap();
+        let om2 = eng_mz2.pet(201).unwrap();
+        let total_debuff = [om2.atk_stage, om2.def_stage, om2.spk_stage, om2.spf_stage, om2.spd_stage].iter().filter(|&&v| v == -1).count();
+        assert_eq!(total_debuff, 1, "冥咒 with no boosts weakens highest stat by -1");
+
+        // (f) skill:18546 同轴双星: gate checks sum < 6 once, then resets BOTH spd stages to -3
+        let mut eng_tz = make_engine(70382, 18546);
+        eng_tz.pet_mut(101).unwrap().spd_stage = -1;
+        eng_tz.pet_mut(201).unwrap().spd_stage = -2;
+        eng_tz.submit_round_actions(BattleAction::Skill { skill_id: 18546, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_tz.pet(101).unwrap().spd_stage, -3);
+        assert_eq!(eng_tz.pet(201).unwrap().spd_stage, -3);
+
+        // (g) skill:18632 狂虐龙爪: copies and reverses oppo def/spf boosts
+        let mut eng_kn = make_engine(70383, 18632);
+        eng_kn.pet_mut(201).unwrap().def_stage = 2;
+        eng_kn.pet_mut(201).unwrap().spf_stage = 3;
+        eng_kn.submit_round_actions(BattleAction::Skill { skill_id: 18632, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_kn.pet(101).unwrap().def_stage, 2);
+        assert_eq!(eng_kn.pet(101).unwrap().spf_stage, 3);
+        assert_eq!(eng_kn.pet(201).unwrap().def_stage, -2);
+        assert_eq!(eng_kn.pet(201).unwrap().spf_stage, -3);
+
+        // (h) skill:18673 星削: reduces oppo boosts by self buff:12006 count, clamped at 0
+        let mut eng_xx = make_engine(70384, 18673);
+        eng_xx.attach_buff(101, 12006, AttachBuffOpts { count: Some(3), count_op: Some("set".to_string()), ..Default::default() }, None);
+        eng_xx.pet_mut(201).unwrap().atk_stage = 2;
+        eng_xx.pet_mut(201).unwrap().def_stage = 5;
+        eng_xx.pet_mut(201).unwrap().spd_stage = -2;
+        eng_xx.submit_round_actions(BattleAction::Skill { skill_id: 18673, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_xx.pet(201).unwrap().atk_stage, 0);
+        assert_eq!(eng_xx.pet(201).unwrap().def_stage, 2);
+        assert_eq!(eng_xx.pet(201).unwrap().spd_stage, -2);
+
+        // (i) skill:18816 镜曙黎神咏: steals oppo boosts + under weather:20022 adds +1 self boosts & -1 oppo debuffs
+        let mut eng_js = make_engine(70385, 18816);
+        eng_js.arena.weather_id = 20022;
+        eng_js.pet_mut(201).unwrap().atk_stage = 2;
+        eng_js.pet_mut(201).unwrap().def_stage = -1;
+        eng_js.submit_round_actions(BattleAction::Skill { skill_id: 18816, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_js.pet(101).unwrap().atk_stage, 3, "stole +2 then +1 under 烈日 -> +3");
+        assert_eq!(eng_js.pet(201).unwrap().atk_stage, 0);
+        assert_eq!(eng_js.pet(201).unwrap().def_stage, -2, "oppo debuff -1 -> -2 under 烈日");
+    }
+
+    // 25. R29: buff/emblem/feature zero-new-action template regressions
+    {
+        // (a) buff:11511 狂暴值 (maxCount=10): multi-block chunk conversion (start: 7 -> rem 2, +1 of 11512; change: +5 -> rem 2, +2 of 11512)
+        let mut eng_kb = make_engine(70401, 10023);
+        eng_kb.attach_buff(101, 11511, AttachBuffOpts { count: Some(7), count_op: Some("set".to_string()), ..Default::default() }, None);
+        let p_kb = eng_kb.pet(101).unwrap();
+        assert_eq!(p_kb.buffs.iter().find(|b| !b.removed && b.id == 11511).map(|b| b.count).unwrap_or(0), 2);
+        assert_eq!(p_kb.buffs.iter().find(|b| !b.removed && b.id == 11512).map(|b| b.count).unwrap_or(0), 1);
+        eng_kb.attach_buff(101, 11511, AttachBuffOpts { count: Some(5), count_op: Some("add".to_string()), ..Default::default() }, None);
+        let p_kb2 = eng_kb.pet(101).unwrap();
+        assert_eq!(p_kb2.buffs.iter().find(|b| !b.removed && b.id == 11511).map(|b| b.count).unwrap_or(0), 2);
+        assert_eq!(p_kb2.buffs.iter().find(|b| !b.removed && b.id == 11512).map(|b| b.count).unwrap_or(0), 2);
+
+        // (b) buff:11304 秘隐: floor-step evasion rate (+25 base + 9 per 1/6 lost HP, integer floor not fractional!)
+        let mut eng_my = make_engine(70402, 10023);
+        eng_my.attach_buff(101, 11304, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_my.pet_mut(101).unwrap().hp = 3750; // lost = 1250 = 1.5/6 of 5000 -> floor(1.5) = 1 step -> 25 + 9 = 34
+        let eva1 = eng_my.read_pet_attr(101, "evasionRate").value;
+        assert_eq!(eva1, 34, "秘隐 must use exact integer 1/6 step floor (25 + 9 = 34), got {}", eva1);
+
+        // (c) buff:11898 光·六翼: default value 150 on attach (when value=0), physical skill (10001) adds +100 value (capped 700)
+        let mut eng_ly = make_engine(70403, 10001);
+        eng_ly.attach_buff(101, 11898, AttachBuffOpts { round: Some(5), value: Some(0), ..Default::default() }, None);
+        assert_eq!(eng_ly.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 11898).map(|b| b.value).unwrap_or(0), 150);
+        eng_ly.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_ly.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 11898).map(|b| b.value).unwrap_or(0), 250);
+
+        // (d) buff:03940 神羽强化: parameterized round-end 2 distinct random stats +1
+        let mut eng_sy = make_engine(70404, 10023);
+        eng_sy.attach_buff(101, 3940, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_sy.submit_round_actions(BattleAction::Pass, BattleAction::Pass).unwrap();
+        let p_sy = eng_sy.pet(101).unwrap();
+        let boosted = [p_sy.atk_stage, p_sy.def_stage, p_sy.spk_stage, p_sy.spf_stage, p_sy.spd_stage].iter().filter(|&&v| v == 1).count();
+        assert_eq!(boosted, 2, "神羽强化 must boost exactly 2 distinct stats by +1 on round end");
+
+        // (e) emblem:300640 冥王: oppo boosts <= 3 -> heals 75 HP at round end
+        let setup_mw = BattleSetup {
+            seed: 70405,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(5000),
+                    hp: Some(4000),
+                    normal_skill_ids: Some(vec![10023]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![300640]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10023]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_mw = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_mw).unwrap();
+        eng_mw.pet_mut(201).unwrap().atk_stage = 2;
+        eng_mw.submit_round_actions(BattleAction::Pass, BattleAction::Pass).unwrap();
+        assert_eq!(eng_mw.pet(101).unwrap().hp, 4075, "冥王 emblem must heal 75 when oppo boosts <= 3");
+    }
+
+    // 26. R30: approved BFE actions (feature:1450 7-block HP stance, buff:11936 7-block boost intercept, buff:03155 transfer+1, buff:11941 disable feature, buff:12069 世录星, emblem:300531 界灵)
+    {
+        // (a) feature:1450 蒙奇帝特性: >=2/3 -> 11152; <2/3 -> swaps to 11153; heal back >=2/3 -> swaps back to 11152
+        let setup_mqd = BattleSetup {
+            seed: 70501,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(3000),
+                    hp: Some(3000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(1450),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(3000),
+                    hp: Some(3000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_mqd = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_mqd).unwrap();
+        assert!(eng_mqd.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11152), "starts at >=2/3 with 11152");
+        assert!(!eng_mqd.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11153));
+        eng_mqd.change_pet_state(101, "hp", "sub", 1500.0, 0); // 1500 < 2000
+        assert!(!eng_mqd.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11152));
+        assert!(eng_mqd.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11153), "below 2/3 switches to 11153");
+        eng_mqd.change_pet_state(101, "hp", "add", 1000.0, 0); // 2500 >= 2000
+        assert!(eng_mqd.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11152), "healed >=2/3 switches back to 11152");
+        assert!(!eng_mqd.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11153));
+
+        // (b) buff:11936 星空汲取: 7-block intercept converts oppo boost into self boost
+        let mut eng_xk = make_engine(70502, 10001);
+        eng_xk.attach_buff(101, 11936, AttachBuffOpts { round: Some(2), ..Default::default() }, None);
+        eng_xk.change_pet_state(201, "atk", "add", 2.0, 0);
+        assert_eq!(eng_xk.pet(201).unwrap().atk_stage, 0, "星空汲取 blocks oppo atk boost");
+        assert_eq!(eng_xk.pet(101).unwrap().atk_stage, 2, "星空汲取 transfers oppo atk boost to self");
+
+        // (c) buff:03155 武者之心: attacked transfers buff to oppo with count + 1 (capped at 5)
+        let mut eng_wz = make_engine(70503, 10001);
+        eng_wz.attach_buff(201, 3155, AttachBuffOpts { count: Some(2), count_op: Some("set".to_string()), ..Default::default() }, None);
+        eng_wz.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(!eng_wz.pet(201).unwrap().buffs.iter().any(|b| !b.removed && b.id == 3155), "武者之心 removed from defender");
+        assert_eq!(eng_wz.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3155).map(|b| b.count).unwrap_or(0), 3, "武者之心 transferred to attacker with count+1=3");
+
+        // (d) buff:11941 星尘湮灭: disables self feature
+        let mut eng_xc = make_engine(70504, 10001);
+        eng_xc.attach_buff(101, 11941, AttachBuffOpts { round: Some(2), ..Default::default() }, None);
+        assert_eq!(eng_xc.read_pet_attr(101, "featureEnabled").value, 0);
+
+        // (e) buff:12069 世录星: skill:10001 (power=40, physical) with anger=20 (<40) clears oppo boosts & heals 40*3/2 = 60
+        let mut eng_sl = make_engine(70505, 10001);
+        eng_sl.pet_mut(101).unwrap().hp = 4000;
+        eng_sl.pet_mut(101).unwrap().anger = 20;
+        eng_sl.pet_mut(201).unwrap().atk_stage = 3;
+        eng_sl.attach_buff(101, 12069, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_sl.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_sl.pet(201).unwrap().atk_stage, 0, "世录星 power(40) > anger(20) clears oppo boosts");
+        assert_eq!(eng_sl.pet(101).unwrap().hp, 4060, "世录星 attack skill heals power*3/2 = 60");
+
+        // (f) emblem:300531 界灵: lethal hit heals to full HP and attaches buff:11436
+        let setup_jl = BattleSetup {
+            seed: 70506,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(3000),
+                    hp: Some(10),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![300531]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(3000),
+                    hp: Some(3000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_jl = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_jl).unwrap();
+        eng_jl.submit_round_actions(BattleAction::Pass, BattleAction::Skill { skill_id: 10001, target_pid: 0 }).unwrap();
+        assert_eq!(eng_jl.pet(101).unwrap().hp, 2700, "界灵 lethal absorb heals to 3000 mhp, then 重生献祭 (11436) deducts 10% (300) at round end");
+        assert!(eng_jl.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11436), "界灵 must attach 重生献祭 (11436)");
+    }
+
+    // 27. R31: zero-vars fake-vars cleanup + appearedRecords first-entry + next-round / next-skill buff templates
+    {
+        // (a) emblem:300157 星钻 (zero-vars em_skill_eq_dmg_dealt_attack_add): +15 damage on skill:12195 vs baseline
+        let run_xz = |emblems: Vec<i32>| -> i32 {
+            let setup = BattleSetup {
+                seed: 70601,
+                weather_id: 0,
+                allow_items: false,
+                left_team: SideSetupInput {
+                    bag_items: vec![],
+                    pets: vec![PetSetupInput {
+                        monster_id: 3,
+                        mhp: Some(5000),
+                        hp: Some(5000),
+                        normal_skill_ids: Some(vec![12195]),
+                        feature_id: Some(0),
+                        emblems: Some(emblems),
+                        ..Default::default()
+                    }],
+                },
+                right_team: SideSetupInput {
+                    bag_items: vec![],
+                    pets: vec![PetSetupInput {
+                        monster_id: 6,
+                        mhp: Some(5000),
+                        hp: Some(5000),
+                        normal_skill_ids: Some(vec![10001]),
+                        feature_id: Some(0),
+                        emblems: Some(vec![]),
+                        ..Default::default()
+                    }],
+                },
+                record_timeline: false,
+            };
+            let mut eng = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup).unwrap();
+            eng.pet_mut(101).unwrap().anger = 100;
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 12195, target_pid: 0 }, BattleAction::Pass).unwrap();
+            5000 - eng.pet(201).unwrap().hp
+        };
+        assert_eq!(run_xz(vec![300157]) - run_xz(vec![]), 15, "星钻 emblem must add +15 damage on skill:12195 without vars");
+
+        // (b) feature:1577 神盾破坏王特性 (zero-vars appearedRecords first-entry): bench pet does not get shield at start, gets it on 1st switch-in, NOT on 2nd switch-in
+        let setup_fe = BattleSetup {
+            seed: 70602,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![
+                    PetSetupInput {
+                        monster_id: 3,
+                        mhp: Some(3000),
+                        hp: Some(3000),
+                        normal_skill_ids: Some(vec![10001]),
+                        feature_id: Some(0),
+                        emblems: Some(vec![]),
+                        ..Default::default()
+                    },
+                    PetSetupInput {
+                        monster_id: 3,
+                        mhp: Some(3000),
+                        hp: Some(3000),
+                        normal_skill_ids: Some(vec![10001]),
+                        feature_id: Some(1577),
+                        emblems: Some(vec![]),
+                        ..Default::default()
+                    },
+                ],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(3000),
+                    hp: Some(3000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_fe = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_fe).unwrap();
+        assert!(!eng_fe.pet(102).unwrap().buffs.iter().any(|b| !b.removed && b.id == 4106), "bench pet must NOT receive 神盾 at onGameStart");
+        eng_fe.submit_round_actions(BattleAction::Switch { to_pid: 102 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_fe.pet(102).unwrap().buffs.iter().find(|b| !b.removed && b.id == 4106).map(|b| b.value).unwrap_or(0), 200, "1st switch-in grants 神盾 value=200");
+        eng_fe.remove_buff(102, 4106);
+        eng_fe.submit_round_actions(BattleAction::Switch { to_pid: 101 }, BattleAction::Pass).unwrap();
+        eng_fe.submit_round_actions(BattleAction::Switch { to_pid: 102 }, BattleAction::Pass).unwrap();
+        assert!(!eng_fe.pet(102).unwrap().buffs.iter().any(|b| !b.removed && b.id == 4106), "2nd switch-in must NOT re-grant 神盾");
+
+        // (c) feature:1120 熊武郎特性 (zero-vars onSkillDefault(any) + currentMoveRecord.critical): +1 normal, +2 on crit
+        let setup_xwl = BattleSetup {
+            seed: 70603,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10002]),
+                    feature_id: Some(1120),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_xwl = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_xwl).unwrap();
+        eng_xwl.pet_mut(101).unwrap().anger = 100;
+        eng_xwl.submit_round_actions(BattleAction::Skill { skill_id: 10002, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_xwl.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3299).map(|b| b.count).unwrap_or(0), 1, "熊武郎 normal special attack gives 1 元气");
+        eng_xwl.attach_buff(101, 3739, AttachBuffOpts { round: Some(3), ..Default::default() }, None); // 亡命赌局: next atk sure crit + remove
+        eng_xwl.submit_round_actions(BattleAction::Skill { skill_id: 10002, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_xwl.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3299).map(|b| b.count).unwrap_or(0), 3, "熊武郎 crit special attack gives +2 元气 (total 3)");
+        assert!(!eng_xwl.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 3739), "亡命赌局 removed after attack skill");
+
+        // (d) buff:03156 绝影 (zero-vars bf_oppo_skill_eq_dmg_taken_add): oppo skill:10929 deals +200 extra
+        let run_jy = |has_buff: bool| -> i32 {
+            let mut eng = make_engine(70604, 10929);
+            eng.pet_mut(101).unwrap().anger = 100;
+            if has_buff {
+                eng.attach_buff(201, 3156, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+            }
+            eng.submit_round_actions(BattleAction::Skill { skill_id: 10929, target_pid: 0 }, BattleAction::Pass).unwrap();
+            5000 - eng.pet(201).unwrap().hp
+        };
+        assert_eq!(run_jy(true) - run_jy(false), 200, "绝影 buff must add +200 damage taken from 极光 (10929)");
+
+        // (e) buff:03493 迅疾 (bf_next_round_self_priority_add): inactive in attach round, +1 priority in next round
+        let mut eng_xj = make_engine(70605, 10001);
+        eng_xj.attach_buff(101, 3493, AttachBuffOpts { round: Some(2), ..Default::default() }, None);
+        assert_eq!(eng_xj.read_skill_attr(101, 10001, "priority", true).value, 0, "迅疾 inactive during round 1");
+        eng_xj.submit_round_actions(BattleAction::Pass, BattleAction::Pass).unwrap();
+        assert_eq!(eng_xj.read_skill_attr(101, 10001, "priority", true).value, 1, "迅疾 grants +1 priority in round 2");
+
+        // (f) buff:03739 亡命赌局 survives status skill & buff:03780 充能 consumes 1 layer per attack skill
+        let setup_cn = BattleSetup {
+            seed: 70606,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10023, 10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_cn = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_cn).unwrap();
+        eng_cn.pet_mut(101).unwrap().anger = 100;
+        eng_cn.attach_buff(101, 3739, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_cn.attach_buff(101, 3780, AttachBuffOpts { round: Some(3), count: Some(2), count_op: Some("set".to_string()), ..Default::default() }, None);
+        eng_cn.submit_round_actions(BattleAction::Skill { skill_id: 10023, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng_cn.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 3739), "亡命赌局 survives status skill");
+        assert_eq!(eng_cn.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3780).map(|b| b.count).unwrap_or(0), 2, "充能 survives status skill");
+        eng_cn.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(!eng_cn.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 3739), "亡命赌局 consumed after attack skill");
+        assert_eq!(eng_cn.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3780).map(|b| b.count).unwrap_or(0), 1, "充能 consumes 1 layer (2 -> 1) after attack skill");
+    }
+
+    // 28. R32: 8 approved new actions + wave-2 stateful templates
+    {
+        // (a) emblem:300162 钳刺 (zero-vars em_skill_eq_drain_oppo_hp): skill:12890 drains +15 HP from oppo and heals self +15
+        let setup_qc = BattleSetup {
+            seed: 70701,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(5000),
+                    hp: Some(4000),
+                    normal_skill_ids: Some(vec![12890]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![300162]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_qc = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_qc).unwrap();
+        eng_qc.pet_mut(101).unwrap().anger = 100;
+        eng_qc.submit_round_actions(BattleAction::Skill { skill_id: 12890, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_qc.pet(101).unwrap().hp, 4015, "钳刺 emblem heals self +15 via drain");
+
+        // (b) feature:1234 幻蹄雷电特性 (zero-vars ft_crit_set_weather): crit switches weather to 20007
+        let setup_ht = BattleSetup {
+            seed: 70702,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(1234),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_ht = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_ht).unwrap();
+        eng_ht.attach_buff(101, 3739, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_ht.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_ht.arena.weather_id, 20007, "幻蹄雷电 crit sets weather to 20007 without vars");
+
+        // (c) feature:1109 埃鲁达克特性 (zero-vars ft_any_cat1/2_self_attach_buff_count): phys -> 3262, spec -> 3261
+        let setup_eld = BattleSetup {
+            seed: 70703,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001, 10002]),
+                    feature_id: Some(1109),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_eld = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_eld).unwrap();
+        eng_eld.pet_mut(101).unwrap().anger = 100;
+        eng_eld.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_eld.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3262).map(|b| b.count).unwrap_or(0), 1, "phys skill grants 1 沙暴之力 (3262)");
+        eng_eld.submit_round_actions(BattleAction::Skill { skill_id: 10002, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_eld.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 3261).map(|b| b.count).unwrap_or(0), 1, "spec skill grants 1 大地之佑 (3261)");
+
+        // (d) buff:11278 魔念聚灵 (bf_status_skill_boost_double_remove): doubles +1 spd boost to +2 and removes buff
+        let mut eng_mn = make_engine(70704, 10023);
+        eng_mn.pet_mut(101).unwrap().anger = 100;
+        eng_mn.attach_buff(101, 11278, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_mn.submit_round_actions(BattleAction::Skill { skill_id: 10023, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_mn.pet(101).unwrap().spd_stage, 2, "魔念聚灵 doubles +1 spd boost to +2");
+        assert!(!eng_mn.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11278), "魔念聚灵 removed after triggering");
+
+        // (e) buff:11668 附灵 (bf_every_round_absorb_cat2_cap): absorbs special attack damage (<800 -> 0 dmg taken)
+        let mut eng_fl = make_engine(70705, 10002);
+        eng_fl.pet_mut(101).unwrap().anger = 100;
+        eng_fl.attach_buff(201, 11668, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_fl.submit_round_actions(BattleAction::Skill { skill_id: 10002, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_fl.pet(201).unwrap().hp, 5000, "附灵 absorbs up to 800 special attack damage per round");
+
+        // (f) buff:11088 神虎符 (bf_next_n_atk_skills_remove_this_buff): survives 1st attack, removed after 2nd attack
+        let mut eng_sh = make_engine(70706, 10001);
+        eng_sh.attach_buff(101, 11088, AttachBuffOpts { round: Some(5), ..Default::default() }, None);
+        eng_sh.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(eng_sh.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11088), "神虎符 remains after 1st attack skill");
+        eng_sh.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(!eng_sh.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11088), "神虎符 removed after 2nd attack skill");
+    }
+
+    // 29. R33: Gate upgrades (skill:17845, skill:17021), zero-vars skill:18004, buff:11580 reflect, feature:1594 accumulator
+    {
+        // (a) skill:17845 俯冲闪 (gate_consume_self_buff_upto + $gateValue*20 power + V>=4 confusion)
+        let mut eng_fc2 = make_engine(70801, 17845);
+        eng_fc2.pet_mut(101).unwrap().anger = 100;
+        eng_fc2.attach_buff(101, 11650, AttachBuffOpts { round: Some(5), count: Some(2), count_op: Some("set".to_string()), ..Default::default() }, None);
+        eng_fc2.submit_round_actions(BattleAction::Skill { skill_id: 17845, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert!(!eng_fc2.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11650), "俯冲闪 consumes all 2 登高");
+        assert!(!eng_fc2.logs.iter().any(|l| l.text.contains("混乱")), "2 layers (<4) must NOT inflict confusion");
+
+        let mut eng_fc4 = make_engine(70801, 17845);
+        eng_fc4.pet_mut(101).unwrap().anger = 100;
+        eng_fc4.attach_buff(101, 11650, AttachBuffOpts { round: Some(5), count: Some(5), count_op: Some("set".to_string()), ..Default::default() }, None);
+        eng_fc4.submit_round_actions(BattleAction::Skill { skill_id: 17845, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_fc4.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 11650).map(|b| b.count).unwrap_or(0), 1, "俯冲闪 consumes 4 of 5 登高");
+        assert!(eng_fc4.logs.iter().any(|l| l.text.contains("混乱")), "4 layers consumed must inflict confusion (buff:00013)");
+        assert!(eng_fc4.pet(201).unwrap().hp < eng_fc2.pet(201).unwrap().hp, "4 layers (+80 power) must deal more damage than 2 layers (+40 power)");
+
+        // (b) skill:17021 界王暴击 (gate_self_buff_count_ge_chance_clear: else branch keeps buff; then branch clears & 4x)
+        let mut eng_jw_else = make_engine(70802, 17021);
+        eng_jw_else.pet_mut(101).unwrap().anger = 100;
+        eng_jw_else.attach_buff(101, 4100, AttachBuffOpts { round: Some(5), count: Some(6), count_op: Some("set".to_string()), ..Default::default() }, None);
+        eng_jw_else.submit_round_actions(BattleAction::Skill { skill_id: 17021, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_jw_else.pet(101).unwrap().buffs.iter().find(|b| !b.removed && b.id == 4100).map(|b| b.count).unwrap_or(0), 6, "6 layers (<10) stays in else branch and keeps 界王盾");
+
+        let mut saw_then = false;
+        let mut saw_else = false;
+        for seed in 70810..70830u32 {
+            let mut eng_jw = make_engine(seed, 17021);
+            eng_jw.pet_mut(101).unwrap().anger = 100;
+            eng_jw.attach_buff(101, 4100, AttachBuffOpts { round: Some(5), count: Some(10), count_op: Some("set".to_string()), ..Default::default() }, None);
+            eng_jw.submit_round_actions(BattleAction::Skill { skill_id: 17021, target_pid: 0 }, BattleAction::Pass).unwrap();
+            let cleared = !eng_jw.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 4100);
+            if cleared { saw_then = true; } else { saw_else = true; }
+            if saw_then && saw_else { break; }
+        }
+        assert!(saw_then && saw_else, "界王暴击 10 layers must exercise both 35% clear+4x then branch and 65% else branch");
+
+        // (c) skill:18004 古魂缔契 (zero-vars sk_use_cnt_ge_skill_disable + full heal + buff:11747)
+        let mut eng_gh = make_engine(70803, 18004);
+        eng_gh.pet_mut(101).unwrap().hp = 1000;
+        eng_gh.pet_mut(101).unwrap().anger = 100;
+        assert_eq!(eng_gh.read_skill_attr(101, 18004, "enable", true).value, 1, "古魂缔契 usable before 1st cast");
+        eng_gh.submit_round_actions(BattleAction::Skill { skill_id: 18004, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_gh.pet(101).unwrap().hp, 5000, "古魂缔契 heals to full mhp");
+        assert!(eng_gh.pet(101).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11747), "古魂缔契 attaches buff:11747");
+        assert_eq!(eng_gh.read_skill_attr(101, 18004, "enable", true).value, 0, "古魂缔契 disabled after 1st cast without vars");
+
+        // (d) buff:11580 毋逆预知 (bf_next_atk_nullify_and_reflect_cap_remove): nullifies attack, reflects damage, removes buff
+        let mut eng_wn = make_engine(70804, 10001);
+        eng_wn.attach_buff(201, 11580, AttachBuffOpts { round: Some(3), ..Default::default() }, None);
+        eng_wn.submit_round_actions(BattleAction::Skill { skill_id: 10001, target_pid: 0 }, BattleAction::Pass).unwrap();
+        assert_eq!(eng_wn.pet(201).unwrap().hp, 5000, "毋逆预知 nullifies opponent attack damage");
+        assert!(eng_wn.pet(101).unwrap().hp < 5000, "毋逆预知 reflects nullified damage back to attacker");
+        assert!(!eng_wn.pet(201).unwrap().buffs.iter().any(|b| !b.removed && b.id == 11580), "毋逆预知 removes itself after reflecting");
+
+        // (e) feature:1594 万龙尊者特性 (ft_hp_loss_step_self_anger_add): 15 dmg -> +2 anger (rem 1), +6 dmg -> +1 anger (total +3)
+        let setup_wl = BattleSetup {
+            seed: 70805,
+            weather_id: 0,
+            allow_items: false,
+            left_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 3,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(1594),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            right_team: SideSetupInput {
+                bag_items: vec![],
+                pets: vec![PetSetupInput {
+                    monster_id: 6,
+                    mhp: Some(5000),
+                    hp: Some(5000),
+                    normal_skill_ids: Some(vec![10001]),
+                    feature_id: Some(0),
+                    emblems: Some(vec![]),
+                    ..Default::default()
+                }],
+            },
+            record_timeline: false,
+        };
+        let mut eng_wl = BattleEngine::from_setup(Arc::clone(&store), Arc::clone(&compiled), None, setup_wl).unwrap();
+        let a0 = eng_wl.pet(101).unwrap().anger;
+        eng_wl.change_pet_state(101, "hp", "sub", 15.0, 0);
+        assert_eq!(eng_wl.pet(101).unwrap().anger, a0 + 2, "15 HP lost grants 2 anger (rem 1)");
+        eng_wl.change_pet_state(101, "hp", "sub", 6.0, 0);
+        assert_eq!(eng_wl.pet(101).unwrap().anger, a0 + 3, "6 more HP lost carries rem 1 -> 7 -> +1 anger");
     }
 }

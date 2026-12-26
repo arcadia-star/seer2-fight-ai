@@ -1,0 +1,2932 @@
+{
+  "fileType": "static-config",
+  "version": 1,
+  "characters": [
+    {
+      "id": 1,
+      "name": "孤独",
+      "hp": 100,
+      "atk": 110,
+      "def": 90,
+      "spk": 100,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 2,
+      "name": "固执",
+      "hp": 100,
+      "atk": 110,
+      "def": 100,
+      "spk": 90,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 3,
+      "name": "调皮",
+      "hp": 100,
+      "atk": 110,
+      "def": 100,
+      "spk": 100,
+      "spf": 90,
+      "spd": 100
+    },
+    {
+      "id": 4,
+      "name": "勇敢",
+      "hp": 100,
+      "atk": 110,
+      "def": 100,
+      "spk": 100,
+      "spf": 100,
+      "spd": 90
+    },
+    {
+      "id": 5,
+      "name": "大胆",
+      "hp": 100,
+      "atk": 90,
+      "def": 110,
+      "spk": 100,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 6,
+      "name": "顽皮",
+      "hp": 100,
+      "atk": 100,
+      "def": 110,
+      "spk": 90,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 7,
+      "name": "无虑",
+      "hp": 100,
+      "atk": 100,
+      "def": 110,
+      "spk": 100,
+      "spf": 90,
+      "spd": 100
+    },
+    {
+      "id": 8,
+      "name": "悠闲",
+      "hp": 100,
+      "atk": 100,
+      "def": 110,
+      "spk": 100,
+      "spf": 100,
+      "spd": 90
+    },
+    {
+      "id": 9,
+      "name": "保守",
+      "hp": 100,
+      "atk": 90,
+      "def": 100,
+      "spk": 110,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 10,
+      "name": "稳重",
+      "hp": 100,
+      "atk": 100,
+      "def": 90,
+      "spk": 110,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 11,
+      "name": "马虎",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 110,
+      "spf": 90,
+      "spd": 100
+    },
+    {
+      "id": 12,
+      "name": "冷静",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 110,
+      "spf": 100,
+      "spd": 90
+    },
+    {
+      "id": 13,
+      "name": "沉着",
+      "hp": 100,
+      "atk": 90,
+      "def": 100,
+      "spk": 100,
+      "spf": 110,
+      "spd": 100
+    },
+    {
+      "id": 14,
+      "name": "温顺",
+      "hp": 100,
+      "atk": 100,
+      "def": 90,
+      "spk": 100,
+      "spf": 110,
+      "spd": 100
+    },
+    {
+      "id": 15,
+      "name": "慎重",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 90,
+      "spf": 110,
+      "spd": 100
+    },
+    {
+      "id": 16,
+      "name": "狂妄",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 100,
+      "spf": 110,
+      "spd": 90
+    },
+    {
+      "id": 17,
+      "name": "胆小",
+      "hp": 100,
+      "atk": 90,
+      "def": 100,
+      "spk": 100,
+      "spf": 100,
+      "spd": 110
+    },
+    {
+      "id": 18,
+      "name": "急躁",
+      "hp": 100,
+      "atk": 100,
+      "def": 90,
+      "spk": 100,
+      "spf": 100,
+      "spd": 110
+    },
+    {
+      "id": 19,
+      "name": "开朗",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 90,
+      "spf": 100,
+      "spd": 110
+    },
+    {
+      "id": 20,
+      "name": "天真",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 100,
+      "spf": 90,
+      "spd": 110
+    },
+    {
+      "id": 21,
+      "name": "害羞",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 100,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 22,
+      "name": "实干",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 100,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 23,
+      "name": "坦率",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 100,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 24,
+      "name": "浮躁",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 100,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 25,
+      "name": "认真",
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spk": 100,
+      "spf": 100,
+      "spd": 100
+    },
+    {
+      "id": 26,
+      "name": "孤傲",
+      "hp": 100,
+      "atk": 110,
+      "def": 110,
+      "spk": 90,
+      "spf": 90,
+      "spd": 100
+    },
+    {
+      "id": 27,
+      "name": "直率",
+      "hp": 100,
+      "atk": 110,
+      "def": 90,
+      "spk": 110,
+      "spf": 90,
+      "spd": 100
+    },
+    {
+      "id": 28,
+      "name": "古怪",
+      "hp": 100,
+      "atk": 110,
+      "def": 90,
+      "spk": 90,
+      "spf": 110,
+      "spd": 100
+    },
+    {
+      "id": 29,
+      "name": "狂野",
+      "hp": 100,
+      "atk": 110,
+      "def": 90,
+      "spk": 100,
+      "spf": 90,
+      "spd": 110
+    },
+    {
+      "id": 30,
+      "name": "清纯",
+      "hp": 100,
+      "atk": 90,
+      "def": 110,
+      "spk": 110,
+      "spf": 90,
+      "spd": 100
+    },
+    {
+      "id": 31,
+      "name": "温柔",
+      "hp": 100,
+      "atk": 90,
+      "def": 110,
+      "spk": 90,
+      "spf": 110,
+      "spd": 100
+    },
+    {
+      "id": 32,
+      "name": "活泼",
+      "hp": 100,
+      "atk": 90,
+      "def": 110,
+      "spk": 90,
+      "spf": 100,
+      "spd": 110
+    },
+    {
+      "id": 33,
+      "name": "仁慈",
+      "hp": 100,
+      "atk": 90,
+      "def": 90,
+      "spk": 110,
+      "spf": 110,
+      "spd": 100
+    },
+    {
+      "id": 34,
+      "name": "忧郁",
+      "hp": 100,
+      "atk": 100,
+      "def": 90,
+      "spk": 110,
+      "spf": 90,
+      "spd": 110
+    },
+    {
+      "id": 35,
+      "name": "可爱",
+      "hp": 100,
+      "atk": 90,
+      "def": 100,
+      "spk": 90,
+      "spf": 110,
+      "spd": 110
+    },
+    {
+      "id": 66,
+      "name": "六冷",
+      "hp": 110,
+      "atk": 110,
+      "def": 110,
+      "spk": 110,
+      "spf": 110,
+      "spd": 110
+    },
+    {
+      "id": 67,
+      "name": "六热",
+      "hp": 90,
+      "atk": 90,
+      "def": 90,
+      "spk": 90,
+      "spf": 90,
+      "spd": 90
+    }
+  ],
+  "items": [
+    {
+      "id": 200011,
+      "name": "初级体力药剂",
+      "category": 2,
+      "value": 20
+    },
+    {
+      "id": 200012,
+      "name": "中级体力药剂",
+      "category": 2,
+      "value": 50
+    },
+    {
+      "id": 200013,
+      "name": "高级体力药剂",
+      "category": 2,
+      "value": 100
+    },
+    {
+      "id": 200014,
+      "name": "特级体力药剂",
+      "category": 2,
+      "value": 200
+    },
+    {
+      "id": 200015,
+      "name": "超级体力药剂",
+      "category": 2,
+      "value": 300
+    },
+    {
+      "id": 200016,
+      "name": "熔炼体力药剂",
+      "category": 2,
+      "value": 250
+    },
+    {
+      "id": 200017,
+      "name": "板蓝根冲剂",
+      "category": 2,
+      "value": 150
+    },
+    {
+      "id": 200018,
+      "name": "高效体力药剂",
+      "category": 2,
+      "value": 350
+    },
+    {
+      "id": 200019,
+      "name": "高效体力药剂",
+      "category": 2,
+      "value": 350
+    },
+    {
+      "id": 200021,
+      "name": "初级怒气药剂",
+      "category": 3,
+      "value": 10
+    },
+    {
+      "id": 200022,
+      "name": "中级怒气药剂",
+      "category": 3,
+      "value": 20
+    },
+    {
+      "id": 200023,
+      "name": "高级怒气药剂",
+      "category": 3,
+      "value": 30
+    },
+    {
+      "id": 200024,
+      "name": "特级怒气药剂",
+      "category": 3,
+      "value": 40
+    },
+    {
+      "id": 200025,
+      "name": "超级怒气药剂",
+      "category": 3,
+      "value": 50
+    },
+    {
+      "id": 200062,
+      "name": "初级复活药水",
+      "category": 4,
+      "value": 50
+    },
+    {
+      "id": 200063,
+      "name": "集体复活药水",
+      "category": 4,
+      "value": 100,
+      "scope": 1
+    },
+    {
+      "id": 200064,
+      "name": "高级复活药水",
+      "category": 4,
+      "value": 100
+    },
+    {
+      "id": 201018,
+      "name": "初级复活药水",
+      "category": 4,
+      "value": 50
+    },
+    {
+      "id": 201021,
+      "name": "高级复活药水",
+      "category": 4,
+      "value": 100
+    },
+    {
+      "id": 201023,
+      "name": "高级复活药水",
+      "category": 4,
+      "value": 100
+    },
+    {
+      "id": 201053,
+      "name": "高级复活药水",
+      "category": 4,
+      "value": 100
+    },
+    {
+      "id": 201077,
+      "name": "初级复活药水",
+      "category": 4,
+      "value": 50
+    },
+    {
+      "id": 201085,
+      "name": "初级复活药水",
+      "category": 4,
+      "value": 50
+    },
+    {
+      "id": 201111,
+      "name": "高级复活药水",
+      "category": 4,
+      "value": 100
+    },
+    {
+      "id": 700001,
+      "name": "星刺魔能宝石"
+    },
+    {
+      "id": 700002,
+      "name": "星刺魔能宝石"
+    },
+    {
+      "id": 700003,
+      "name": "星刺魔能宝石"
+    },
+    {
+      "id": 700004,
+      "name": "星刺魔能宝石"
+    },
+    {
+      "id": 700005,
+      "name": "星刺魔能宝石"
+    },
+    {
+      "id": 700006,
+      "name": "天星魔能宝石"
+    },
+    {
+      "id": 700007,
+      "name": "天星魔能宝石"
+    },
+    {
+      "id": 700008,
+      "name": "天星魔能宝石"
+    },
+    {
+      "id": 700009,
+      "name": "天星魔能宝石"
+    },
+    {
+      "id": 700010,
+      "name": "天星魔能宝石"
+    },
+    {
+      "id": 700011,
+      "name": "旋星魔能宝石"
+    },
+    {
+      "id": 700012,
+      "name": "旋星魔能宝石"
+    },
+    {
+      "id": 700013,
+      "name": "旋星魔能宝石"
+    },
+    {
+      "id": 700014,
+      "name": "旋星魔能宝石"
+    },
+    {
+      "id": 700015,
+      "name": "旋星魔能宝石"
+    },
+    {
+      "id": 700016,
+      "name": "繁星魔能宝石"
+    },
+    {
+      "id": 700017,
+      "name": "繁星魔能宝石"
+    },
+    {
+      "id": 700018,
+      "name": "繁星魔能宝石"
+    },
+    {
+      "id": 700019,
+      "name": "繁星魔能宝石"
+    },
+    {
+      "id": 700020,
+      "name": "繁星魔能宝石"
+    },
+    {
+      "id": 700021,
+      "name": "水星魔能宝石"
+    },
+    {
+      "id": 700022,
+      "name": "水星魔能宝石"
+    },
+    {
+      "id": 700023,
+      "name": "水星魔能宝石"
+    },
+    {
+      "id": 700024,
+      "name": "水星魔能宝石"
+    },
+    {
+      "id": 700025,
+      "name": "水星魔能宝石"
+    },
+    {
+      "id": 700026,
+      "name": "辰星魔能宝石"
+    },
+    {
+      "id": 700027,
+      "name": "辰星魔能宝石"
+    },
+    {
+      "id": 700028,
+      "name": "辰星魔能宝石"
+    },
+    {
+      "id": 700029,
+      "name": "辰星魔能宝石"
+    },
+    {
+      "id": 700030,
+      "name": "辰星魔能宝石"
+    },
+    {
+      "id": 700031,
+      "name": "金星魔能宝石"
+    },
+    {
+      "id": 700032,
+      "name": "金星魔能宝石"
+    },
+    {
+      "id": 700033,
+      "name": "金星魔能宝石"
+    },
+    {
+      "id": 700034,
+      "name": "金星魔能宝石"
+    },
+    {
+      "id": 700035,
+      "name": "金星魔能宝石"
+    },
+    {
+      "id": 700036,
+      "name": "双星魔能宝石"
+    },
+    {
+      "id": 700037,
+      "name": "双星魔能宝石"
+    },
+    {
+      "id": 700038,
+      "name": "双星魔能宝石"
+    },
+    {
+      "id": 700039,
+      "name": "双星魔能宝石"
+    },
+    {
+      "id": 700040,
+      "name": "双星魔能宝石"
+    },
+    {
+      "id": 700041,
+      "name": "巨蟹魔能宝石"
+    },
+    {
+      "id": 700042,
+      "name": "巨蟹魔能宝石"
+    },
+    {
+      "id": 700043,
+      "name": "巨蟹魔能宝石"
+    },
+    {
+      "id": 700044,
+      "name": "巨蟹魔能宝石"
+    },
+    {
+      "id": 700045,
+      "name": "巨蟹魔能宝石"
+    },
+    {
+      "id": 700046,
+      "name": "狮子魔能宝石"
+    },
+    {
+      "id": 700047,
+      "name": "狮子魔能宝石"
+    },
+    {
+      "id": 700048,
+      "name": "狮子魔能宝石"
+    },
+    {
+      "id": 700049,
+      "name": "狮子魔能宝石"
+    },
+    {
+      "id": 700050,
+      "name": "狮子魔能宝石"
+    },
+    {
+      "id": 700051,
+      "name": "处女魔能宝石"
+    },
+    {
+      "id": 700052,
+      "name": "处女魔能宝石"
+    },
+    {
+      "id": 700053,
+      "name": "处女魔能宝石"
+    },
+    {
+      "id": 700054,
+      "name": "处女魔能宝石"
+    },
+    {
+      "id": 700055,
+      "name": "处女魔能宝石"
+    },
+    {
+      "id": 700056,
+      "name": "天秤魔能宝石"
+    },
+    {
+      "id": 700057,
+      "name": "天秤魔能宝石"
+    },
+    {
+      "id": 700058,
+      "name": "天秤魔能宝石"
+    },
+    {
+      "id": 700059,
+      "name": "天秤魔能宝石"
+    },
+    {
+      "id": 700060,
+      "name": "天秤魔能宝石"
+    },
+    {
+      "id": 700061,
+      "name": "震天魔能宝石"
+    },
+    {
+      "id": 700062,
+      "name": "震天魔能宝石"
+    },
+    {
+      "id": 700063,
+      "name": "震天魔能宝石"
+    },
+    {
+      "id": 700064,
+      "name": "震天魔能宝石"
+    },
+    {
+      "id": 700065,
+      "name": "震天魔能宝石"
+    },
+    {
+      "id": 700066,
+      "name": "涟漪魔能宝石"
+    },
+    {
+      "id": 700067,
+      "name": "涟漪魔能宝石"
+    },
+    {
+      "id": 700068,
+      "name": "涟漪魔能宝石"
+    },
+    {
+      "id": 700069,
+      "name": "涟漪魔能宝石"
+    },
+    {
+      "id": 700070,
+      "name": "涟漪魔能宝石"
+    },
+    {
+      "id": 700071,
+      "name": "斩灵魔能宝石"
+    },
+    {
+      "id": 700072,
+      "name": "斩灵魔能宝石"
+    },
+    {
+      "id": 700073,
+      "name": "斩灵魔能宝石"
+    },
+    {
+      "id": 700074,
+      "name": "斩灵魔能宝石"
+    },
+    {
+      "id": 700075,
+      "name": "斩灵魔能宝石"
+    },
+    {
+      "id": 700076,
+      "name": "百魁魔能宝石"
+    },
+    {
+      "id": 700077,
+      "name": "百魁魔能宝石"
+    },
+    {
+      "id": 700078,
+      "name": "百魁魔能宝石"
+    },
+    {
+      "id": 700079,
+      "name": "百魁魔能宝石"
+    },
+    {
+      "id": 700080,
+      "name": "百魁魔能宝石"
+    },
+    {
+      "id": 700081,
+      "name": "苍龙魔能宝石"
+    },
+    {
+      "id": 700082,
+      "name": "苍龙魔能宝石"
+    },
+    {
+      "id": 700083,
+      "name": "苍龙魔能宝石"
+    },
+    {
+      "id": 700084,
+      "name": "苍龙魔能宝石"
+    },
+    {
+      "id": 700085,
+      "name": "苍龙魔能宝石"
+    },
+    {
+      "id": 700086,
+      "name": "赤焰魔能宝石"
+    },
+    {
+      "id": 700087,
+      "name": "赤焰魔能宝石"
+    },
+    {
+      "id": 700088,
+      "name": "赤焰魔能宝石"
+    },
+    {
+      "id": 700089,
+      "name": "赤焰魔能宝石"
+    },
+    {
+      "id": 700090,
+      "name": "赤焰魔能宝石"
+    },
+    {
+      "id": 700091,
+      "name": "光轮魔能宝石"
+    },
+    {
+      "id": 700092,
+      "name": "光轮魔能宝石"
+    },
+    {
+      "id": 700093,
+      "name": "光轮魔能宝石"
+    },
+    {
+      "id": 700094,
+      "name": "光轮魔能宝石"
+    },
+    {
+      "id": 700095,
+      "name": "光轮魔能宝石"
+    },
+    {
+      "id": 700096,
+      "name": "擎天魔能宝石"
+    },
+    {
+      "id": 700097,
+      "name": "擎天魔能宝石"
+    },
+    {
+      "id": 700098,
+      "name": "擎天魔能宝石"
+    },
+    {
+      "id": 700099,
+      "name": "擎天魔能宝石"
+    },
+    {
+      "id": 700100,
+      "name": "擎天魔能宝石"
+    },
+    {
+      "id": 700101,
+      "name": "傲世魔能宝石"
+    },
+    {
+      "id": 700102,
+      "name": "傲世魔能宝石"
+    },
+    {
+      "id": 700103,
+      "name": "傲世魔能宝石"
+    },
+    {
+      "id": 700104,
+      "name": "傲世魔能宝石"
+    },
+    {
+      "id": 700105,
+      "name": "傲世天魔能宝石"
+    },
+    {
+      "id": 700106,
+      "name": "极光魔能宝石"
+    },
+    {
+      "id": 700107,
+      "name": "极光魔能宝石"
+    },
+    {
+      "id": 700108,
+      "name": "极光魔能宝石"
+    },
+    {
+      "id": 700109,
+      "name": "极光魔能宝石"
+    },
+    {
+      "id": 700110,
+      "name": "极光魔能宝石"
+    },
+    {
+      "id": 700111,
+      "name": "沙虎魔能宝石"
+    },
+    {
+      "id": 700112,
+      "name": "沙虎魔能宝石"
+    },
+    {
+      "id": 700113,
+      "name": "沙虎魔能宝石"
+    },
+    {
+      "id": 700114,
+      "name": "沙虎魔能宝石"
+    },
+    {
+      "id": 700115,
+      "name": "沙虎魔能宝石"
+    },
+    {
+      "id": 700116,
+      "name": "星王魔能宝石"
+    },
+    {
+      "id": 700117,
+      "name": "星王魔能宝石"
+    },
+    {
+      "id": 700118,
+      "name": "星王魔能宝石"
+    },
+    {
+      "id": 700119,
+      "name": "星王魔能宝石"
+    },
+    {
+      "id": 700120,
+      "name": "星王魔能宝石"
+    },
+    {
+      "id": 700121,
+      "name": "圣翼"
+    },
+    {
+      "id": 700122,
+      "name": "圣翼魔能宝石"
+    },
+    {
+      "id": 700123,
+      "name": "圣翼魔能宝石"
+    },
+    {
+      "id": 700124,
+      "name": "圣翼魔能宝石"
+    },
+    {
+      "id": 700125,
+      "name": "圣翼魔能宝石"
+    },
+    {
+      "id": 700126,
+      "name": "帝刃"
+    },
+    {
+      "id": 700127,
+      "name": "帝刃魔能宝石"
+    },
+    {
+      "id": 700128,
+      "name": "帝刃魔能宝石"
+    },
+    {
+      "id": 700129,
+      "name": "帝刃魔能宝石"
+    },
+    {
+      "id": 700130,
+      "name": "帝刃魔能宝石"
+    },
+    {
+      "id": 700131,
+      "name": "暗流魔能宝石"
+    },
+    {
+      "id": 700132,
+      "name": "暗流魔能宝石"
+    },
+    {
+      "id": 700133,
+      "name": "暗流魔能宝石"
+    },
+    {
+      "id": 700134,
+      "name": "暗流魔能宝石"
+    },
+    {
+      "id": 700135,
+      "name": "暗流魔能宝石"
+    },
+    {
+      "id": 700136,
+      "name": "崛地魔能宝石"
+    },
+    {
+      "id": 700137,
+      "name": "崛地魔能宝石"
+    },
+    {
+      "id": 700138,
+      "name": "崛地魔能宝石"
+    },
+    {
+      "id": 700139,
+      "name": "崛地魔能宝石"
+    },
+    {
+      "id": 700140,
+      "name": "崛地魔能宝石"
+    },
+    {
+      "id": 700141,
+      "name": "创世觉醒石"
+    },
+    {
+      "id": 700142,
+      "name": "创世帝王觉醒石"
+    },
+    {
+      "id": 700143,
+      "name": "创世帝王觉醒石"
+    },
+    {
+      "id": 700144,
+      "name": "创世帝王觉醒石"
+    },
+    {
+      "id": 700145,
+      "name": "创世帝王觉醒石"
+    },
+    {
+      "id": 700146,
+      "name": "开元觉醒石"
+    },
+    {
+      "id": 700147,
+      "name": "开元帝王觉醒石"
+    },
+    {
+      "id": 700148,
+      "name": "开元帝王觉醒石"
+    },
+    {
+      "id": 700149,
+      "name": "开元帝王觉醒石"
+    },
+    {
+      "id": 700150,
+      "name": "开元帝王觉醒石"
+    },
+    {
+      "id": 700151,
+      "name": "混沌觉醒石"
+    },
+    {
+      "id": 700152,
+      "name": "混沌帝王觉醒石"
+    },
+    {
+      "id": 700153,
+      "name": "混沌帝王觉醒石"
+    },
+    {
+      "id": 700154,
+      "name": "混沌帝王觉醒石"
+    },
+    {
+      "id": 700155,
+      "name": "混沌帝王觉醒石"
+    },
+    {
+      "id": 700156,
+      "name": "风姬魔能宝石"
+    },
+    {
+      "id": 700157,
+      "name": "风姬魔能宝石"
+    },
+    {
+      "id": 700158,
+      "name": "风姬魔能宝石"
+    },
+    {
+      "id": 700159,
+      "name": "风姬魔能宝石"
+    },
+    {
+      "id": 700160,
+      "name": "风姬魔能宝石"
+    },
+    {
+      "id": 700161,
+      "name": "冰山魔能宝石"
+    },
+    {
+      "id": 700162,
+      "name": "冰山魔能宝石"
+    },
+    {
+      "id": 700163,
+      "name": "冰山魔能宝石"
+    },
+    {
+      "id": 700164,
+      "name": "冰山魔能宝石"
+    },
+    {
+      "id": 700165,
+      "name": "冰山魔能宝石"
+    },
+    {
+      "id": 700166,
+      "name": "机甲王魔能宝石"
+    },
+    {
+      "id": 700167,
+      "name": "机甲王魔能宝石"
+    },
+    {
+      "id": 700168,
+      "name": "机甲王魔能宝石"
+    },
+    {
+      "id": 700169,
+      "name": "机甲王魔能宝石"
+    },
+    {
+      "id": 700170,
+      "name": "机甲王魔能宝石"
+    },
+    {
+      "id": 700171,
+      "name": "超念魔能宝石"
+    },
+    {
+      "id": 700172,
+      "name": "超念魔能宝石"
+    },
+    {
+      "id": 700173,
+      "name": "超念魔能宝石"
+    },
+    {
+      "id": 700174,
+      "name": "超念魔能宝石"
+    },
+    {
+      "id": 700175,
+      "name": "超念魔能宝石"
+    },
+    {
+      "id": 700176,
+      "name": "宇宙"
+    },
+    {
+      "id": 700177,
+      "name": "宇宙骑士魔能宝石"
+    },
+    {
+      "id": 700178,
+      "name": "宇宙骑士魔能宝石"
+    },
+    {
+      "id": 700179,
+      "name": "宇宙骑士魔能宝石"
+    },
+    {
+      "id": 700180,
+      "name": "宇宙骑士魔能宝石"
+    },
+    {
+      "id": 700181,
+      "name": "斗魂魔能宝石"
+    },
+    {
+      "id": 700182,
+      "name": "斗魂魔能宝石"
+    },
+    {
+      "id": 700183,
+      "name": "斗魂魔能宝石"
+    },
+    {
+      "id": 700184,
+      "name": "斗魂魔能宝石"
+    },
+    {
+      "id": 700185,
+      "name": "斗魂魔能宝石"
+    },
+    {
+      "id": 700186,
+      "name": "圣灵变身"
+    },
+    {
+      "id": 700191,
+      "name": "王权"
+    },
+    {
+      "id": 700196,
+      "name": "大圣"
+    },
+    {
+      "id": 700201,
+      "name": "雷啸"
+    },
+    {
+      "id": 700206,
+      "name": "熔锻"
+    },
+    {
+      "id": 700211,
+      "name": "冥魔"
+    },
+    {
+      "id": 700216,
+      "name": "破晓"
+    },
+    {
+      "id": 700221,
+      "name": "北冥"
+    }
+  ],
+  "typeRates": [
+    {
+      "atkType": 1,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 1,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 1,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 1,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 2,
+      "defType": 2,
+      "rate": 50
+    },
+    {
+      "atkType": 2,
+      "defType": 3,
+      "rate": 200
+    },
+    {
+      "atkType": 2,
+      "defType": 4,
+      "rate": 50
+    },
+    {
+      "atkType": 2,
+      "defType": 6,
+      "rate": 50
+    },
+    {
+      "atkType": 2,
+      "defType": 7,
+      "rate": 50
+    },
+    {
+      "atkType": 2,
+      "defType": 10,
+      "rate": 50
+    },
+    {
+      "atkType": 2,
+      "defType": 12,
+      "rate": 200
+    },
+    {
+      "atkType": 2,
+      "defType": 16,
+      "rate": 200
+    },
+    {
+      "atkType": 2,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 2,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 2,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 2,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 2,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 3,
+      "defType": 2,
+      "rate": 50
+    },
+    {
+      "atkType": 3,
+      "defType": 3,
+      "rate": 50
+    },
+    {
+      "atkType": 3,
+      "defType": 4,
+      "rate": 200
+    },
+    {
+      "atkType": 3,
+      "defType": 9,
+      "rate": 200
+    },
+    {
+      "atkType": 3,
+      "defType": 13,
+      "rate": 200
+    },
+    {
+      "atkType": 3,
+      "defType": 16,
+      "rate": 50
+    },
+    {
+      "atkType": 3,
+      "defType": 17,
+      "rate": 50
+    },
+    {
+      "atkType": 3,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 3,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 3,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 3,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 3,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 4,
+      "defType": 2,
+      "rate": 200
+    },
+    {
+      "atkType": 4,
+      "defType": 3,
+      "rate": 50
+    },
+    {
+      "atkType": 4,
+      "defType": 4,
+      "rate": 50
+    },
+    {
+      "atkType": 4,
+      "defType": 5,
+      "rate": 200
+    },
+    {
+      "atkType": 4,
+      "defType": 6,
+      "rate": 200
+    },
+    {
+      "atkType": 4,
+      "defType": 10,
+      "rate": 200
+    },
+    {
+      "atkType": 4,
+      "defType": 14,
+      "rate": 50
+    },
+    {
+      "atkType": 4,
+      "defType": 15,
+      "rate": 50
+    },
+    {
+      "atkType": 4,
+      "defType": 16,
+      "rate": 50
+    },
+    {
+      "atkType": 4,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 4,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 4,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 4,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 4,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 5,
+      "defType": 5,
+      "rate": 50
+    },
+    {
+      "atkType": 5,
+      "defType": 6,
+      "rate": 50
+    },
+    {
+      "atkType": 5,
+      "defType": 9,
+      "rate": 200
+    },
+    {
+      "atkType": 5,
+      "defType": 10,
+      "rate": 0
+    },
+    {
+      "atkType": 5,
+      "defType": 14,
+      "rate": 200
+    },
+    {
+      "atkType": 5,
+      "defType": 15,
+      "rate": 50
+    },
+    {
+      "atkType": 5,
+      "defType": 16,
+      "rate": 200
+    },
+    {
+      "atkType": 5,
+      "defType": 17,
+      "rate": 50
+    },
+    {
+      "atkType": 5,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 5,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 5,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 5,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 5,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 6,
+      "defType": 2,
+      "rate": 200
+    },
+    {
+      "atkType": 6,
+      "defType": 4,
+      "rate": 50
+    },
+    {
+      "atkType": 6,
+      "defType": 7,
+      "rate": 50
+    },
+    {
+      "atkType": 6,
+      "defType": 10,
+      "rate": 50
+    },
+    {
+      "atkType": 6,
+      "defType": 11,
+      "rate": 200
+    },
+    {
+      "atkType": 6,
+      "defType": 13,
+      "rate": 50
+    },
+    {
+      "atkType": 6,
+      "defType": 14,
+      "rate": 50
+    },
+    {
+      "atkType": 6,
+      "defType": 15,
+      "rate": 200
+    },
+    {
+      "atkType": 6,
+      "defType": 18,
+      "rate": 200
+    },
+    {
+      "atkType": 6,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 6,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 6,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 6,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 7,
+      "defType": 2,
+      "rate": 200
+    },
+    {
+      "atkType": 7,
+      "defType": 6,
+      "rate": 200
+    },
+    {
+      "atkType": 7,
+      "defType": 7,
+      "rate": 50
+    },
+    {
+      "atkType": 7,
+      "defType": 8,
+      "rate": 50
+    },
+    {
+      "atkType": 7,
+      "defType": 9,
+      "rate": 200
+    },
+    {
+      "atkType": 7,
+      "defType": 12,
+      "rate": 50
+    },
+    {
+      "atkType": 7,
+      "defType": 13,
+      "rate": 50
+    },
+    {
+      "atkType": 7,
+      "defType": 15,
+      "rate": 50
+    },
+    {
+      "atkType": 7,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 7,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 7,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 7,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 7,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 8,
+      "defType": 2,
+      "rate": 50
+    },
+    {
+      "atkType": 8,
+      "defType": 3,
+      "rate": 200
+    },
+    {
+      "atkType": 8,
+      "defType": 5,
+      "rate": 50
+    },
+    {
+      "atkType": 8,
+      "defType": 7,
+      "rate": 200
+    },
+    {
+      "atkType": 8,
+      "defType": 8,
+      "rate": 50
+    },
+    {
+      "atkType": 8,
+      "defType": 9,
+      "rate": 0
+    },
+    {
+      "atkType": 8,
+      "defType": 13,
+      "rate": 200
+    },
+    {
+      "atkType": 8,
+      "defType": 17,
+      "rate": 50
+    },
+    {
+      "atkType": 8,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 8,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 8,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 8,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 8,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 9,
+      "defType": 2,
+      "rate": 50
+    },
+    {
+      "atkType": 9,
+      "defType": 4,
+      "rate": 200
+    },
+    {
+      "atkType": 9,
+      "defType": 5,
+      "rate": 50
+    },
+    {
+      "atkType": 9,
+      "defType": 7,
+      "rate": 0
+    },
+    {
+      "atkType": 9,
+      "defType": 8,
+      "rate": 200
+    },
+    {
+      "atkType": 9,
+      "defType": 11,
+      "rate": 50
+    },
+    {
+      "atkType": 9,
+      "defType": 12,
+      "rate": 200
+    },
+    {
+      "atkType": 9,
+      "defType": 13,
+      "rate": 50
+    },
+    {
+      "atkType": 9,
+      "defType": 15,
+      "rate": 50
+    },
+    {
+      "atkType": 9,
+      "defType": 17,
+      "rate": 50
+    },
+    {
+      "atkType": 9,
+      "defType": 18,
+      "rate": 200
+    },
+    {
+      "atkType": 9,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 9,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 9,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 9,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 10,
+      "defType": 3,
+      "rate": 50
+    },
+    {
+      "atkType": 10,
+      "defType": 4,
+      "rate": 50
+    },
+    {
+      "atkType": 10,
+      "defType": 5,
+      "rate": 200
+    },
+    {
+      "atkType": 10,
+      "defType": 6,
+      "rate": 50
+    },
+    {
+      "atkType": 10,
+      "defType": 7,
+      "rate": 200
+    },
+    {
+      "atkType": 10,
+      "defType": 10,
+      "rate": 50
+    },
+    {
+      "atkType": 10,
+      "defType": 14,
+      "rate": 50
+    },
+    {
+      "atkType": 10,
+      "defType": 16,
+      "rate": 200
+    },
+    {
+      "atkType": 10,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 10,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 10,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 10,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 10,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 11,
+      "defType": 5,
+      "rate": 200
+    },
+    {
+      "atkType": 11,
+      "defType": 6,
+      "rate": 50
+    },
+    {
+      "atkType": 11,
+      "defType": 8,
+      "rate": 50
+    },
+    {
+      "atkType": 11,
+      "defType": 9,
+      "rate": 50
+    },
+    {
+      "atkType": 11,
+      "defType": 11,
+      "rate": 50
+    },
+    {
+      "atkType": 11,
+      "defType": 12,
+      "rate": 50
+    },
+    {
+      "atkType": 11,
+      "defType": 14,
+      "rate": 200
+    },
+    {
+      "atkType": 11,
+      "defType": 17,
+      "rate": 200
+    },
+    {
+      "atkType": 11,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 11,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 11,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 11,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 11,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 12,
+      "defType": 2,
+      "rate": 0
+    },
+    {
+      "atkType": 12,
+      "defType": 6,
+      "rate": 50
+    },
+    {
+      "atkType": 12,
+      "defType": 10,
+      "rate": 50
+    },
+    {
+      "atkType": 12,
+      "defType": 11,
+      "rate": 200
+    },
+    {
+      "atkType": 12,
+      "defType": 12,
+      "rate": 50
+    },
+    {
+      "atkType": 12,
+      "defType": 13,
+      "rate": 200
+    },
+    {
+      "atkType": 12,
+      "defType": 16,
+      "rate": 50
+    },
+    {
+      "atkType": 12,
+      "defType": 17,
+      "rate": 200
+    },
+    {
+      "atkType": 12,
+      "defType": 18,
+      "rate": 200
+    },
+    {
+      "atkType": 12,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 12,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 12,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 12,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 13,
+      "defType": 3,
+      "rate": 50
+    },
+    {
+      "atkType": 13,
+      "defType": 6,
+      "rate": 50
+    },
+    {
+      "atkType": 13,
+      "defType": 9,
+      "rate": 50
+    },
+    {
+      "atkType": 13,
+      "defType": 11,
+      "rate": 200
+    },
+    {
+      "atkType": 13,
+      "defType": 12,
+      "rate": 50
+    },
+    {
+      "atkType": 13,
+      "defType": 13,
+      "rate": 200
+    },
+    {
+      "atkType": 13,
+      "defType": 15,
+      "rate": 200
+    },
+    {
+      "atkType": 13,
+      "defType": 18,
+      "rate": 200
+    },
+    {
+      "atkType": 13,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 13,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 13,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 13,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 14,
+      "defType": 3,
+      "rate": 50
+    },
+    {
+      "atkType": 14,
+      "defType": 5,
+      "rate": 50
+    },
+    {
+      "atkType": 14,
+      "defType": 6,
+      "rate": 200
+    },
+    {
+      "atkType": 14,
+      "defType": 10,
+      "rate": 200
+    },
+    {
+      "atkType": 14,
+      "defType": 11,
+      "rate": 50
+    },
+    {
+      "atkType": 14,
+      "defType": 14,
+      "rate": 50
+    },
+    {
+      "atkType": 14,
+      "defType": 15,
+      "rate": 200
+    },
+    {
+      "atkType": 14,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 14,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 14,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 14,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 14,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 15,
+      "defType": 3,
+      "rate": 200
+    },
+    {
+      "atkType": 15,
+      "defType": 7,
+      "rate": 50
+    },
+    {
+      "atkType": 15,
+      "defType": 8,
+      "rate": 50
+    },
+    {
+      "atkType": 15,
+      "defType": 10,
+      "rate": 200
+    },
+    {
+      "atkType": 15,
+      "defType": 11,
+      "rate": 50
+    },
+    {
+      "atkType": 15,
+      "defType": 13,
+      "rate": 50
+    },
+    {
+      "atkType": 15,
+      "defType": 17,
+      "rate": 200
+    },
+    {
+      "atkType": 15,
+      "defType": 18,
+      "rate": 200
+    },
+    {
+      "atkType": 15,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 15,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 15,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 15,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 16,
+      "defType": 2,
+      "rate": 50
+    },
+    {
+      "atkType": 16,
+      "defType": 4,
+      "rate": 200
+    },
+    {
+      "atkType": 16,
+      "defType": 5,
+      "rate": 50
+    },
+    {
+      "atkType": 16,
+      "defType": 6,
+      "rate": 50
+    },
+    {
+      "atkType": 16,
+      "defType": 8,
+      "rate": 200
+    },
+    {
+      "atkType": 16,
+      "defType": 10,
+      "rate": 50
+    },
+    {
+      "atkType": 16,
+      "defType": 16,
+      "rate": 50
+    },
+    {
+      "atkType": 16,
+      "defType": 17,
+      "rate": 50
+    },
+    {
+      "atkType": 16,
+      "defType": 18,
+      "rate": 200
+    },
+    {
+      "atkType": 16,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 16,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 16,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 16,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 17,
+      "defType": 6,
+      "rate": 200
+    },
+    {
+      "atkType": 17,
+      "defType": 7,
+      "rate": 200
+    },
+    {
+      "atkType": 17,
+      "defType": 9,
+      "rate": 50
+    },
+    {
+      "atkType": 17,
+      "defType": 14,
+      "rate": 50
+    },
+    {
+      "atkType": 17,
+      "defType": 15,
+      "rate": 50
+    },
+    {
+      "atkType": 17,
+      "defType": 16,
+      "rate": 200
+    },
+    {
+      "atkType": 17,
+      "defType": 17,
+      "rate": 50
+    },
+    {
+      "atkType": 17,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 17,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 17,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 17,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 17,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 2,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 3,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 4,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 5,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 6,
+      "rate": 200
+    },
+    {
+      "atkType": 18,
+      "defType": 7,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 8,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 9,
+      "rate": 200
+    },
+    {
+      "atkType": 18,
+      "defType": 10,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 11,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 12,
+      "rate": 200
+    },
+    {
+      "atkType": 18,
+      "defType": 13,
+      "rate": 200
+    },
+    {
+      "atkType": 18,
+      "defType": 14,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 15,
+      "rate": 200
+    },
+    {
+      "atkType": 18,
+      "defType": 16,
+      "rate": 200
+    },
+    {
+      "atkType": 18,
+      "defType": 17,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 18,
+      "rate": 50
+    },
+    {
+      "atkType": 18,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 18,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 18,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 18,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 19,
+      "defType": 1,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 2,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 3,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 4,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 5,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 6,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 7,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 8,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 9,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 10,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 11,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 12,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 13,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 14,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 15,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 16,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 17,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 18,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 19,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 19,
+      "defType": 21,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 19,
+      "defType": 23,
+      "rate": 75
+    },
+    {
+      "atkType": 20,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 20,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 20,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 20,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 21,
+      "defType": 1,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 2,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 3,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 4,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 5,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 6,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 7,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 8,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 9,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 10,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 11,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 12,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 13,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 14,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 15,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 16,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 17,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 18,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 21,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 21,
+      "defType": 21,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 22,
+      "rate": 125
+    },
+    {
+      "atkType": 21,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 22,
+      "defType": 1,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 2,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 3,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 4,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 5,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 6,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 7,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 8,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 9,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 10,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 11,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 12,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 13,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 14,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 15,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 16,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 17,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 18,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 22,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 22,
+      "defType": 21,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 22,
+      "rate": 200
+    },
+    {
+      "atkType": 22,
+      "defType": 23,
+      "rate": 50
+    },
+    {
+      "atkType": 23,
+      "defType": 1,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 2,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 3,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 4,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 5,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 6,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 7,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 8,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 9,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 10,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 11,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 12,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 13,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 14,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 15,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 16,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 17,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 18,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 19,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 20,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 21,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 22,
+      "rate": 75
+    },
+    {
+      "atkType": 23,
+      "defType": 23,
+      "rate": 75
+    }
+  ]
+}

@@ -15,15 +15,17 @@
  * 常量
  * ------------------------------------------------------------------ */
 
-import { PET_TYPES, PET_GENDERS } from './pet-constants.js';
+import { PET_TYPES, PET_GENDERS, PET_CHARACTERS } from './pet-constants.js';
 import { HURT_CATEGORIES, LEGACY_HURT_CATEGORIES } from './hurt-constants.js';
+import { ITEM_CATEGORIES } from './item-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
 import { codeCalls, maskNonCode, readCall } from './code-syntax.js';
 import { DEAL_HURT_NAMED_OPTIONS, readBuffOption } from './buff-arguments.js';
 import { variableFunction, validateVariableAccess } from './battle-variables.js';
 import { variableContext } from './code-variables.js';
 import { hasSkillContext, variableFields } from './battle-types.js';
-import { BUILTIN_FUNCTIONS, isBuiltinFunction } from './builtin-functions.js';
+import { BUILTIN_FUNCTIONS, isBuiltinFunction, isRandomFunction } from './builtin-functions.js';
+import { validAttrResult } from './attr-results.js';
 import { migrateEffectVariables } from './effect-variables.js';
 import { buffKey, migrateReferences, upgradeWorkspace, WORKSPACE_VERSION } from './workspace-migration.js';
 import { isLegacyBuffFunction, migrateBuffCode } from './buff-migration.js';
@@ -32,7 +34,7 @@ import {
   attributePolicy,
   BUFF_CHANGE_DEFAULTS, BUFF_CHANGE_HOOK,
   DAMAGE_ATTR_DEFAULTS, DAMAGE_ATTR_HOOK,
-  HOOK_PARAM_DEFAULTS, HOOK_OPTIONS, PET_ATTR_HOOK, PET_CHANGE_HOOK, buffChangeOptions, resolveHookArgs,
+  HOOK_PARAM_DEFAULTS, HOOK_OPTIONS, ITEM_ATTR_HOOK, ITEM_USE_HOOK, PET_ATTR_HOOK, PET_CHANGE_HOOK, buffChangeOptions, resolveHookArgs,
   SKILL_DAMAGE_CALC_CHANNELS, SKILL_DAMAGE_STAGES,
   SKILL_DEFAULT_HOOK, SKILL_DEFAULT_PARAMS, STATE_CHANGE_HOOK,
   TURN_END_HOOK, TURN_START_HOOK, MOVE_START_HOOK, MOVE_END_HOOK, hasBuffContext,
@@ -41,7 +43,7 @@ import {
 import { pruneEffectCode, hasExecutableCode } from './code-prune.js';
 import { SKILL_ATTR_HOOK, CHANGE_ATTR_FUNCTION, ATTRIBUTE_REGISTRATIONS, LEGACY_ATTRIBUTE_REGISTRATIONS, isAttributeRegistrationHook, migrateChangeAttrCode, randomValueReferences, skillAttrFunctionAllowed, skillAttrScopes } from './skill-attributes.js';
 
-/** @typedef {'default'|'enum'|'skill'|'buff'|'emblem'|'item'|'weather'|'system'|'petGender'|'petType'} ParamType */
+/** @typedef {'default'|'enum'|'skill'|'buff'|'emblem'|'item'|'weather'|'system'|'petGender'|'petType'|'petCharacter'} ParamType */
 const KNOWN_HURT_CATEGORIES = [...HURT_CATEGORIES, ...LEGACY_HURT_CATEGORIES];
 
 /** 参数值类型 */
@@ -56,6 +58,7 @@ export const PARAM_TYPES = [
   { value: 'system', label: '系统效果', hint: '从工作区系统效果列表中选择' },
   { value: 'petGender', label: '精灵性别', hint: '从精灵性别常量表中选择' },
   { value: 'petType', label: '精灵属性', hint: '从精灵属性常量表中选择' },
+  { value: 'petCharacter', label: '精灵性格', hint: '从精灵性格常量表中选择' },
 ];
 
 export const EFFECT_KINDS = [
@@ -63,6 +66,8 @@ export const EFFECT_KINDS = [
   { value: 'buff', collection: 'buffEffects', label: '印记词条' },
   { value: 'emblem', collection: 'emblemEffects', label: '纹章词条' },
   { value: 'feature', collection: 'featureEffects', label: '特性词条' },
+  { value: 'transform', collection: 'transformEffects', label: '变身词条' },
+  { value: 'item', collection: 'itemEffects', label: '道具词条' },
   { value: 'weather', collection: 'weatherEffects', label: '天气词条' },
 ];
 
@@ -73,49 +78,95 @@ const EFFECT_GROUPS = {
     { value: 'damage-attribute-this', label: '伤害属性（this）', hook: DAMAGE_ATTR_HOOK },
     { value: 'pet-attribute-this', label: '精灵属性（this）', hook: PET_ATTR_HOOK },
     { value: 'turn-start-this', label: '轮次开始（this）', hook: TURN_START_HOOK },
+    { value: 'move-start-this', label: '行动开始（this）', hook: MOVE_START_HOOK },
+    { value: 'move-end-this', label: '行动结束（this）', hook: MOVE_END_HOOK },
+    { value: 'turn-end-this', label: '轮次结束（this）', hook: TURN_END_HOOK },
+    { value: 'skill-other', label: '其他触发' },
+    { value: 'skill-gate', label: '前置条件（Gate）' },
     { value: 'skill-empty-effect', label: '空效果' },
   ],
   buff: [
     { value: 'buff-attribute-this', label: '印记变更（this）' },
     { value: 'buff-disappear-this', label: '印记亡语（this）', hook: BUFF_CHANGE_HOOK },
     { value: 'buff-attribute-target', label: '印记变更' },
+    { value: 'game-start', label: '战斗开始' },
+    { value: 'round-start', label: '回合开始' },
     { value: 'pet-change', label: '精灵换场' },
     { value: 'turn-start', label: '轮次开始' },
+    { value: 'move-start', label: '行动开始' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
+    { value: 'move-end', label: '行动结束' },
+    { value: 'turn-end', label: '轮次结束' },
     { value: 'damage-attribute', label: '伤害属性' },
     { value: 'state-change-attribute', label: '状态变更' },
     { value: 'pet-attribute', label: '精灵属性' },
+    { value: 'item-attribute', label: '道具限制' },
     { value: 'shield', label: '护盾与拦截' },
     { value: 'round-end', label: '回合结束' },
+    { value: 'buff-gate', label: '前置条件（Gate）' },
     { value: 'buff-empty-effect', label: '空效果' },
   ],
   emblem: [
+    { value: 'game-start', label: '战斗开始' },
+    { value: 'round-start', label: '回合开始' },
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
+    { value: 'turn-start', label: '轮次开始' },
+    { value: 'move-start', label: '行动开始' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
+    { value: 'move-end', label: '行动结束' },
+    { value: 'turn-end', label: '轮次结束' },
     { value: 'damage-attribute', label: '伤害属性' },
     { value: 'state-change-attribute', label: '状态变更' },
     { value: 'pet-attribute', label: '精灵属性' },
+    { value: 'item-attribute', label: '道具限制' },
     { value: 'round-end', label: '回合结束' },
+    { value: 'emblem-gate', label: '前置条件（Gate）' },
     { value: 'emblem-empty-effect', label: '空效果' },
   ],
   feature: [
+    { value: 'game-start', label: '战斗开始' },
+    { value: 'round-start', label: '回合开始' },
     { value: 'buff-attribute-target', label: '印记变更' },
     { value: 'pet-change', label: '精灵换场' },
+    { value: 'turn-start', label: '轮次开始' },
+    { value: 'move-start', label: '行动开始' },
     { value: 'skill-attribute', label: '技能属性' },
     { value: 'skill-default', label: '技能默认' },
+    { value: 'move-end', label: '行动结束' },
+    { value: 'turn-end', label: '轮次结束' },
     { value: 'damage-attribute', label: '伤害属性' },
     { value: 'state-change-attribute', label: '状态变更' },
     { value: 'pet-attribute', label: '精灵属性' },
+    { value: 'item-attribute', label: '道具限制' },
     { value: 'round-end', label: '回合结束' },
+    { value: 'feature-gate', label: '前置条件（Gate）' },
     { value: 'feature-empty-effect', label: '空效果' },
+  ],
+  transform: [
+    { value: 'state-change-attribute', label: '状态触发' },
+    { value: 'buff-attribute-target', label: '印记触发' },
+    { value: 'move-start', label: '行动触发' },
+    { value: 'damage-attribute', label: '伤害触发' },
+    { value: 'pet-attribute', label: '形态约束' },
+    { value: 'item-attribute', label: '道具限制' },
+    { value: 'round-end', label: '回合结束' },
+    { value: 'transform-gate', label: '前置条件（Gate）' },
+    { value: 'transform-empty-effect', label: '空效果' },
+  ],
+  item: [
+    { value: 'item-use-this', label: '使用效果（this）', hook: ITEM_USE_HOOK },
+    { value: 'item-attribute-this', label: '可用判定（this）', hook: ITEM_ATTR_HOOK },
+    { value: 'item-gate', label: '前置条件（Gate）' },
+    { value: 'item-empty-effect', label: '空效果' },
   ],
   weather: [
     { value: 'damage-attribute', label: '伤害属性' },
     { value: 'pet-attribute', label: '精灵属性' },
     { value: 'round-end', label: '回合结束' },
+    { value: 'weather-gate', label: '前置条件（Gate）' },
     { value: 'weather-empty-effect', label: '空效果' },
   ],
 };
@@ -141,9 +192,78 @@ const powerOutcomePattern = new RegExp(`^威力增加(${actionSlotPattern})点$`
 const comboOutcomePattern = new RegExp(`^连击(${actionSlotPattern})次$`);
 const referenceChoicePattern = new RegExp(`^([${EFFECT_CONDITION_REF_KEYS.join('')}])\\s*[,，]\\s*[RS]%概率\\s*[,，]\\s*否则([${EFFECT_CONDITION_REF_KEYS.join('')}])$`);
 const legacyEffectKind = effect => EFFECT_KINDS.some(item => item.value === effect?.kind) ? effect.kind : 'skill';
+
+let activeWsCache = null;
+
+function buildWorkspaceCache(ws) {
+  const optionsByKind = new Map();
+  const keySetByKind = new Map();
+  for (const obj of ws?.objects || []) {
+    const kind = obj.kind;
+    const key = String(obj.key || '').trim();
+    if (!key) continue;
+    let set = keySetByKind.get(kind);
+    if (!set) {
+      set = new Set();
+      keySetByKind.set(kind, set);
+      optionsByKind.set(kind, []);
+    }
+    if (set.has(key)) continue;
+    set.add(key);
+    optionsByKind.get(kind).push({ key, label: obj.name || '' });
+  }
+  const effectByKey = new Map();
+  const effectKindByKey = new Map();
+  const effectSetByKind = new Map();
+  for (const { value, collection } of EFFECT_KINDS) {
+    const list = ws?.[collection] || [];
+    effectSetByKind.set(value, new Set(list));
+    for (const effect of list) {
+      if (!effect) continue;
+      if (!effectByKey.has(effect.key)) {
+        effectByKey.set(effect.key, effect);
+        effectKindByKey.set(effect.key, value);
+      }
+    }
+  }
+  const hookByCode = new Map();
+  for (const hook of ws?.hooks || []) if (hook?.code) hookByCode.set(hook.code, hook);
+  const functionByCode = new Map(allFunctions(ws).map((fn) => [fn.code, fn]));
+  return {
+    ws,
+    optionsByKind,
+    keySetByKind,
+    effectByKey,
+    effectKindByKey,
+    effectSetByKind,
+    hookByCode,
+    functionByCode,
+    derivedVarCodes: null,
+    paramNegativeCache: new WeakMap(),
+    effectBuffIssueCache: new WeakMap(),
+  };
+}
+
+function cacheFor(ws) {
+  return activeWsCache && activeWsCache.ws === ws ? activeWsCache : null;
+}
+
+export function withWorkspaceCache(ws, fn) {
+  if (!ws || (activeWsCache && activeWsCache.ws === ws)) return fn(activeWsCache);
+  const prev = activeWsCache;
+  activeWsCache = buildWorkspaceCache(ws);
+  try {
+    return fn(activeWsCache);
+  } finally {
+    activeWsCache = prev;
+  }
+}
+
 export const effectsOfKind = (ws, kind) => ws[EFFECT_KINDS.find(item => item.value === kind)?.collection] || [];
 export const allEffects = ws => EFFECT_KINDS.flatMap(({ collection }) => ws[collection] || []);
 export function findEffect(ws, key) {
+  const cache = cacheFor(ws);
+  if (cache) return cache.effectByKey.get(key);
   for (const { collection } of EFFECT_KINDS) {
     const effect = ws[collection]?.find(item => item.key === key);
     if (effect) return effect;
@@ -151,15 +271,22 @@ export function findEffect(ws, key) {
 }
 export function effectKind(ws, effect) {
   if (!effect) return 'skill';
+  const cache = cacheFor(ws);
+  if (cache) return cache.effectKindByKey.get(effect.key) || legacyEffectKind(effect);
   return EFFECT_KINDS.find(({ collection }) => ws[collection]?.some(item => item.key === effect.key))?.value
     || legacyEffectKind(effect);
 }
 export function effectKindForObject(object) {
   const kind = object?.kind;
-  if (kind === 'skill' || kind === 'emblem' || kind === 'feature' || kind === 'weather') return kind;
+  if (kind === 'skill' || kind === 'emblem' || kind === 'feature' || kind === 'transform' || kind === 'item' || kind === 'weather') return kind;
   return 'buff';
 }
 export function effectsForObject(ws, object) { return effectsOfKind(ws, effectKindForObject(object)); }
+function effectsForObjectContains(ws, object, effect) {
+  const cache = cacheFor(ws);
+  if (cache) return Boolean(cache.effectSetByKind.get(effectKindForObject(object))?.has(effect));
+  return effectsForObject(ws, object).includes(effect);
+}
 
 function mapEffectCollections(ws, transform) {
   const legacy = ws.effects || ws.entries || [];
@@ -175,6 +302,7 @@ export const OBJECT_KINDS = [
   { value: 'buff', label: '印记' },
   { value: 'emblem', label: '纹章' },
   { value: 'feature', label: '特性' },
+  { value: 'transform', label: '变身' },
   { value: 'item', label: '道具' },
   { value: 'weather', label: '天气' },
   { value: 'system', label: '系统效果' },
@@ -239,7 +367,7 @@ export function normalizeOptionList(list) {
 /** 类型是否代表一个枚举参数 */
 export function isEnumType(type) {
   return type === 'enum' || type === 'skill' || type === 'buff' || type === 'emblem' || type === 'item' || type === 'weather' || type === 'system'
-    || type === 'petGender' || type === 'petType';
+    || type === 'petGender' || type === 'petType' || type === 'petCharacter';
 }
 
 /** 归一化参数类型与枚举选项。 */
@@ -262,8 +390,18 @@ export function paramDisplayValue(ws, param, value) {
   return paramOptions(ws, param).find(option => option.key === String(value) || option.key === `${param.type}:${value}`)?.label || String(value);
 }
 
+const PET_GENDER_OPTIONS = Object.freeze(PET_GENDERS.map(({ key, name }) => ({ key, label: name })));
+const PET_TYPE_OPTIONS = Object.freeze(PET_TYPES.map(({ key, name }) => ({ key, label: name })));
+const PET_CHARACTER_OPTIONS = Object.freeze(PET_CHARACTERS.map(({ key, name }) => ({ key, label: name })));
+const PET_GENDER_KEY_SET = new Set(PET_GENDERS.map(({ key }) => key));
+const PET_TYPE_KEY_SET = new Set(PET_TYPES.map(({ key }) => key));
+const PET_CHARACTER_KEY_SET = new Set(PET_CHARACTERS.map(({ key }) => key));
+const DYNAMIC_OBJECT_PARAM_TYPES = new Set(['skill', 'buff', 'item', 'feature', 'transform', 'emblem', 'weather', 'system']);
+
 /** 动态枚举项：用对象 key 引用，名称只用于展示。 */
 function objectOptions(ws, kind) {
+  const cache = cacheFor(ws);
+  if (cache) return cache.optionsByKind.get(kind) || [];
   const out = [];
   const seen = new Set();
   for (const obj of ws?.objects || []) {
@@ -279,16 +417,32 @@ function objectOptions(ws, kind) {
 /** 取得参数当前可用的枚举项；动态枚举不把对象复制到参数自身 */
 export function paramOptions(ws, param) {
   if (!param || param.type === 'default') return [];
-  if (param.type === 'skill') return objectOptions(ws, 'skill');
-  if (param.type === 'buff') return objectOptions(ws, 'buff');
-  if (param.type === 'item') return objectOptions(ws, 'item');
-  if (param.type === 'feature') return objectOptions(ws, 'feature');
-  if (param.type === 'emblem') return objectOptions(ws, 'emblem');
-  if (param.type === 'weather') return objectOptions(ws, 'weather');
-  if (param.type === 'system') return objectOptions(ws, 'system');
-  if (param.type === 'petGender') return PET_GENDERS.map(({ key, name }) => ({ key, label: name }));
-  if (param.type === 'petType') return PET_TYPES.map(({ key, name }) => ({ key, label: name }));
+  if (DYNAMIC_OBJECT_PARAM_TYPES.has(param.type)) return objectOptions(ws, param.type);
+  if (param.type === 'petGender') return PET_GENDER_OPTIONS;
+  if (param.type === 'petType') return PET_TYPE_OPTIONS;
+  if (param.type === 'petCharacter') return PET_CHARACTER_OPTIONS;
   return normalizeOptionList(param.options);
+}
+
+function optionKeySet(param, ws = null) {
+  if (!param || param.type === 'default') return null;
+  if (param.type === 'petGender') return PET_GENDER_KEY_SET;
+  if (param.type === 'petType') return PET_TYPE_KEY_SET;
+  if (param.type === 'petCharacter') return PET_CHARACTER_KEY_SET;
+  if (DYNAMIC_OBJECT_PARAM_TYPES.has(param.type)) {
+    const cache = cacheFor(ws);
+    if (cache) return cache.keySetByKind.get(param.type) || null;
+    const set = new Set();
+    for (const obj of ws?.objects || []) {
+      if (obj.kind !== param.type) continue;
+      const key = String(obj.key || '').trim();
+      if (key) set.add(key);
+    }
+    return set;
+  }
+  const set = new Set();
+  for (const o of normalizeOptionList(param.options)) if (o.key) set.add(o.key);
+  return set;
 }
 
 /** 只取枚举值的 key 列表；第二个参数用于技能 / 印记动态枚举 */
@@ -388,11 +542,19 @@ export function functionAllowedInHook(def, hookCode) {
  */
 export function derivedVars(ws) {
   const seen = new Map();
+  const seenTypes = new Set();
   const push = (code, kind) => {
     if (code && !seen.has(code)) seen.set(code, { code, kind, label: '', description: '' });
   };
   const scan = (params) => {
-    for (const p of params || []) for (const opt of optionKeys(p, ws)) push(opt, 'enum');
+    for (const p of params || []) {
+      if (!p || p.type === 'default') continue;
+      if (p.type !== 'enum') {
+        if (seenTypes.has(p.type)) continue;
+        seenTypes.add(p.type);
+      }
+      for (const opt of optionKeys(p, ws)) push(opt, 'enum');
+    }
   };
   for (const h of ws.hooks || []) scan(h.params);
   for (const f of allFunctions(ws)) scan(f.params);
@@ -496,11 +658,25 @@ export function effectOutcomeKey(effect, kind = 'skill') {
   return signature ? `outcome:${kind}:${group ? `${group.value}:` : ''}${signature}` : `effect:${effect.key}`;
 }
 
+export const GATE_VALUE_TOKEN = '$gateValue';
+export const GATE_VALUE_LABEL = '前置产出值';
+export const GATE_TIMINGS = [
+  { value: 'any', label: '任意时机（any）' },
+  { value: 'hit', label: '仅命中后（hit）' },
+];
+export const isGateEffect = (effect) => effect?.role === 'gate';
+export function gateGroupForKind(kind) { return `${kind || 'skill'}-gate`; }
+
 export function createEffect(partial = {}, kind = legacyEffectKind(partial)) {
   partial = migrateEffectVariables(partial);
   const group = kind === 'buff' ? migrateBuffEffectGroup(partial.group) : partial.group;
   const fallbackKey = effectKeyFromName(partial.name)
     || `effect_${String(partial.id || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'new'}`;
+  const isGate = partial.role === 'gate';
+  const gate = isGate ? {
+    lazy: normalizeCodeIndentation(partial.gate?.lazy || ''),
+    preview: normalizeCodeIndentation(partial.gate?.preview || ''),
+  } : undefined;
   return {
     key: partial.key || fallbackKey,
     name: partial.name || '',
@@ -508,9 +684,10 @@ export function createEffect(partial = {}, kind = legacyEffectKind(partial)) {
     ...(Object.keys(effectValues(partial)).length ? { values: effectValues(partial) } : {}),
     ...(effectGroup({ group }, kind) ? { group } : {}),
     ...(partial.stability === 'stable' ? { stability: 'stable' } : {}),
+    ...(isGate ? { role: 'gate', ...(partial.timing === 'hit' ? { timing: 'hit' } : {}), gate } : {}),
     text: partial.text || effectTextFromName(effectDescription(partial), partial.params || []),
     params: (partial.params || []).map(createParam),
-    blocks: (partial.blocks || []).map(createBlock),
+    blocks: isGate ? [] : (partial.blocks || []).map(createBlock),
     reviewed: partial.reviewed === true,
   };
 }
@@ -526,12 +703,132 @@ export function createBlock(partial = {}) {
   };
 }
 
-/** 词条实例：引用词条定义 + 填自己的参数值 */
+/** 词条实例：引用词条定义 + 填自己的参数值（前置条件 Gate 可携带一层 then / else 子实例） */
 export function createInstance(partial = {}) {
-  return {
+  const inst = {
     effect: partial.effect || partial.effectKey || partial.effectId || partial.entryKey || partial.entryId || '',
     args: { ...(partial.args || partial.values || {}) },
   };
+  if (Array.isArray(partial.then) && partial.then.length) {
+    inst.then = partial.then.map((child) => child?.effect !== undefined ? createInstance(child) : createBlock(child));
+  }
+  if (Array.isArray(partial.else) && partial.else.length) {
+    inst.else = partial.else.map((child) => child?.effect !== undefined ? createInstance(child) : createBlock(child));
+  }
+  return inst;
+}
+
+/** 根据事件与对象类型，为自定义代码块自动挑选合法的词条分组 */
+export function defaultEffectGroupForBlock(kind, block) {
+  const groups = effectGroups(kind);
+  const hookCode = block?.hookCode || block?.hook || '';
+  const hookArgs = block?.hookArgs || block?.args || {};
+  const target = hookArgs.target || '';
+  const preferredByKind = {
+    skill: {
+      onSkillAttr: target === 'this' ? 'skill-attribute-this' : 'skill-other',
+      onSkillDefault: target === 'this' ? 'skill-default-this' : 'skill-other',
+      onDamageAttr: target === 'this' ? 'damage-attribute-this' : 'skill-other',
+      onPetAttr: target === 'this' ? 'pet-attribute-this' : 'skill-other',
+      onTurnStart: target === 'this' ? 'turn-start-this' : 'skill-other',
+      onMoveStart: target === 'this' ? 'move-start-this' : 'skill-other',
+      onMoveEnd: target === 'this' ? 'move-end-this' : 'skill-other',
+      onTurnEnd: target === 'this' ? 'turn-end-this' : 'skill-other',
+    },
+    buff: {
+      onBuffChange: target === 'this' ? (hookArgs.when === 'end' ? 'buff-disappear-this' : 'buff-attribute-this') : 'buff-attribute-target',
+      onGameStart: 'game-start',
+      onRoundStart: 'round-start',
+      onPetChange: 'pet-change',
+      onTurnStart: 'turn-start',
+      onMoveStart: 'move-start',
+      onSkillAttr: 'skill-attribute',
+      onSkillDefault: 'skill-default',
+      onMoveEnd: 'move-end',
+      onTurnEnd: 'turn-end',
+      onDamageAttr: ['shield', 'immune', 'nullify', 'absorb', 'survive'].includes(hookArgs.stage) ? 'shield' : 'damage-attribute',
+      onStateChange: 'state-change-attribute',
+      onPetAttr: 'pet-attribute',
+      onItemAttr: 'item-attribute',
+      onRoundEnd: 'round-end',
+    },
+    item: {
+      onItemUse: 'item-use-this',
+      onItemAttr: 'item-attribute-this',
+    },
+    transform: {
+      onStateChange: 'state-change-attribute',
+      onBuffChange: 'buff-attribute-target',
+      onMoveStart: 'move-start',
+      onDamageAttr: 'damage-attribute',
+      onPetAttr: 'pet-attribute',
+      onItemAttr: 'item-attribute',
+      onRoundEnd: 'round-end',
+    },
+    weather: {
+      onDamageAttr: 'damage-attribute',
+      onPetAttr: 'pet-attribute',
+      onRoundEnd: 'round-end',
+    },
+  };
+  const generalMap = {
+    onGameStart: 'game-start',
+    onRoundStart: 'round-start',
+    onBuffChange: 'buff-attribute-target',
+    onPetChange: 'pet-change',
+    onTurnStart: 'turn-start',
+    onMoveStart: 'move-start',
+    onSkillAttr: 'skill-attribute',
+    onSkillDefault: 'skill-default',
+    onMoveEnd: 'move-end',
+    onTurnEnd: 'turn-end',
+    onDamageAttr: 'damage-attribute',
+    onStateChange: 'state-change-attribute',
+    onPetAttr: 'pet-attribute',
+    onItemAttr: 'item-attribute',
+    onRoundEnd: 'round-end',
+  };
+  const preferred = (preferredByKind[kind] || generalMap)[hookCode] || (kind === 'skill' ? 'skill-other' : groups[0]?.value || '');
+  return groups.some((g) => g.value === preferred) ? preferred : (groups[0]?.value || '');
+}
+
+/** 将对象上指定位置的自定义代码块抽离为同类别词条，并原位替换为词条引用实例 */
+export function promoteCustomBlockToEffect(ws, objectKey, blockIndex, options = {}) {
+  const obj = (ws?.objects || []).find((o) => o.key === objectKey);
+  if (!obj || obj.kind === 'system') return null;
+  const block = obj.effects?.[blockIndex];
+  if (!block || block.effect !== undefined) return null;
+  const kind = effectKindForObject(obj);
+  const meta = EFFECT_KINDS.find((item) => item.value === kind);
+  if (!meta) return null;
+  const collection = ws[meta.collection] || (ws[meta.collection] = []);
+  const existingKeys = new Set(allEffects(ws).map((e) => e.key));
+  const slug = String(obj.key || kind).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  let key = options.key || '';
+  if (!key || existingKeys.has(key)) {
+    let seq = 1;
+    do {
+      key = `${kind}_extracted_${slug}_${seq++}`;
+    } while (existingKeys.has(key));
+  }
+  const group = options.group || defaultEffectGroupForBlock(kind, block);
+  const name = options.name || `${obj.name || obj.key}效果`;
+  const effect = createEffect({
+    key,
+    name,
+    group,
+    params: [],
+    blocks: [
+      createBlock({
+        hookCode: block.hookCode || block.hook || '',
+        hookArgs: structuredClone(block.hookArgs || block.args || {}),
+        code: block.code || '',
+      }),
+    ],
+  }, kind);
+  collection.push(effect);
+  obj.effects[blockIndex] = createInstance({ effect: effect.key, args: {} });
+  return effect;
 }
 
 /** 技能 / 印记上的自定义效果：不引用通用词条，直接选事件并写代码。 */
@@ -543,7 +840,7 @@ function prefixedObjectId(kind, value) {
 
 export function createObject(partial = {}) {
   const kind = OBJECT_KINDS.some((item) => item.value === partial.kind) ? partial.kind : 'skill';
-  const legacyKey = partial.key || partial.sourceId || (kind === 'emblem' ? partial.emblemId || partial.id : kind === 'feature' ? partial.featureId || partial.id : kind === 'weather' ? partial.id : '');
+  const legacyKey = partial.key || partial.sourceId || (kind === 'emblem' ? partial.emblemId || partial.id : kind === 'feature' ? partial.featureId || partial.id : kind === 'transform' ? partial.transformId || partial.id : kind === 'weather' ? partial.id : '');
   const key = prefixedObjectId(kind, legacyKey);
   return {
     key: (kind === 'buff' ? buffKey(key) : key) || `${kind}:temp:${makeId('obj')}`,
@@ -574,6 +871,7 @@ export function createWorkspace(partial = {}) {
       ...(partial.buffs || []).map((object) => ({ ...object, kind: 'buff' })),
       ...(partial.emblems || []).map((object) => ({ ...object, kind: 'emblem' })),
       ...(partial.features || []).map((object) => ({ ...object, name: object.name || `特性 ${String(object.key || object.id || object.featureId || '').replace(/^feature:/, '')}`, tips: object.tips || object.features || object.description || '', kind: 'feature' })),
+      ...(partial.transforms || []).map((object) => ({ ...object, name: object.name || `变身 ${String(object.key || object.id || object.transformId || '').replace(/^transform:/, '')}`, tips: object.tips || object.description || '', kind: 'transform' })),
       ...(partial.items || []).map((object) => ({ ...object, tips: object.tips || object.description || '', kind: 'item' })),
       ...(partial.weathers || []).map((object) => ({ ...object, tips: object.tips || object.description || '', kind: 'weather' })),
       ...(partial.systemEffects || []).map((object) => ({ ...object, kind: 'system' })),
@@ -768,6 +1066,7 @@ export function normalizeWorkspace(ws) {
     ...(ws.buffs || []).map((object) => ({ ...object, kind: 'buff' })),
     ...(ws.emblems || []).map((object) => ({ ...object, kind: 'emblem' })),
     ...(ws.features || []).map((object) => ({ ...object, name: object.name || `特性 ${String(object.key || object.id || object.featureId || '').replace(/^feature:/, '')}`, tips: object.tips || object.features || object.description || '', kind: 'feature' })),
+    ...(ws.transforms || []).map((object) => ({ ...object, name: object.name || `变身 ${String(object.key || object.id || object.transformId || '').replace(/^transform:/, '')}`, tips: object.tips || object.description || '', kind: 'transform' })),
     ...(ws.items || []).map((object) => ({ ...object, tips: object.tips || object.description || '', kind: 'item' })),
     ...(ws.weathers || []).map((object) => ({ ...object, tips: object.tips || object.description || '', kind: 'weather' })),
     ...(ws.systemEffects || []).map((object) => ({ ...object, kind: 'system' })),
@@ -777,6 +1076,7 @@ export function normalizeWorkspace(ws) {
   delete ws.buffs;
   delete ws.emblems;
   delete ws.features;
+  delete ws.transforms;
   delete ws.items;
   delete ws.weathers;
   delete ws.systemEffects;
@@ -849,10 +1149,26 @@ export function normalizeWorkspace(ws) {
       if (kind === 'buff' && !normalized.reviewed) migrateBuffSource(block);
       migrateBlockCode(block);
     }
+    if (normalized.role === 'gate' && normalized.gate) {
+      normalized.gate.lazy = migrateBuffCode(migrateAttrCode(migrateReferences(migrateStateCode(normalized.gate.lazy || ''), legacyVersion)));
+      normalized.gate.preview = migrateBuffCode(migrateAttrCode(migrateReferences(migrateStateCode(normalized.gate.preview || ''), legacyVersion)));
+    }
     return normalized;
   }));
   delete ws.effects;
   delete ws.entries;
+  const migrateInstanceTree = (item, object) => {
+    if (item.effect !== undefined) {
+      if (effectKeyByLegacyId.has(item.effect)) item.effect = effectKeyByLegacyId.get(item.effect);
+      migrateArgs(item.args);
+      for (const branch of ['then', 'else']) {
+        for (const child of item[branch] || []) migrateInstanceTree(child, object);
+      }
+      return;
+    }
+    if (object.kind === 'buff' && !object.reviewed) migrateBuffSource(item);
+    migrateBlockCode(item);
+  };
   ws.objects = ws.objects.filter(Boolean).map((object) => {
     const items = object.effects || [
       ...(object.instances || []).map((instance) => ({ ...instance,
@@ -866,12 +1182,7 @@ export function normalizeWorkspace(ws) {
     }
     const normalized = createObject({ ...object, effects: items });
     for (const item of normalized.effects) {
-      if (item.effect !== undefined) {
-        migrateArgs(item.args);
-        continue;
-      }
-      if (normalized.kind === 'buff' && !normalized.reviewed) migrateBuffSource(item);
-      migrateBlockCode(item);
+      migrateInstanceTree(item, normalized);
     }
     return normalized;
   });
@@ -880,7 +1191,13 @@ export function normalizeWorkspace(ws) {
     const remember = code => {
       for (const call of codeCalls(code)) if (isLegacyBuffFunction(call.name)) used.add(call.name);
     };
-    for (const effect of allEffects(ws)) for (const block of effect.blocks) remember(block.code);
+    for (const effect of allEffects(ws)) {
+      for (const block of effect.blocks) remember(block.code);
+      if (effect.role === 'gate' && effect.gate) {
+        remember(effect.gate.lazy || '');
+        remember(effect.gate.preview || '');
+      }
+    }
     for (const object of ws.objects) for (const item of object.effects) if (item.code !== undefined) remember(item.code);
     for (const fn of ws.extendedFunctions) remember(fn.implementation);
     ws.functions = ws.functions.filter(fn => !isLegacyBuffFunction(fn.code) || used.has(fn.code));
@@ -966,7 +1283,9 @@ export function completionCatalog(ws, hookCode = '') {
 export function renderText(template, params = [], values = {}) {
   return String(template || '').replace(PLACEHOLDER_TEXT_RE, (_m, key) => {
     const raw = values[key];
-    if (raw !== undefined && raw !== null && String(raw) !== '') return String(raw);
+    if (raw !== undefined && raw !== null && String(raw) !== '') {
+      return String(raw) === GATE_VALUE_TOKEN ? `{${GATE_VALUE_LABEL}}` : String(raw);
+    }
     const def = params.find((p) => p.key === key);
     if (def && def.defaultValue !== undefined && String(def.defaultValue) !== '') return String(def.defaultValue);
     return `[${key}]`;
@@ -975,21 +1294,18 @@ export function renderText(template, params = [], values = {}) {
 
 /** 用 values 替换代码里的 $key / {{key}}；代码里没有值就保留占位符，跑起来能一眼看出没填 */
 export function renderCode(code, params = [], values = {}) {
+  const resolveVal = (key) => {
+    const raw = values[key];
+    if (raw !== undefined && raw !== null && String(raw) !== '') {
+      return String(raw) === GATE_VALUE_TOKEN ? 'gateValue' : String(raw);
+    }
+    const def = params.find((p) => p.key === key);
+    if (def && def.defaultValue !== undefined && String(def.defaultValue) !== '') return String(def.defaultValue);
+    return `[${key}]`;
+  };
   return String(code || '')
-    .replace(/\{\{\s*([A-Za-z_\u4e00-\u9fa5][\w\u4e00-\u9fa5]*)\s*\}\}/g, (_m, key) => {
-      const raw = values[key];
-      if (raw !== undefined && raw !== null && String(raw) !== '') return String(raw);
-      const def = params.find((p) => p.key === key);
-      if (def && def.defaultValue !== undefined && String(def.defaultValue) !== '') return String(def.defaultValue);
-      return `[${key}]`;
-    })
-    .replace(/\$([A-Za-z_\u4e00-\u9fa5][\w\u4e00-\u9fa5]*)/g, (_m, key) => {
-      const raw = values[key];
-      if (raw !== undefined && raw !== null && String(raw) !== '') return String(raw);
-      const def = params.find((p) => p.key === key);
-      if (def && def.defaultValue !== undefined && String(def.defaultValue) !== '') return String(def.defaultValue);
-      return `[${key}]`;
-    });
+    .replace(/\{\{\s*([A-Za-z_\u4e00-\u9fa5][\w\u4e00-\u9fa5]*)\s*\}\}/g, (_m, key) => resolveVal(key))
+    .replace(/\$([A-Za-z_\u4e00-\u9fa5][\w\u4e00-\u9fa5]*)/g, (_m, key) => resolveVal(key));
 }
 
 /** 词条定义预览（用参数默认值） */
@@ -999,10 +1315,25 @@ export function previewEffect(effect) {
   return renderText(effectTemplate(effect), effect.params, values);
 }
 
-/** 词条实例渲染：文本 + 每个代码块渲染后的代码 */
+/** 词条实例渲染：文本 + 每个代码块渲染后的代码（前置条件 Gate 展开 gate 与 then/else 分支） */
 export function renderInstance(ws, obj, instance) {
   const effect = findEffect(ws, instance.effect);
   if (!effect) return { effect: null, text: '[词条已删除]', blocks: [] };
+  if (effect.role === 'gate') {
+    return {
+      effect,
+      role: 'gate',
+      timing: effect.timing || 'any',
+      text: renderText(effectTemplate(effect), effect.params, instance.args),
+      gate: {
+        lazy: renderCode(effect.gate?.lazy || '', effect.params, instance.args),
+        preview: effect.gate?.preview ? renderCode(effect.gate.preview, effect.params, instance.args) : '',
+      },
+      blocks: [],
+      then: (instance.then || []).map((child) => renderInstance(ws, obj, child)),
+      else: (instance.else || []).map((child) => renderInstance(ws, obj, child)),
+    };
+  }
   return {
     effect,
     text: renderText(effectTemplate(effect), effect.params, instance.args),
@@ -1017,9 +1348,9 @@ export function renderInstance(ws, obj, instance) {
 
 /** 代码中的配置标记及实时名称；字符串和注释不参与识别。 */
 export function codeReferenceHints(ws, code) {
-  const objects = new Map([...(ws.objects || []), ...PET_GENDERS, ...PET_TYPES, ...SKILL_CATEGORIES, ...KNOWN_HURT_CATEGORIES].map(item => [item.key, item]));
+  const objects = new Map([...(ws.objects || []), ...PET_GENDERS, ...PET_TYPES, ...PET_CHARACTERS, ...SKILL_CATEGORIES, ...KNOWN_HURT_CATEGORIES, ...ITEM_CATEGORIES].map(item => [item.key, item]));
   const hints = [];
-  for (const match of maskNonCode(code).matchAll(/(?<![\w$.:])(?:skill|buff|item|weather|system|petSex|petType|skillCategory|hurtCategory):\d+(?![\w:])/g)) {
+  for (const match of maskNonCode(code).matchAll(/(?<![\w$.:])(?:skill|buff|item|weather|system|petSex|petType|petCharacter|skillCategory|hurtCategory|itemCategory):\d+(?![\w:])/g)) {
     const object = objects.get(match[0]);
     if (object?.name) hints.push({ start: match.index, end: match.index + match[0].length, label: `${object.key} ${object.name}` });
   }
@@ -1032,7 +1363,7 @@ function codePreviewRenderer(ws) {
   const functionsByCode = new Map(allFunctions(ws).map((item) => [item.code, item]));
   const objectNote = (type, raw) => {
     const key = String(raw ?? '').trim().replace(/^(['"])(.*)\1$/, '$2');
-    const constants = { petGender: PET_GENDERS, petType: PET_TYPES, skillCategory: SKILL_CATEGORIES, hurtCategory: KNOWN_HURT_CATEGORIES }[type];
+    const constants = { petGender: PET_GENDERS, petType: PET_TYPES, petCharacter: PET_CHARACTERS, skillCategory: SKILL_CATEGORIES, hurtCategory: KNOWN_HURT_CATEGORIES, itemCategory: ITEM_CATEGORIES }[type];
     if (constants) {
       const constant = constants.find(item => item.key === key);
       return constant ? `${key} ${constant.name}` : '';
@@ -1048,7 +1379,7 @@ function codePreviewRenderer(ws) {
   const renderCodeLines = (code, variables = '') => {
     const notesByLine = new Map();
     const mask = maskNonCode(code);
-    const namedLiteral = /(?<![\w$.:])(?:skill|buff|emblem|item|system|petSex|petType|skillCategory|hurtCategory):\d+(?![\w:])/g;
+    const namedLiteral = /(?<![\w$.:])(?:skill|buff|emblem|item|system|petSex|petType|petCharacter|skillCategory|hurtCategory|itemCategory):\d+(?![\w:])/g;
     const annotatedLiterals = new Set();
     const literalNote = key => objectNote(key.startsWith('petSex:') ? 'petGender' : key.split(':')[0], key);
     const context = variableContext(code, undefined, variables);
@@ -1122,18 +1453,44 @@ export function renderObject(ws, obj) {
       ...renderCodeLines(String(block.code || ''), variables)].join('\n');
   };
 
+  const renderRegularInstanceSection = (rendered, prefix = '') => {
+    const pruned = pruneEffectCode('', rendered.blocks.map(block => block.code), obj);
+    const blocks = rendered.blocks.map((block, index) => ({ ...block, code: pruned.codes[index] }))
+      .filter(block => !pruned.changed || hasExecutableCode(block.code));
+    if (pruned.changed && !blocks.length) return null;
+    const section = [`//${prefix}${rendered.text}`];
+    for (const block of blocks) {
+      section.push(renderBlock({ ...block.block, code: block.code }, block.hookArgs, '', false));
+    }
+    return section.join('\n');
+  };
+
   for (const item of obj.effects || []) {
     if (item.effect !== undefined) {
       const rendered = renderInstance(ws, obj, item);
-      const pruned = pruneEffectCode('', rendered.blocks.map(block => block.code), obj);
-      const blocks = rendered.blocks.map((block, index) => ({ ...block, code: pruned.codes[index] }))
-        .filter(block => !pruned.changed || hasExecutableCode(block.code));
-      if (pruned.changed && !blocks.length) continue;
-      const section = [`//${rendered.text}`];
-      for (const block of blocks) {
-        section.push(renderBlock({ ...block.block, code: block.code }, block.hookArgs, '', false));
+      if (rendered.role === 'gate') {
+        const section = [`// [前置] ${rendered.text}`];
+        if (rendered.gate?.lazy) {
+          section.push('#gate(lazy)');
+          section.push(...renderCodeLines(rendered.gate.lazy, ''));
+        }
+        if (rendered.gate?.preview) {
+          section.push('#gate(preview)');
+          section.push(...renderCodeLines(rendered.gate.preview, ''));
+        }
+        for (const child of rendered.then || []) {
+          const text = renderRegularInstanceSection(child, '[成功时] ');
+          if (text) section.push(text);
+        }
+        for (const child of rendered.else || []) {
+          const text = renderRegularInstanceSection(child, '[失败时] ');
+          if (text) section.push(text);
+        }
+        sections.push(section.join('\n'));
+      } else {
+        const text = renderRegularInstanceSection(rendered);
+        if (text) sections.push(text);
       }
-      sections.push(section.join('\n'));
     } else {
       const pruned = pruneEffectCode('', [item.code || ''], obj);
       if (!pruned.changed || hasExecutableCode(pruned.codes[0])) sections.push(renderBlock({ ...item, code: pruned.codes[0] }));
@@ -1165,7 +1522,8 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
   effectKind: sourceKind = Array.isArray(effect?.blocks) ? effectKind(ws, effect) : undefined } = {}) {
   /** @type {Diagnostic[]} */
   const out = [];
-  const hook = (ws.hooks || []).find((h) => h.code === block.hookCode);
+  const cache = cacheFor(ws);
+  const hook = cache ? cache.hookByCode.get(block.hookCode) : (ws.hooks || []).find((h) => h.code === block.hookCode);
   block = { ...block, hookArgs: resolveHookArgs(hook, block.hookArgs) };
   if (!hookless && !hook) {
     out.push({ severity: 'error', scope: 'hook', message: `事件 ${block.hookCode || '(空)'} 不存在` });
@@ -1175,8 +1533,11 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
       if (p.required !== false && (v === undefined || String(v) === '')) {
         out.push({ severity: 'warning', scope: 'hookArgs', message: `事件参数「${p.label || p.key}」未填写` });
       }
-      if (isEnumType(p.type) && v && paramOptions(ws, p).length && !optionKeys(p, ws).includes(String(v))) {
-        out.push({ severity: 'error', scope: 'hookArgs', message: `事件参数「${p.label || p.key}」的值 ${v} 不在枚举 ${optionKeys(p, ws).join('/')} 内` });
+      if (isEnumType(p.type) && v) {
+        const keys = optionKeySet(p, ws);
+        if (keys?.size && !keys.has(String(v))) {
+          out.push({ severity: 'error', scope: 'hookArgs', message: `事件参数「${p.label || p.key}」的值 ${v} 不在枚举 ${[...keys].join('/')} 内` });
+        }
       }
     }
   }
@@ -1186,7 +1547,7 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
     out.push({ severity: 'error', scope: 'hookArgs', message: `${block.hookCode} 的 this 目标需要印记来源` });
   }
   const checksSkillTarget = !hookless && block.hookCode !== BUFF_CHANGE_HOOK && (isAttributeRegistrationHook(block.hookCode)
-    || ((block.hookCode === SKILL_DEFAULT_HOOK || block.hookCode === TURN_START_HOOK || block.hookCode === TURN_END_HOOK || block.hookCode === MOVE_START_HOOK || block.hookCode === MOVE_END_HOOK || block.hookCode === PET_CHANGE_HOOK) && hook?.params.some(param => param.key === 'target')));
+    || ((block.hookCode === SKILL_DEFAULT_HOOK || block.hookCode === ITEM_USE_HOOK || block.hookCode === TURN_START_HOOK || block.hookCode === TURN_END_HOOK || block.hookCode === MOVE_START_HOOK || block.hookCode === MOVE_END_HOOK || block.hookCode === PET_CHANGE_HOOK) && hook?.params.some(param => param.key === 'target')));
   const eventTargets = checksSkillTarget ? skillEventTargets(kind, block.hookCode) : [];
   if (checksSkillTarget && block.hookArgs.target && !eventTargets.includes(block.hookArgs.target)) {
     out.push({ severity: 'error', scope: 'hookArgs', message: kind === 'skill' && eventTargets[0] === 'this'
@@ -1210,7 +1571,7 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
       }
     }
   }
-  const functions = new Map(allFunctions(ws).map((f) => [f.code, f]));
+  const functions = cache ? cache.functionByCode : new Map(allFunctions(ws).map((f) => [f.code, f]));
   const code = block.code || '';
   const mask = maskNonCode(code);
   const calls = [...codeCalls(code, mask)];
@@ -1261,17 +1622,18 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
         message: '属性登记、只读回调和条件中禁止修改状态，写操作须放在 Lazy 回调中' });
     }
   }
-  for (const match of mask.matchAll(/(?<![\w$.:])(petSex|petType|skillCategory|hurtCategory):-?[\w:]+/g)) {
+  for (const match of mask.matchAll(/(?<![\w$.:])(petSex|petType|petCharacter|skillCategory|hurtCategory|itemCategory):-?[\w:]+/g)) {
     const gender = match[1] === 'petSex';
-    const constants = { petSex: PET_GENDERS, petType: PET_TYPES, skillCategory: SKILL_CATEGORIES, hurtCategory: KNOWN_HURT_CATEGORIES }[match[1]];
+    const constants = { petSex: PET_GENDERS, petType: PET_TYPES, petCharacter: PET_CHARACTERS, skillCategory: SKILL_CATEGORIES, hurtCategory: KNOWN_HURT_CATEGORIES, itemCategory: ITEM_CATEGORIES }[match[1]];
     if (!constants.some(item => item.key === match[0])) out.push({
       severity: 'warning', scope: 'code', index: match.index, length: match[0].length,
       message: gender ? `未知的精灵性别：${match[0]}，应为 petSex:1（雌性）或 petSex:2（雄性）`
         : match[1] === 'petType' ? `未知的精灵属性：${match[0]}，请从精灵属性常量表中选择`
-          : `未知的${{ skillCategory: '技能类别', hurtCategory: '伤害类别' }[match[1]]}：${match[0]}，请从对应常量表中选择`,
+          : match[1] === 'petCharacter' ? `未知的精灵性格：${match[0]}，请从精灵性格常量表中选择`
+            : `未知的${{ skillCategory: '技能类别', hurtCategory: '伤害类别', itemCategory: '道具类别' }[match[1]]}：${match[0]}，请从对应常量表中选择`,
     });
   }
-  for (const match of mask.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\.\s*category\s*(?:===?|!==?)\s*((skillCategory|hurtCategory):\d+)\b/g)) {
+  for (const match of mask.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\.\s*category\s*(?:===?|!==?)\s*((skillCategory|hurtCategory|itemCategory):\d+)\b/g)) {
     const [, owner, literal, enumType] = match;
     const type = context.expressionType(owner, match.index);
     const field = variableFields(type).find(item => item.key === 'category');
@@ -1359,47 +1721,54 @@ export function validateBlock(ws, effect, block, { hookless = false, object = nu
           seenOpts.add(option.name);
         }
       }
-      for (const p of act.params || []) {
-        if (isEnumType(p.type) && paramOptions(ws, p).length) {
-          // 检查调用实参里是否出现非法枚举值（只做粗粒度检查）
-          const pIndex = (act.params || []).indexOf(p);
-          const args = call.args?.map((arg) => arg.raw);
-          if (args) {
-            const arg = args[pIndex];
-            if (arg !== undefined) {
-              const lit = arg.trim().replace(/^['"]|['"]$/g, '');
-              const isPlaceholder = /^\$|\{\{/.test(lit);
-              const stateParts = p.key === 'state' && /^[\w\u4e00-\u9fa5]+(?:&[\w\u4e00-\u9fa5]+)+$/.test(lit)
-                ? lit.split('&') : null;
-              const invalidState = stateParts?.find((part) => !optionKeys(p, ws).includes(part));
-              let invalidSingle = false;
-              if (['skill', 'buff', 'emblem', 'item', 'weather', 'system'].includes(p.type) && /^(skill|buff|emblem|item|weather|system):[\w:]+$/.test(lit)) {
-                invalidSingle = !optionKeys(p, ws).includes(lit);
-              } else if ((p.type === 'petGender' || p.type === 'petType') && /^(?:(?:petSex|petType):-?[\w:]+|-?\d+(?:\.\d+)?)$/.test(lit)) {
-                invalidSingle = !optionKeys(p, ws).includes(lit);
-              } else if (!isPlaceholder && /^[\w\u4e00-\u9fa5]+$/.test(lit)
-                && !optionKeys(p, ws).includes(lit) && !paramKeys.has(lit)) {
-                varCodes ??= new Set(derivedVars(ws).map((v) => v.code));
-                invalidSingle = !varCodes.has(lit);
-              }
-              const petTarget = p.type === 'enum' && optionKeys(p, ws).includes('self')
-                && optionKeys(p, ws).every(value => ['self', 'oppo', 'both'].includes(value))
-                && context.expressionType(arg.trim(), at) === 'Pet';
-              const numericEntityId = (
-                ['buff', 'skill', 'emblem', 'item', 'weather', 'system'].includes(p.type)
-                || (['petType', 'petGender'].includes(p.type) && !/^-?\d+(?:\.\d+)?$/.test(lit))
-              ) && !lit.includes(':') && context.expressionType(arg.trim(), at) === 'number';
-              if (lit && !isPlaceholder && !petTarget && !numericEntityId && (invalidState || invalidSingle)) {
-                out.push({
-                  severity: 'warning',
-                  scope: 'code',
-                  index: at,
-                  length: name.length,
-                  message: `${name} 的第 ${pIndex + 1} 个参数「${p.label || p.key}」应为 ${optionKeys(p, ws).join('/')}，收到 ${invalidState || lit}`,
-                });
-              }
-            }
+      for (let pIndex = 0; pIndex < (act.params || []).length; pIndex += 1) {
+        const p = act.params[pIndex];
+        if (!isEnumType(p.type)) continue;
+        const arg = call.args?.[pIndex]?.raw;
+        if (arg === undefined) continue;
+        const keys = optionKeySet(p, ws);
+        if (!keys?.size) continue;
+        // 检查调用实参里是否出现非法枚举值（只做粗粒度检查）
+        const lit = arg.trim().replace(/^['"]|['"]$/g, '');
+        if (!lit) continue;
+        const isPlaceholder = /^\$|\{\{/.test(lit);
+        if (isPlaceholder) continue;
+        const stateParts = p.key === 'state' && /^[\w\u4e00-\u9fa5]+(?:&[\w\u4e00-\u9fa5]+)+$/.test(lit)
+          ? lit.split('&') : null;
+        const invalidState = stateParts?.find((part) => !keys.has(part));
+        let invalidSingle = false;
+        if (['skill', 'buff', 'emblem', 'item', 'weather', 'system'].includes(p.type) && /^(skill|buff|emblem|item|weather|system):[\w:]+$/.test(lit)) {
+          invalidSingle = !keys.has(lit);
+        } else if ((p.type === 'petGender' || p.type === 'petType' || p.type === 'petCharacter') && /^(?:(?:petSex|petType|petCharacter):-?[\w:]+|-?\d+(?:\.\d+)?)$/.test(lit)) {
+          invalidSingle = !keys.has(lit);
+        } else if (/^[\w\u4e00-\u9fa5]+$/.test(lit)
+          && !keys.has(lit) && !paramKeys.has(lit)) {
+          varCodes ??= cache
+            ? (cache.derivedVarCodes ??= new Set(derivedVars(ws).map((v) => v.code)))
+            : new Set(derivedVars(ws).map((v) => v.code));
+          invalidSingle = !varCodes.has(lit);
+        }
+        if (!invalidState && !invalidSingle) continue;
+        let petTarget = false;
+        if (p.type === 'enum' && keys.has('self')) {
+          let allPet = true;
+          for (const value of keys) {
+            if (value !== 'self' && value !== 'oppo' && value !== 'both') { allPet = false; break; }
           }
+          if (allPet) petTarget = context.expressionType(arg.trim(), at) === 'Pet';
+        }
+        const numericEntityId = !petTarget && (
+          ['buff', 'skill', 'emblem', 'item', 'weather', 'system'].includes(p.type)
+          || (['petType', 'petGender', 'petCharacter'].includes(p.type) && !/^-?\d+(?:\.\d+)?$/.test(lit))
+        ) && !lit.includes(':') && context.expressionType(arg.trim(), at) === 'number';
+        if (!petTarget && !numericEntityId) {
+          out.push({
+            severity: 'warning',
+            scope: 'code',
+            index: at,
+            length: name.length,
+            message: `${name} 的第 ${pIndex + 1} 个参数「${p.label || p.key}」应为 ${[...keys].join('/')}，收到 ${invalidState || lit}`,
+          });
         }
       }
     } else if (!seen.has(name)) {
@@ -1489,11 +1858,21 @@ export function definitionUsages(ws, kind, definition) {
     const labels = Object.fromEntries(OBJECT_KINDS.map(({ value, label }) => [value, label]));
     for (const object of ws.objects || []) {
       (object.effects || []).forEach((instance, index) => {
-        if (instance.effect !== name) return;
-        usages.push({ key: `${object.kind}:${object.key}:${index}`, ownerKey: object.key,
-          ownerKind: object.kind, name: object.name || object.key, tips: object.tips || '',
-          group: labels[object.kind] || '效果应用', location: `词条引用 #${index + 1}`,
-          args: instance.args || {}, code: renderObject(ws, { ...object, effects: [instance] }) });
+        if (instance.effect === name) {
+          usages.push({ key: `${object.kind}:${object.key}:${index}`, ownerKey: object.key,
+            ownerKind: object.kind, name: object.name || object.key, tips: object.tips || '',
+            group: labels[object.kind] || '效果应用', location: `词条引用 #${index + 1}`,
+            args: instance.args || {}, code: renderObject(ws, { ...object, effects: [instance] }) });
+        }
+        for (const [branch, branchLabel] of [['then', '成功时'], ['else', '失败时']]) {
+          (instance[branch] || []).forEach((child, cIdx) => {
+            if (child.effect !== name) return;
+            usages.push({ key: `${object.kind}:${object.key}:${index}:${branch}:${cIdx}`, ownerKey: object.key,
+              ownerKind: object.kind, name: object.name || object.key, tips: object.tips || '',
+              group: labels[object.kind] || '效果应用', location: `词条引用 #${index + 1} · ${branchLabel} #${cIdx + 1}`,
+              args: child.args || {}, code: renderObject(ws, { ...object, effects: [instance] }) });
+          });
+        }
       });
     }
     return usages;
@@ -1512,6 +1891,10 @@ export function definitionUsages(ws, kind, definition) {
   for (const { collection, label } of EFFECT_KINDS) {
     for (const effect of ws[collection] || []) {
       effect.blocks.forEach((block, index) => add(effect, 'effect', block, index, label));
+      if (kind !== 'hooks' && effect.role === 'gate' && effect.gate) {
+        if (effect.gate.lazy) add(effect, 'effect', { code: effect.gate.lazy }, 'gate-lazy', label, '前置结算（lazy）');
+        if (effect.gate.preview) add(effect, 'effect', { code: effect.gate.preview }, 'gate-preview', label, '前置预览（preview）');
+      }
     }
   }
   const labels = Object.fromEntries(OBJECT_KINDS.map(({ value, label }) => [value, label]));
@@ -1558,6 +1941,10 @@ export function paramValueUsage(ws, ownerKind, owner, param) {
   if (ownerKind === 'functions' || ownerKind === 'extendedFunctions') {
     for (const effect of allEffects(ws)) {
       for (const block of effect.blocks || []) eachCallArg(block.code, owner.code, idx, bump);
+      if (effect.role === 'gate' && effect.gate) {
+        eachCallArg(effect.gate.lazy, owner.code, idx, bump);
+        eachCallArg(effect.gate.preview, owner.code, idx, bump);
+      }
     }
     for (const fn of ws.extendedFunctions || []) eachCallArg(fn.implementation, owner.code, idx, bump);
     return counts;
@@ -1565,9 +1952,105 @@ export function paramValueUsage(ws, ownerKind, owner, param) {
   for (const obj of ws.objects || []) {
     for (const inst of obj.effects || []) {
       if (inst.effect === owner.key) bump((inst.args || {})[param.key]);
+      for (const branch of ['then', 'else']) {
+        for (const child of inst[branch] || []) {
+          if (child.effect === owner.key) bump((child.args || {})[param.key]);
+        }
+      }
     }
   }
   return counts;
+}
+
+/** 校验前置条件（Gate）的 lazy / preview 代码块 */
+export function validateGateCode(ws, effect, code, { kind = 'skill', readonly = false } = {}) {
+  /** @type {Diagnostic[]} */
+  const out = [];
+  const src = String(code || '');
+  const scope = readonly ? 'gate.preview' : 'gate.lazy';
+  const cache = cacheFor(ws);
+  const functions = cache ? cache.functionByCode : new Map(allFunctions(ws).map((f) => [f.code, f]));
+  const mask = maskNonCode(src);
+  const calls = [...codeCalls(src, mask)];
+  const context = variableContext(src, mask);
+  const paramKeys = new Set((effect?.params || []).map((p) => p.key));
+
+  if (readonly) {
+    for (const write of context.writes()) {
+      if (write.external || write.readonly) {
+        out.push({ severity: 'error', scope, index: write.index, length: write.length,
+          message: '前置条件预览代码（preview）必须纯只读，禁止修改状态' });
+      }
+    }
+    for (const reference of randomValueReferences(mask)) {
+      if (functions.has(reference.name)) {
+        out.push({ severity: 'error', scope, index: reference.index, length: reference.name.length,
+          message: `前置条件预览代码（preview）禁止使用随机函数 ${reference.name}` });
+      }
+    }
+  }
+
+  for (const call of calls) {
+    const name = call.name;
+    if (CODE_KEYWORDS.includes(name)) continue;
+    const at = call.index;
+    if (name === CHANGE_ATTR_FUNCTION) {
+      out.push({ severity: 'error', scope, index: at, length: name.length,
+        message: '前置条件（Gate）代码中禁止直接调用 changeAttr，请通过 then/else 子词条修改属性' });
+      continue;
+    }
+    if (readonly && name === 'dealHurt') {
+      out.push({ severity: 'error', scope, index: at, length: name.length,
+        message: '前置条件预览代码（preview）禁止调用 dealHurt' });
+      continue;
+    }
+    const member = variableFunction(name, context, at);
+    if (member) {
+      if (readonly && member.mutates) {
+        out.push({ severity: 'error', scope, index: at, length: name.length,
+          message: `前置条件预览代码（preview）禁止调用修改状态的成员方法 ${name}` });
+      }
+      continue;
+    }
+    const act = functions.get(name);
+    if (!act) {
+      out.push({ severity: 'warning', scope, index: at, length: name.length,
+        message: `未定义的函数：${name}` });
+      continue;
+    }
+    if (readonly && (isRandomFunction(name) || !skillAttrFunctionAllowed(act, false, functions))) {
+      out.push({ severity: 'error', scope, index: at, length: name.length,
+        message: `前置条件预览代码（preview）禁止调用非只读或随机函数 ${name}` });
+    }
+  }
+
+  out.push(...validateVariableAccess(src, {
+    hookCode: '',
+    hookless: true,
+    skillContext: kind === 'skill',
+    effectKind: kind,
+  }).map((d) => ({ ...d, scope })));
+
+  const codePlaceholder = /\{\{\s*([\w\u4e00-\u9fa5]+)\s*\}\}|\$([\w\u4e00-\u9fa5]+)/g;
+  let pm;
+  while ((pm = codePlaceholder.exec(mask)) !== null) {
+    const key = pm[1] || pm[2];
+    if (!paramKeys.has(key)) {
+      out.push({ severity: 'error', scope, index: pm.index, length: pm[0].length,
+        message: `代码里的占位符 $${key} 没有对应参数` });
+    }
+  }
+
+  if (src.trim()) {
+    const expected = readonly ? 'gatePreview' : 'gateLazy';
+    if (!validAttrResult(`{ ${src} }`, expected)) {
+      out.push({ severity: 'error', scope,
+        message: readonly
+          ? '前置条件预览代码（preview）必须返回 { ok: true, value?, min?, max?, chance? } 或 { ok: false }'
+          : '前置条件结算代码（lazy）必须返回 { ok: true, value? } 或 { ok: false }' });
+    }
+  }
+  return out;
 }
 
 /** 校验词条定义本身（模板占位符 vs 参数表） */
@@ -1593,6 +2076,23 @@ export function validateEffect(ws, effect, kind = effectKind(ws, effect)) {
     if (isEnumType(p.type) && !paramOptions(ws, p).length) {
       out.push({ severity: 'warning', scope: 'params', message: `参数「${p.label || p.key}」是枚举但没有可选值` });
     }
+  }
+  if (effect.role === 'gate') {
+    if ((effect.blocks || []).length > 0) {
+      out.push({ severity: 'error', scope: 'gate', message: '前置条件（Gate）词条不绑定事件代码块，请使用 gate.lazy / gate.preview' });
+    }
+    if (effect.timing && !['any', 'hit'].includes(effect.timing)) {
+      out.push({ severity: 'error', scope: 'gate', message: `前置条件（Gate）的 timing 仅允许 any 或 hit，收到 ${effect.timing}` });
+    }
+    if (!String(effect.gate?.lazy || '').trim()) {
+      out.push({ severity: 'error', scope: 'gate.lazy', message: '前置条件（Gate）缺少 lazy 结算代码' });
+    } else {
+      out.push(...validateGateCode(ws, effect, effect.gate.lazy, { kind, readonly: false }));
+    }
+    if (String(effect.gate?.preview || '').trim()) {
+      out.push(...validateGateCode(ws, effect, effect.gate.preview, { kind, readonly: true }));
+    }
+    return out;
   }
   for (const b of effect.blocks || []) out.push(...validateBlock(ws, effect, b, { effectKind: kind }));
   return out;
@@ -1623,106 +2123,303 @@ export function paramAllowsNegative(effect, param) {
   return false;
 }
 
-/** 校验词条实例：必填参数是否填了，数值与枚举是否合法。 */
-export function validateInstance(ws, instance, object = null) {
+function effectBuffRequirementMessage(ws, effect, cache) {
+  if (cache && cache.effectBuffIssueCache.has(effect)) return cache.effectBuffIssueCache.get(effect);
+  let msg = '';
+  for (const block of effect.blocks || []) {
+    if (isThisBuffTarget(block.hookCode, block.hookArgs.target)) {
+      const action = block.hookArgs.when === 'end' ? '监听来源印记消失' : '监听来源印记变更';
+      msg = `此词条${action}，需要由印记引用`;
+      break;
+    }
+    const references = [...variableContext(block.code).globalReferences('buff')];
+    if (!references.length) continue;
+    const functions = cache ? cache.functionByCode : new Map(allFunctions(ws).map(fn => [fn.code, fn]));
+    const enumOffsets = new Set([...codeCalls(block.code)].flatMap(call => (call.args || []).map((arg, index) =>
+      sourceEnumOffset(ws, functions.get(call.name)?.params?.[index], arg))));
+    if (references.some(ref => !enumOffsets.has(ref.start))) {
+      msg = '此词条读取 buff，需要由印记引用';
+      break;
+    }
+  }
+  if (cache) cache.effectBuffIssueCache.set(effect, msg);
+  return msg;
+}
+
+function paramAllowsNegativeCached(effect, param, cache) {
+  if (param?.type !== 'default') return false;
+  if (!cache) return paramAllowsNegative(effect, param);
+  let map = cache.paramNegativeCache.get(effect);
+  if (!map) {
+    map = new Map();
+    cache.paramNegativeCache.set(effect, map);
+  }
+  if (map.has(param.key)) return map.get(param.key);
+  const allowed = paramAllowsNegative(effect, param);
+  map.set(param.key, allowed);
+  return allowed;
+}
+
+/** 校验词条实例：必填参数是否填了，数值与枚举是否合法，以及前置条件 Gate 的一层 then/else 组合约束。 */
+export function validateInstance(ws, instance, object = null, { inGate = false, gateTiming = 'any' } = {}) {
   /** @type {Diagnostic[]} */
   const out = [];
+  const cache = cacheFor(ws);
+  if (instance?.effect === undefined) {
+    out.push({ severity: 'error', scope: 'instance', message: '前置条件的子效果仅支持词条引用' });
+    return out;
+  }
   const effect = findEffect(ws, instance.effect);
   if (!effect) {
     out.push({ severity: 'error', scope: 'instance', message: '引用的词条已被删除' });
     return out;
   }
-  if (object && !effectsForObject(ws, object).includes(effect)) {
+  if (object && !effectsForObjectContains(ws, object, effect)) {
     out.push({ severity: 'error', scope: 'instance', message: '此类效果应用不能引用该分类的词条' });
   }
   if (object && !hasBuffContext({ object })) {
+    const buffMsg = effectBuffRequirementMessage(ws, effect, cache);
+    if (buffMsg) out.push({ severity: 'error', scope: 'instance', message: buffMsg });
+  }
+  const thenList = Array.isArray(instance.then) ? instance.then : [];
+  const elseList = Array.isArray(instance.else) ? instance.else : [];
+  const hasBranches = thenList.length > 0 || elseList.length > 0;
+
+  if (inGate) {
+    if (effect.role === 'gate' || hasBranches) {
+      out.push({ severity: 'error', scope: 'instance', message: '前置条件（Gate）仅支持一层嵌套，不可在 then/else 中再嵌套 Gate' });
+    }
     for (const block of effect.blocks || []) {
-      if (isThisBuffTarget(block.hookCode, block.hookArgs.target)) {
-        const action = block.hookArgs.when === 'end' ? '监听来源印记消失' : '监听来源印记变更';
-        out.push({ severity: 'error', scope: 'instance', message: `此词条${action}，需要由印记引用` });
-        break;
-      }
-      const references = [...variableContext(block.code).globalReferences('buff')];
-      if (!references.length) continue;
-      const functions = new Map(allFunctions(ws).map(fn => [fn.code, fn]));
-      const enumOffsets = new Set([...codeCalls(block.code)].flatMap(call => (call.args || []).map((arg, index) =>
-        sourceEnumOffset(ws, functions.get(call.name)?.params?.[index], arg))));
-      if (references.some(ref => !enumOffsets.has(ref.start))) {
-        out.push({ severity: 'error', scope: 'instance', message: '此词条读取 buff，需要由印记引用' });
+      if (block.hookCode === PET_ATTR_HOOK) {
+        out.push({ severity: 'error', scope: 'instance', message: '前置条件（Gate）的子词条禁止使用 #onPetAttr（精灵属性为纯只读求值）' });
         break;
       }
     }
+    if (gateTiming === 'hit') {
+      for (const block of effect.blocks || []) {
+        if (block.hookCode !== SKILL_DEFAULT_HOOK) {
+          out.push({ severity: 'error', scope: 'instance', message: `命中时机（timing = hit）的前置条件仅允许挂接 #onSkillDefault 子词条，收到 #${block.hookCode}` });
+          break;
+        }
+      }
+    }
+  } else {
+    if (effect.role !== 'gate' && hasBranches) {
+      out.push({ severity: 'error', scope: 'instance', message: '仅前置条件（Gate）词条支持 then / else 子效果' });
+    }
+    if (effect.role === 'gate' && !hasBranches) {
+      out.push({ severity: 'warning', scope: 'instance', message: '前置条件（Gate）未配置任何 then 或 else 子效果' });
+    }
   }
+
   for (const p of effect.params || []) {
     const v = (instance.args || {})[p.key];
     if (p.required !== false && (v === undefined || String(v) === '')) {
       out.push({ severity: 'warning', scope: 'instance', message: `参数「${p.label || p.key}」未填写` });
     }
-    const signed = paramAllowsNegative(effect, p);
-    if (p.type === 'default' && v !== undefined && String(v) !== '' && !(signed ? /^-?\d+$/ : /^\d+$/).test(String(v))) {
-      out.push({ severity: 'error', scope: 'instance', message: signed ? '参数只能是整数' : '参数只能是非负整数' });
+    if (p.type === 'default' && v !== undefined && String(v) !== '') {
+      if (String(v) === GATE_VALUE_TOKEN) {
+        if (!inGate) {
+          out.push({ severity: 'error', scope: 'instance', message: `${GATE_VALUE_TOKEN} 仅可在前置条件（Gate）的子词条中使用` });
+        }
+      } else {
+        const signed = paramAllowsNegativeCached(effect, p, cache);
+        if (!(signed ? /^-?\d+$/ : /^\d+$/).test(String(v))) {
+          out.push({ severity: 'error', scope: 'instance', message: signed ? '参数只能是整数' : '参数只能是非负整数' });
+        }
+      }
     }
-    if (isEnumType(p.type) && v && paramOptions(ws, p).length && !optionKeys(p, ws).includes(String(v))) {
-      out.push({ severity: 'error', scope: 'instance', message: `参数「${p.label || p.key}」的值 ${v} 不在枚举内` });
+    if (isEnumType(p.type) && v) {
+      const keys = optionKeySet(p, ws);
+      if (keys?.size && !keys.has(String(v))) {
+        out.push({ severity: 'error', scope: 'instance', message: `参数「${p.label || p.key}」的值 ${v} 不在枚举内` });
+      }
     }
+  }
+
+  if (!inGate && effect.role === 'gate') {
+    const childOpts = { inGate: true, gateTiming: effect.timing || 'any' };
+    for (const child of thenList) out.push(...validateInstance(ws, child, object, childOpts));
+    for (const child of elseList) out.push(...validateInstance(ws, child, object, childOpts));
   }
   return out;
 }
 
-/** 全工程统计 */
-export function workspaceStats(ws) {
-  const effects = allEffects(ws);
-  const blocks = effects.reduce((n, e) => n + (e.blocks || []).length, 0) +
-    (ws.objects || []).reduce((n, o) => n + (o.effects || []).filter((item) => item.effect === undefined).length, 0);
-  let instances = 0;
-  let customEffects = 0;
-  let errors = 0;
-  let warnings = 0;
-  for (const obj of ws.objects || []) {
-    for (const item of obj.effects || []) {
-      if (item.effect !== undefined) {
-        instances += 1;
-        const ds = validateInstance(ws, item, obj);
-        errors += ds.filter((d) => d.severity === 'error').length;
-        warnings += ds.filter((d) => d.severity === 'warning').length;
-        continue;
-      }
-      customEffects += 1;
-      const ds = validateBlock(ws, null, item, { object: obj });
-      errors += ds.filter((d) => d.severity === 'error').length;
-      warnings += ds.filter((d) => d.severity === 'warning').length;
-    }
+function sameObjectKeys(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] === b[i]) continue;
+    if (a[i]?.key !== b[i]?.key || a[i]?.kind !== b[i]?.kind) return false;
   }
-  for (const e of effects) {
-    const ds = validateEffect(ws, e);
-    errors += ds.filter((d) => d.severity === 'error').length;
-    warnings += ds.filter((d) => d.severity === 'warning').length;
-  }
-  for (const fn of ws.extendedFunctions || []) {
-    if (!fn.implementation) continue;
-    const ds = validateBlock(ws, fn, { code: fn.implementation }, { hookless: true });
-    errors += ds.filter((d) => d.severity === 'error').length;
-    warnings += ds.filter((d) => d.severity === 'warning').length;
-  }
+  return true;
+}
+
+export function createStatsCache() {
   return {
-    hooks: (ws.hooks || []).length,
-    functions: (ws.functions || []).length,
-    extendedFunctions: (ws.extendedFunctions || []).length,
-    effects: effects.length,
-    skillEffects: ws.skillEffects?.length || 0,
-    buffEffects: ws.buffEffects?.length || 0,
-    emblemEffects: ws.emblemEffects?.length || 0,
-    featureEffects: ws.featureEffects?.length || 0,
-    weatherEffects: ws.weatherEffects?.length || 0,
-    blocks,
-    objects: (ws.objects || []).length,
-    skills: (ws.objects || []).filter((o) => o.kind === 'skill').length,
-    buffs: (ws.objects || []).filter((o) => o.kind === 'buff').length,
-    instances,
-    customEffects,
-    errors,
-    warnings,
+    hooks: null,
+    functions: null,
+    extendedFunctions: null,
+    effectArrays: null,
+    objects: null,
+    objectDiag: new WeakMap(),
+    effectDiag: new WeakMap(),
+    extFnDiag: new WeakMap(),
   };
+}
+
+/** 全工程统计 */
+export function workspaceStats(ws, incremental = null) {
+  return withWorkspaceCache(ws, () => {
+    let useInc = false;
+    if (incremental) {
+      const effectArrays = EFFECT_KINDS.map(({ collection }) => ws[collection]);
+      const schemaSame = incremental.hooks === ws.hooks
+        && incremental.functions === ws.functions
+        && incremental.extendedFunctions === ws.extendedFunctions
+        && incremental.effectArrays
+        && effectArrays.every((arr, idx) => arr === incremental.effectArrays[idx])
+        && sameObjectKeys(ws.objects, incremental.objects);
+      if (!schemaSame) {
+        incremental.objectDiag = new WeakMap();
+        incremental.effectDiag = new WeakMap();
+        incremental.extFnDiag = new WeakMap();
+      }
+      incremental.hooks = ws.hooks;
+      incremental.functions = ws.functions;
+      incremental.extendedFunctions = ws.extendedFunctions;
+      incremental.effectArrays = effectArrays;
+      incremental.objects = ws.objects;
+      useInc = true;
+    }
+
+    const effects = allEffects(ws);
+    let blocks = 0;
+    let instances = 0;
+    let customEffects = 0;
+    let errors = 0;
+    let warnings = 0;
+    let skills = 0;
+    let buffs = 0;
+
+    for (const obj of ws.objects || []) {
+      if (obj.kind === 'skill') skills += 1;
+      else if (obj.kind === 'buff') buffs += 1;
+      const effList = obj.effects || [];
+      if (useInc) {
+        const hit = incremental.objectDiag.get(effList);
+        if (hit && hit.kind === obj.kind) {
+          blocks += hit.blocks;
+          instances += hit.instances;
+          customEffects += hit.customEffects;
+          errors += hit.errors;
+          warnings += hit.warnings;
+          continue;
+        }
+      }
+      let oBlocks = 0;
+      let oInstances = 0;
+      let oCustom = 0;
+      let oErrors = 0;
+      let oWarnings = 0;
+      for (const item of effList) {
+        if (item.effect !== undefined) {
+          oInstances += 1 + (item.then?.length || 0) + (item.else?.length || 0);
+          const ds = validateInstance(ws, item, obj);
+          for (const d of ds) {
+            if (d.severity === 'error') oErrors += 1;
+            else if (d.severity === 'warning') oWarnings += 1;
+          }
+          continue;
+        }
+        oCustom += 1;
+        oBlocks += 1;
+        const ds = validateBlock(ws, null, item, { object: obj });
+        for (const d of ds) {
+          if (d.severity === 'error') oErrors += 1;
+          else if (d.severity === 'warning') oWarnings += 1;
+        }
+      }
+      if (useInc && obj.effects) {
+        incremental.objectDiag.set(obj.effects, {
+          kind: obj.kind, blocks: oBlocks, instances: oInstances, customEffects: oCustom, errors: oErrors, warnings: oWarnings,
+        });
+      }
+      blocks += oBlocks;
+      instances += oInstances;
+      customEffects += oCustom;
+      errors += oErrors;
+      warnings += oWarnings;
+    }
+
+    for (const e of effects) {
+      if (useInc) {
+        const hit = incremental.effectDiag.get(e);
+        if (hit) {
+          blocks += hit.blocks;
+          errors += hit.errors;
+          warnings += hit.warnings;
+          continue;
+        }
+      }
+      const eBlocks = (e.blocks || []).length;
+      const ds = validateEffect(ws, e);
+      let eErrors = 0;
+      let eWarnings = 0;
+      for (const d of ds) {
+        if (d.severity === 'error') eErrors += 1;
+        else if (d.severity === 'warning') eWarnings += 1;
+      }
+      if (useInc) incremental.effectDiag.set(e, { blocks: eBlocks, errors: eErrors, warnings: eWarnings });
+      blocks += eBlocks;
+      errors += eErrors;
+      warnings += eWarnings;
+    }
+
+    for (const fn of ws.extendedFunctions || []) {
+      if (!fn.implementation) continue;
+      if (useInc) {
+        const hit = incremental.extFnDiag.get(fn);
+        if (hit) {
+          errors += hit.errors;
+          warnings += hit.warnings;
+          continue;
+        }
+      }
+      const ds = validateBlock(ws, fn, { code: fn.implementation }, { hookless: true });
+      let fErrors = 0;
+      let fWarnings = 0;
+      for (const d of ds) {
+        if (d.severity === 'error') fErrors += 1;
+        else if (d.severity === 'warning') fWarnings += 1;
+      }
+      if (useInc) incremental.extFnDiag.set(fn, { errors: fErrors, warnings: fWarnings });
+      errors += fErrors;
+      warnings += fWarnings;
+    }
+
+    return {
+      hooks: (ws.hooks || []).length,
+      functions: (ws.functions || []).length,
+      extendedFunctions: (ws.extendedFunctions || []).length,
+      effects: effects.length,
+      skillEffects: ws.skillEffects?.length || 0,
+      buffEffects: ws.buffEffects?.length || 0,
+      emblemEffects: ws.emblemEffects?.length || 0,
+      featureEffects: ws.featureEffects?.length || 0,
+      transformEffects: ws.transformEffects?.length || 0,
+      itemEffects: ws.itemEffects?.length || 0,
+      weatherEffects: ws.weatherEffects?.length || 0,
+      blocks,
+      objects: (ws.objects || []).length,
+      skills,
+      buffs,
+      instances,
+      customEffects,
+      errors,
+      warnings,
+    };
+  });
 }
 
 /* ------------------------------------------------------------------ *

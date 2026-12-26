@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
@@ -7,7 +8,7 @@ import { buildAiPrompt } from '../client/src/ai.js';
 import { PET_TYPES, PET_GENDERS } from '../client/src/pet-constants.js';
 import { variableContext } from '../client/src/code-variables.js';
 
-const demo = fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8');
+const demo = JSON.stringify(loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url)));
 const config = JSON.parse(demo);
 // Keep parameter editing coverage independent of which generic effects remain in demo.json.
 config.skillEffects.push({ key: 'test_gender_power', name: '自身性别为X时，威力增加Y点', group: '测试',
@@ -23,7 +24,7 @@ config.skillEffects.push({ key: 'test_type_sure_hit', name: '对手为X、Y、Z�
 config.skills.push({ key: 'skill:999998', name: '属性参数测试', effects: [
   { effect: 'test_type_sure_hit', args: { X: 'petType:5', Y: 'petType:11', Z: 'petType:14', A: 'petType:18' } },
 ] });
-assert.deepEqual(PARAM_TYPES.map((type) => type.value), ['default', 'enum', 'skill', 'buff', 'emblem', 'item', 'weather', 'system', 'petGender', 'petType']);
+assert.deepEqual(PARAM_TYPES.map((type) => type.value), ['default', 'enum', 'skill', 'buff', 'emblem', 'item', 'weather', 'system', 'petGender', 'petType', 'petCharacter']);
 assert.equal(new Set(PET_TYPES.map((item) => item.key)).size, PET_TYPES.length);
 assert.deepEqual(['petType:5', 'petType:11', 'petType:14', 'petType:18'].map((key) => PET_TYPES.find((item) => item.key === key)?.name), ['风', '超能', '战斗', '特质']);
 const ws = createWorkspace(config);
@@ -128,7 +129,7 @@ assert.equal(store.ui.view, 'defs');
 assert.equal(store.ui.defTab, 'enums');
 assert.equal(document.querySelectorAll('[data-view="effects"] [data-enum-tab]').length, 0);
 assert.deepEqual([...document.querySelectorAll('[aria-label="枚举常量"] .tab-label')].map(label => label.textContent),
-  ['精灵属性', '精灵性别', '技能类别', '伤害类别']);
+  ['精灵属性', '精灵性别', '精灵性格', '技能类别', '伤害类别']);
 assert.equal(rows().length, 23);
 assert.equal(rows()[0].cells[0].textContent, 'petType:1');
 assert.equal(view().querySelectorAll('input, select, textarea').length, 1, '常量页只允许搜索，不提供编辑控件');

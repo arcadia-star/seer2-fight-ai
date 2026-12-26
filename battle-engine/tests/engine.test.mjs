@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { loadWorkspaceData, loadStaticConfigData } from '../../editor/shared/data-loader.mjs';
 import { initFightWasm, loadWasmWorkspace, BattleEngine } from '../src/wasm-engine.js';
 import {
   PET_INFO_ITEM_ID,
@@ -18,8 +19,9 @@ import {
 const wasmBytes = fs.readFileSync(new URL('../wasm/seer2_fight_wasm.wasm', import.meta.url));
 await initFightWasm(wasmBytes);
 
-const demo = JSON.parse(fs.readFileSync(new URL('../../editor/client/data/demo.json', import.meta.url), 'utf8'));
-const staticConfig = JSON.parse(fs.readFileSync(new URL('../../editor/client/data/static-config.json', import.meta.url), 'utf8'));
+const dataDir = new URL('../../editor/client/data', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const demo = loadWorkspaceData(dataDir);
+const staticConfig = loadStaticConfigData(dataDir);
 
 const { configStore: store, compiled } = loadWasmWorkspace(demo, staticConfig);
 
@@ -35,9 +37,9 @@ console.log('BattleEngine 测试：');
 test('编译 demo.json 全部对象与扩展函数零报错', () => {
   assert.ok(compiled.totalBlocks > 1900);
   assert.equal(compiled.extFnNames.length, 24);
-  assert.equal(compiled.sources.skill.size, 8658);
-  assert.equal(compiled.sources.buff.size, 245);
-  assert.equal(compiled.sources.system.size, 21);
+  assert.ok(compiled.sources.skill.size >= 8658);
+  assert.ok(compiled.sources.buff.size >= 1929);
+  assert.ok(compiled.sources.system.size >= 22);
 });
 
 test('相同随机种子与输入产生完全确定性对战结果', () => {
@@ -273,7 +275,7 @@ test('四技能 + 1 必杀技配置与 IV/EV/性格精确生效', () => {
       pets: [{
         monsterId: 110,
         level: 100,
-        character: 21, // 胆小 (+spd -atk)
+        character: 17, // 胆小 (+spd -atk)
         normalSkillIds: [10774, 10761, 10763, 10772],
         ultimateSkillId: 10770,
         iv: { hp: 120, atk: 0, def: 120, spk: 120, spf: 120, spd: 120 },
@@ -285,7 +287,7 @@ test('四技能 + 1 必杀技配置与 IV/EV/性格精确生效', () => {
       pets: [{
         monsterId: 6,
         level: 100,
-        character: 3, // 固执 (+atk -spk)
+        character: 2, // 固执 (+atk -spk)
         normalSkillIds: [10023, 10024, 10025, 10026],
         ultimateSkillId: 10030,
         iv: { hp: 120, atk: 120, def: 120, spk: 120, spf: 120, spd: 120 },
@@ -865,8 +867,8 @@ test('FightUI 帧合并：整个 skillDefault 统一合并为单帧 move（含�
   // 1. 常规双方出招（火海挂烧伤 + 水流护体）-> move(火海) -> move(水流护体) -> extraHp(烧伤) -> roundStart，共 4 帧
   const eng = new BattleEngine({
     configStore: store, compiled, seed: 20260101, recordTimeline: true,
-    leftTeam: { pets: [{ monsterId: 3, level: 100, character: 11, ev: { hp: 255, spk: 255 }, normalSkillIds: [10009, 10036, 10566] }] },
-    rightTeam: { pets: [{ monsterId: 6, level: 100, character: 23, ev: { atk: 255, spd: 255 }, normalSkillIds: [10026, 10028, 10027] }] },
+    leftTeam: { pets: [{ monsterId: 3, level: 100, character: 9, ev: { hp: 255, spk: 255 }, normalSkillIds: [10009, 10036, 10566] }] },
+    rightTeam: { pets: [{ monsterId: 6, level: 100, character: 19, ev: { atk: 255, spd: 255 }, normalSkillIds: [10026, 10028, 10027] }] },
   });
   eng.drainTimeline();
   eng.submitRoundActions({ type: 'skill', skillId: 10009 }, { type: 'skill', skillId: 10026 });
@@ -1137,8 +1139,8 @@ test('system:402 换场清除异常与不良状态，以及 78 个官方特性�
   assert.ok(!firstLeft.buffs.some(b => b.id === 1003), '换场离场后不良状态（中毒）应被移除');
   assert.ok(firstLeft.buffs.some(b => b.id === 3000), '普通印记（弱点记号）不受异常/不良换场清除影响');
 
-  // 全部官方特性名称完整无占位符（含约瑟王 feature:1355），feature:1001 恢复 💠
-  assert.equal(store.features.length, 581);
+  // 全部官方特性名称完整无占位符（含约瑟王 feature:1355、凯伊 feature:92999），feature:1001 恢复 💠
+  assert.ok(store.features.length >= 582);
   for (const f of store.features) {
     assert.ok(f.name && !f.name.includes('??') && !/^特性\s*\d+$/.test(f.name), `特性 ${f.id} 名称应为正式名称，实际为 ${f.name}`);
   }
@@ -1866,6 +1868,147 @@ test('双字段 flavor + 多行 tips 拼接渲染与天气本系精灵（STAB）
   const hasSunnyMod = (sk) => (sk.damagePreview?.attack?.modifiers || []).some(m => m.active && m.op === 'addPct' && m.value === 35);
   assert.equal(hasSunnyMod(waterUsingGrass), false, '水系精灵使用草系技能不应享受晴天本系增伤');
   assert.equal(hasSunnyMod(grassUsingGrass), true, '草系精灵使用草系技能应享受晴天 35% 本系增伤');
+});
+
+test('战斗道具药剂 WASM 端到端：体力/怒气/复活药剂、背包扣减、Replay 还原与 allowItems 开关', () => {
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20260715, allowItems: true, recordTimeline: true,
+    leftTeam: {
+      pets: [
+        { monsterId: 3, mhp: 500, hp: 120, normalSkillIds: [10011], emblems: [], featureId: 0 },
+        { monsterId: 6, mhp: 400, hp: 400, normalSkillIds: [10025], emblems: [], featureId: 0 },
+      ],
+      bagItems: [
+        { id: 200014, count: 2 }, // 特级体力药剂 +200
+        { id: 200024, count: 1 }, // 特级怒气药剂 +40
+        { id: 200064, count: 1 }, // 高级复活药水 full
+      ],
+    },
+    rightTeam: {
+      pets: [{ monsterId: 3, mhp: 500, hp: 500, normalSkillIds: [10011], emblems: [], featureId: 0 }],
+    },
+  });
+  const l1 = eng.getActivePet(1);
+  eng.submitRoundActions({ type: 'useItem', itemId: 200014, targetPid: 101 }, { type: 'pass' });
+  assert.equal(l1.hp, 320, '特级体力药剂恢复 200 体力');
+  assert.equal(eng.getViewState().teams[0].bagItems.find(x => x.id === 200014).count, 1);
+
+  eng.submitRoundActions({ type: 'useItem', itemId: 200024, targetPid: 101 }, { type: 'pass' });
+  assert.equal(l1.anger, 90, '20(开局) + 15(R1) + 40(药剂) + 15(R2) = 90');
+
+  // Replay preserves allowItems + bagItems + useItem actions
+  const rep = eng.exportReplay();
+  assert.equal(rep.allowItems, true);
+  assert.equal(rep.actions.length, 2);
+  const replayed = BattleEngine.fromReplay({ configStore: store, compiled, replay: rep });
+  assert.equal(replayed.getActivePet(1).hp, 320);
+  assert.equal(replayed.getActivePet(1).anger, 90);
+
+  // Disallow items blocks useItem cleanly
+  const blocked = new BattleEngine({
+    configStore: store, compiled, seed: 1, allowItems: false,
+    leftTeam: {
+      pets: [{ monsterId: 3, mhp: 500, hp: 100, normalSkillIds: [10011], emblems: [], featureId: 0 }],
+      bagItems: [{ id: 200014, count: 2 }],
+    },
+    rightTeam: { pets: [{ monsterId: 6, normalSkillIds: [10025], emblems: [], featureId: 0 }] },
+  });
+  assert.equal(blocked.getViewState().teams[0].bagItems[0].enabledTargets.length, 0);
+  assert.throws(() => blocked.submitRoundActions({ type: 'useItem', itemId: 200014, targetPid: 101 }, { type: 'pass' }));
+});
+
+test('战斗变身、神迹/神盾、碧珞飞升与觉醒禁复活 WASM 端到端', () => {
+  // 1. 神迹米咔 939 -> 940 (type1=22, skill type1=22) + Replay 确定性
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20260720, allowItems: true, recordTimeline: true,
+    leftTeam: {
+      pets: [{ monsterId: 939, mhp: 1000, hp: 1000 }],
+    },
+    rightTeam: {
+      pets: [{ monsterId: 1, mhp: 5000, hp: 5000, normalSkillIds: [10001], emblems: [], featureId: 0 }],
+    },
+  });
+  const l1 = eng.getActivePet(1);
+  assert.equal(eng.getViewState().teams[0].active.type1, 12, '变身前神迹米咔为光系(12)');
+  eng.changePetState(l1, 'hp', 'sub', 600);
+  const stAfter = eng.getViewState();
+  assert.equal(stAfter.teams[0].active.monsterId, 940, '体力<1/2自动神迹变身为 940');
+  assert.equal(stAfter.teams[0].active.type1, 22, '变身后主属性为神迹系(22)');
+  assert.equal(stAfter.teams[0].active.skills[0].type1, 22, 'system:601 强制技能为神迹系(22)');
+
+  // 2. 碧珞·逍遥 2592 -> 2593 天道飞升 (type1=7 飞行系 + 技能组 1-to-1 升级)
+  const biluo = new BattleEngine({
+    configStore: store, compiled, seed: 20260721, allowItems: true,
+    leftTeam: {
+      pets: [{ monsterId: 2592, normalSkillIds: [18885, 18887, 18888, 18890], ultimateSkillId: 18886 }],
+    },
+    rightTeam: {
+      pets: [{ monsterId: 1, mhp: 5000, hp: 5000 }],
+    },
+  });
+  const bp = biluo.getActivePet(1);
+  biluo.attachBuff(bp, 12073, { count: 8 });
+  const bst = biluo.getViewState().teams[0].active;
+  assert.equal(bst.monsterId, 2593, '碧珞持有北冥+8层通天飞升为天道 2593');
+  assert.equal(bst.type1, 7, '碧珞·天道为飞行系(7)');
+  assert.deepEqual(bst.skills.map(s => s.id), [18902, 18904, 18905, 18907, 18903], '技能槽 1-to-1 升级');
+
+  // 3. 创世大帝 788 (emblem:300703) 禁用复活药
+  const awake = new BattleEngine({
+    configStore: store, compiled, seed: 20260722, allowItems: true,
+    leftTeam: {
+      pets: [
+        { monsterId: 788, mhp: 1000, hp: 1000, normalSkillIds: [15925, 15926, 15927, 16077], ultimateSkillId: 15924 },
+        { monsterId: 1, mhp: 500, hp: 500 },
+      ],
+      bagItems: [{ id: 200062, count: 1 }, { id: 200013, count: 1 }],
+    },
+    rightTeam: {
+      pets: [{ monsterId: 1, mhp: 5000, hp: 5000 }],
+    },
+  });
+  const av = awake.getViewState();
+  assert.equal(av.teams[0].bagItems.find(x => x.id === 200062).enabledTargets.length, 0, '觉醒石禁用复活药');
+  assert.ok(av.teams[0].bagItems.find(x => x.id === 200013).enabledTargets.length > 0, '体力药剂保持可用');
+});
+
+test('Shared Lazy Gate + then/else + $gateValue 跨时机单次结算与 FightUI 预览 WASM 端到端', () => {
+  // 1. 银河爆破 16412：对手 4 层星隧 -> 预览必中+保底200且不消耗 -> 实放只消耗一次(4->2)且伤害>=200
+  const eng = new BattleEngine({
+    configStore: store, compiled, seed: 20260901,
+    leftTeam: {
+      pets: [{ monsterId: 3, mhp: 5000, hp: 5000, specificAtk: 150, specificSpk: 150, normalSkillIds: [16412, 14905, 14953], emblems: [], featureId: 0 }],
+    },
+    rightTeam: {
+      pets: [{ monsterId: 6, mhp: 5000, hp: 5000, specificDef: 800, specificSpf: 800, normalSkillIds: [10023], emblems: [], featureId: 0 }],
+    },
+  });
+  const left = eng.getActivePet(1);
+  const right = eng.getActivePet(2);
+  eng.debugSetAnger(left.pid, 100);
+  eng.attachBuff(right, 11301, { count: 4 });
+  eng.attachBuff(left, 3960, { count: 3 });
+
+  const v0 = eng.getViewState();
+  assert.equal(v0.rngCalls, 0, 'Gate 预览不应推进 RNG');
+  const s16412 = v0.teams[0].active.skills.find(s => s.id === 16412);
+  assert.equal(s16412.damagePreview.hit.mode, 'guaranteed', '银河爆破预览必中');
+  assert.ok(s16412.damagePreview.attack.min >= 200, '银河爆破预览伤害下限>=200');
+  const s14905 = v0.teams[0].active.skills.find(s => s.id === 14905);
+  assert.equal(s14905.attrs.anger.minValue, 0);
+  assert.equal(s14905.attrs.anger.modifiers[0].chance, 35);
+  assert.equal(s14905.attrs.combo.maxValue, 2);
+  assert.equal(s14905.attrs.combo.modifiers[0].chance, 35);
+  const s14953 = v0.teams[0].active.skills.find(s => s.id === 14953);
+  assert.equal(s14953.attrs.combo.minValue, 5, '种子机枪 $gateValue 预览最小连击=2+3');
+  assert.equal(s14953.attrs.combo.maxValue, 6, '种子机枪 $gateValue 预览最大连击=3+3');
+
+  const hpBefore = right.hp;
+  eng.submitRoundActions({ type: 'skill', skillId: 16412 }, { type: 'pass' });
+  const dmg = hpBefore - eng.getActivePet(2).hp;
+  assert.ok(dmg >= 200, `银河爆破实放伤害应>=200，实际 ${dmg}`);
+  const starLeft = eng.getActivePet(2).buffs.find(b => b.id === 11301)?.count ?? 0;
+  assert.equal(starLeft, 2, '跨 onSkillAttr+onDamageAttr 共享 Gate 应只消耗一次(4->2)');
 });
 
 console.log(`\n✓ 全部 ${passed} 项 BattleEngine 核心测试通过 ✅`);

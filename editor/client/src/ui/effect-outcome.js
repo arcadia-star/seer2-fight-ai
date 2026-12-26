@@ -1,11 +1,19 @@
 import { effectVariantLabels, effectDescription, effectOutcomeKey, EFFECT_KINDS } from '../model.js';
 import { h } from './dom.js';
 
-/** Count reference occurrences once per list render, including repeated uses in one application. */
+/** Count reference occurrences once per list render, including repeated uses and Gate then/else children. */
 export function effectReferenceCounts(ws) {
   const counts = new Map();
+  const bump = (key) => counts.set(key, (counts.get(key) || 0) + 1);
   for (const object of ws.objects || []) for (const item of object.effects || []) {
-    if (item.effect !== undefined) counts.set(item.effect, (counts.get(item.effect) || 0) + 1);
+    if (item.effect !== undefined) {
+      bump(item.effect);
+      for (const branch of ['then', 'else']) {
+        for (const child of item[branch] || []) {
+          if (child.effect !== undefined) bump(child.effect);
+        }
+      }
+    }
   }
   const outcomes = new Map();
   for (const { value, collection } of EFFECT_KINDS) {
@@ -55,7 +63,7 @@ export function effectOutcomeCard(row, { selectedKey, onSelect, onTitle = onSele
       h('span', { class: 'effect-condition-label' }, effectVariantLabels(effect).length
         ? effectVariantLabels(effect).flatMap((condition, index) => [
           index ? h('span', { class: 'effect-condition-operator', text: ' & ' }) : null, condition,
-        ]) : ['无额外条件']),
+        ]) : [effect.role === 'gate' ? '前置 Gate' : '无额外条件']),
       effectReferenceBadge(count(effect)),
       effect.reviewed ? h('span', { class: 'reviewed-icon', text: '✓', title: '已人工确认' }) : null,
     ]))),

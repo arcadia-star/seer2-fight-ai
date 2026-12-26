@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -9,7 +10,7 @@ import { buildAiPrompt, parseAiSuggestions } from '../client/src/ai.js';
 import { pruneEffectCode } from '../client/src/code-prune.js';
 import { installExtendedFunctions, installSkillAttr, lowerBuffMethodCalls } from './battle-context.mjs';
 
-const data = JSON.parse(fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const data = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const ws = createWorkspace(data);
 const skill = ws.objects.find(object => object.key === 'skill:10761');
 const codeBlock = code => createBlock({ hook: 'onSkillDefault', args: { target: 'this', when: 'hit' }, code });

@@ -27,7 +27,7 @@ export function installExtendedFunctions(context, workspace) {
     const code = fn.implementation.replace(/\$([A-Za-z_]\w*)/g, (token, key) => keys.includes(key) ? key : token);
     return `function ${fn.code || fn.key}(${keys.join(', ')}) {\n${code}\n}`;
   }).join('\n');
-  const lowered = lowerBuffMethodCalls(declarations).replace(/\b(?:skillCategory|hurtCategory|petSex|petType|skill|buff|emblem|item|weather|system):(\d+)\b/g, (_, id) => String(Number(id)));
+  const lowered = lowerBuffMethodCalls(declarations).replace(/\b(?:skillCategory|hurtCategory|itemCategory|petSex|petType|petCharacter|skill|buff|emblem|item|weather|system):(\d+)\b/g, (_, id) => String(Number(id)));
   vm.runInNewContext(lowered, context);
 }
 

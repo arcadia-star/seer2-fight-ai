@@ -136,6 +136,13 @@ function itemSub(kind, item, cfg = null) {
     return parts.join(' · ');
   }
   if (kind === 'characters') return `ID ${item.id} · 攻${item.atk} 防${item.def} 特攻${item.spk} 特防${item.spf} 速${item.spd}`;
+  if (kind === 'items') {
+    const catName = { 2: '体力药剂', 3: '怒气药剂', 4: '复活药剂' }[item.category] || '普通道具';
+    const parts = [`ID ${item.id}`, catName];
+    if (item.value > 0) parts.push(item.category === 4 ? `回血${item.value}%` : `数值${item.value}`);
+    if (item.scope === 1) parts.push('全队阵亡');
+    return parts.join(' · ');
+  }
   return `ID ${item.id}`;
 }
 
@@ -545,9 +552,32 @@ function buildForm(kind, draft, cfg = {}) {
   }
 
   if (kind === 'items') {
+    const itemCatOptions = [
+      { value: 0, label: '0 · 其他' },
+      { value: 2, label: '2 · 体力药剂' },
+      { value: 3, label: '3 · 怒气药剂' },
+      { value: 4, label: '4 · 复活药剂' },
+    ];
+    const itemScopeOptions = [
+      { value: 0, label: '0 · 单体目标' },
+      { value: 1, label: '1 · 全队阵亡目标' },
+    ];
     grid.append(
       field('道具 ID', num('id')),
       field('道具名称', textInput(draft.name, (v) => { draft.name = v; })),
+      field('道具类别 (category)', selectInput(itemCatOptions, draft.category ?? 0, (v) => {
+        if (!v) delete draft.category;
+        else draft.category = v;
+      })),
+      field('数值 (value)', integerInput(draft.value ?? 0, (v) => {
+        const n = v === '' ? 0 : Number(v);
+        if (!n) delete draft.value;
+        else draft.value = n;
+      }), '体力/怒气恢复量，或复活体力百分比（50/100）'),
+      field('作用范围 (scope)', selectInput(itemScopeOptions, draft.scope ?? 0, (v) => {
+        if (!v) delete draft.scope;
+        else draft.scope = v;
+      })),
     );
     return grid;
   }

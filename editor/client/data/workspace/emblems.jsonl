@@ -1,0 +1,613 @@
+{"key":"emblem:300001","name":"追击纹章","tips":"使弱点记号换场继承","effects":[{"effect":"emblem_oppo_buff_inherit_on_switch","args":{"N":"buff:03000"}}]}
+{"key":"emblem:300002","name":"怒火纹章","tips":"受击怒气增加20%","effects":[{"effect":"emblem_hurt_anger_up","args":{"N":"20"}}]}
+{"key":"emblem:300003","name":"治愈纹章","tips":"20%恢复量翻倍","effects":[{"effect":"emblem_chance_heal_mul","args":{"N":"2","R":"20"}}]}
+{"key":"emblem:300004","name":"魅惑纹章","tips":"使自身的魅惑回合数-1","effects":[{"effect":"emblem_self_buff_round_sub","args":{"N":"1","X":"buff:00001"}}]}
+{"key":"emblem:300005","name":"抗毒纹章","tips":"使自身的中毒回合数-1","effects":[{"effect":"emblem_self_buff_round_sub","args":{"N":"1","X":"buff:01003"}}]}
+{"key":"emblem:300006","name":"重量纹章","tips":"增加体重10KG","effects":[{"effect":"emblem_weight_up","args":{"N":"10"}}]}
+{"key":"emblem:300007","name":"树皮纹章","tips":"使自身的流血回合数-1","effects":[{"effect":"emblem_self_buff_round_sub","args":{"N":"1","X":"buff:01004"}}]}
+{"key":"emblem:300008","name":"失明纹章","tips":"使自身的失明回合数-1","effects":[{"effect":"emblem_self_buff_round_sub","args":{"N":"1","X":"buff:01006"}}]}
+{"key":"emblem:300009","name":"毒药纹章","tips":"使慢性毒药上限+4","effects":[{"effect":"emblem_oppo_buff_max_count_up","args":{"N":"4","X":"buff:01008"}}]}
+{"key":"emblem:300010","name":"窒息纹章","tips":"使自身的窒息回合数-1 使自身获得通畅","effects":[{"effect":"emblem_self_buff_round_sub","args":{"N":"1","X":"buff:00008"}},{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03475"}}]}
+{"key":"emblem:300011","name":"星之纹章","tips":"使星之力回合数+5","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"5","X":"buff:03036"}}]}
+{"key":"emblem:300012","name":"震击纹章","tips":"水纹震击提升的暴击率增加5%","effects":[{"effect":"emblem_self_buff_crit_up","args":{"N":"5","X":"buff:03009"}}]}
+{"key":"emblem:300013","name":"易燃纹章","tips":"使烧伤的回合数+1","effects":[{"effect":"emblem_oppo_buff_round_add","args":{"N":"1","X":"buff:01001"}}]}
+{"key":"emblem:300014","name":"眩晕纹章","tips":"使眩晕的回合数+1","effects":[{"effect":"emblem_oppo_buff_round_add","args":{"N":"1","X":"buff:03010"}}]}
+{"key":"emblem:300015","name":"威严纹章","tips":"使自身的害怕回合数-1 使自身获得无惧","effects":[{"effect":"emblem_self_buff_round_sub","args":{"N":"1","X":"buff:00002"}},{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03474"}}]}
+{"key":"emblem:300016","name":"焰火纹章","tips":"使焰火的回合数+1","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"1","X":"buff:03039"}}]}
+{"key":"emblem:300017","name":"虚弱纹章","tips":"弱化率增加5%","effects":[{"effect":"emblem_marker_only","args":{}}]}
+{"key":"emblem:300018","name":"印记纹章","tips":"减少5点心之印记 血红印记的怒气消耗","effects":[{"effect":"emblem_skill_anger_sub","args":{"N":"5","X":"skill:10265"}},{"effect":"emblem_skill_anger_sub","args":{"N":"5","X":"skill:10274"}}]}
+{"key":"emblem:300019","name":"辉之纹章","tips":"使技能效果触发率提升5%","effects":[{"effect":"emblem_marker_only","args":{}}]}
+{"key":"emblem:300020","name":"音波纹章","tips":"使音波值获得量+5点","effects":[{"effect":"emblem_oppo_buff_gain_add","args":{"N":"5","X":"buff:03050"}}]}
+{"key":"emblem:300021","name":"摇铃纹章","tips":"使招财 进宝的回合数+1","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"1","X":"buff:03053"}},{"effect":"emblem_self_buff_round_add","args":{"N":"1","X":"buff:03054"}}]}
+{"key":"emblem:300022","name":"重心纹章","tips":"抵挡绊倒伤害","effects":[{"effect":"emblem_immune_skill_damage","args":{"X":"skill:10278"}},{"effect":"emblem_immune_skill_damage","args":{"X":"skill:10287"}}]}
+{"key":"emblem:300023","name":"针灸纹章","tips":"使免疫异常的回合数+1","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"1","X":"buff:03044"}}]}
+{"key":"emblem:300024","name":"拳之纹章","tips":"拳类技能伤害增加5%","effects":[{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10345"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10347"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10348"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10350"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10351"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10353"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10354"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10355"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10356"}},{"effect":"emblem_skill_damage_up","args":{"N":"5","X":"skill:10357"}}]}
+{"key":"emblem:300025","name":"爱的纹章","tips":"使自身获得爱的名义","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03057"}}]}
+{"key":"emblem:300026","name":"大地纹章","tips":"使硬化的回合数+1","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"1","X":"buff:03011"}}]}
+{"key":"emblem:300027","name":"无性纹章","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300028","name":"沙之纹章","tips":"使沙之蛋壳上限+1","effects":[{"effect":"emblem_self_buff_max_count_up","args":{"N":"1","X":"buff:03075"}}]}
+{"key":"emblem:300029","name":"红心纹章","tips":"使红心印记和桃红印记必中","effects":[{"effect":"emblem_skill_sure_hit","args":{"X":"skill:10416"}},{"effect":"emblem_skill_sure_hit","args":{"X":"skill:10423"}}]}
+{"key":"emblem:300030","name":"潮水纹章","tips":"使潮水的几率提升10%","effects":[{"effect":"emblem_marker_only","args":{}}]}
+{"key":"emblem:300031","name":"火心纹章","tips":"使火环之心的上限+4","effects":[{"effect":"emblem_self_buff_max_count_up","args":{"N":"4","X":"buff:03071"}}]}
+{"key":"emblem:300032","name":"夜视纹章","tips":"使必中的回合数+5","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"5","X":"buff:03015"}}]}
+{"key":"emblem:300033","name":"必破纹章","tips":"使破防一击必中","effects":[{"effect":"emblem_skill_sure_hit","args":{"X":"skill:10468"}}]}
+{"key":"emblem:300034","name":"沙鹤纹章","tips":"使沙鹤之光伤害增加10%","effects":[{"effect":"emblem_skill_damage_up","args":{"N":"10","X":"skill:10481"}}]}
+{"key":"emblem:300035","name":"发丝纹章","tips":"使发丝技能不消耗怒气","effects":[{"effect":"emblem_skill_no_anger","args":{"X":"skill:10494"}},{"effect":"emblem_skill_no_anger","args":{"X":"skill:10497"}},{"effect":"emblem_skill_no_anger","args":{"X":"skill:10498"}},{"effect":"emblem_skill_no_anger","args":{"X":"skill:10501"}},{"effect":"emblem_skill_no_anger","args":{"X":"skill:10503"}},{"effect":"emblem_skill_no_anger","args":{"X":"skill:10506"}}]}
+{"key":"emblem:300036","name":"惊悚纹章","tips":"使惊悚之眼命中率增加5%","effects":[{"effect":"emblem_skill_accuracy_up","args":{"N":"5","X":"skill:10510"}}]}
+{"key":"emblem:300037","name":"自眠纹章","tips":"使自我催眠先制+1","effects":[{"effect":"emblem_skill_priority_up","args":{"N":"1","X":"skill:10569"}}]}
+{"key":"emblem:300038","name":"觉醒纹章","tips":"使雷神觉醒回合数+1","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"1","X":"buff:03213"}}]}
+{"key":"emblem:300039","name":"重击纹章","tips":"使重击伤害增加35%","effects":[{"effect":"emblem_skill_damage_up","args":{"N":"35","X":"skill:10085"}}]}
+{"key":"emblem:300040","name":"风暴纹章","tips":"使风暴之星+5点怒气恢复","effects":[{"effect":"emblem_skill_hit_anger","args":{"N":"5","X":"skill:10528"}}]}
+{"key":"emblem:300041","name":"电荷纹章","tips":"使电荷暴击率+5%","effects":[{"effect":"emblem_self_buff_layers_crit_up","args":{"X":"buff:03085","A":"5"}}]}
+{"key":"emblem:300042","name":"深结纹章","tips":"使深结的冰冻率+5%","effects":[{"effect":"emblem_marker_only","args":{}}]}
+{"key":"emblem:300043","name":"恐惧纹章","tips":"使对手恐惧时不会提前清醒","effects":[{"effect":"emblem_marker_only","args":{}}]}
+{"key":"emblem:300044","name":"光辉纹章","tips":"每回合恢复20点体力","effects":[{"effect":"emblem_round_heal","args":{"N":"20"}}]}
+{"key":"emblem:300045","name":"飞旋纹章","tips":"使飞旋之光+5点怒气恢复","effects":[{"effect":"emblem_skill_hit_anger","args":{"N":"5","X":"skill:11229"}}]}
+{"key":"emblem:300046","name":"沙阵纹章","tips":"使沙暴阵的闪避率+5%","effects":[{"effect":"emblem_self_buff_evasion_up","args":{"N":"5","X":"buff:03222"}}]}
+{"key":"emblem:300047","name":"虫群纹章","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300048","name":"斗魂纹章","tips":"使斗战之魂固伤增加50%","effects":[{"effect":"emblem_skill_fixed_damage_up","args":{"N":"50","X":"skill:11432"}}]}
+{"key":"emblem:300049","name":"地核纹章","tips":"特防＞对手时造成特攻伤害增加15%","effects":[{"effect":"emblem_higher_spf_special_damage_up","args":{"N":"15"}}]}
+{"key":"emblem:300050","name":"龙息纹章","tips":"替换出场时恢复30点怒气","effects":[{"effect":"emblem_switch_in_anger","args":{"N":"30"}}]}
+{"key":"emblem:300051","name":"超能纹章","tips":"超能系伤害增加5%","effects":[{"effect":"emblem_type_damage_up","args":{"N":"5","X":"petType:11"}}]}
+{"key":"emblem:300052","name":"谜团纹章","tips":"神秘系技能恢复自身造成伤害10%的体力","effects":[{"effect":"emblem_type_lifesteal","args":{"N":"10","X":"petType:17"}}]}
+{"key":"emblem:300053","name":"次元纹章","tips":"对手流血时恢复自身最大体力的1/16","effects":[{"effect":"emblem_oppo_buff_round_heal","args":{"N":"1","M":"16","X":"buff:01004"}}]}
+{"key":"emblem:300054","name":"芒刺纹章","tips":"使芒刺袭必定生效","effects":[{"effect":"emblem_marker_only","args":{}}]}
+{"key":"emblem:300055","name":"清洗纹章","tips":"受到暴击解除自身弱化","effects":[{"effect":"emblem_crit_taken_clear_debuffs","args":{}}]}
+{"key":"emblem:300056","name":"焰爆纹章","tips":"受到连击解除自身弱化","effects":[{"effect":"emblem_combo_taken_clear_debuffs","args":{}}]}
+{"key":"emblem:300057","name":"魔术纹章","tips":"戏法技能命中率增加5%","effects":[{"effect":"emblem_skill_accuracy_up","args":{"N":"5","X":"skill:10761"}},{"effect":"emblem_skill_accuracy_up","args":{"N":"5","X":"skill:10763"}},{"effect":"emblem_skill_accuracy_up","args":{"N":"5","X":"skill:10766"}},{"effect":"emblem_skill_accuracy_up","args":{"N":"5","X":"skill:10772"}},{"effect":"emblem_skill_accuracy_up","args":{"N":"5","X":"skill:10774"}}]}
+{"key":"emblem:300058","name":"柔软纹章","tips":"柔软20%效果翻倍","effects":[{"effect":"emblem_chance_skill_spf_up","args":{"N":"1","X":"skill:10264","R":"20"}}]}
+{"key":"emblem:300059","name":"平衡纹章","tips":"使免疫弱化的回合数+2","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"2","X":"buff:03031"}}]}
+{"key":"emblem:300060","name":"烂醉纹章","tips":"使烂醉的回合数+1","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"1","X":"buff:03118"}}]}
+{"key":"emblem:300061","name":"诅咒纹章","tips":"使诅咒的回合数-1","effects":[{"effect":"emblem_self_buff_round_sub","args":{"N":"1","X":"buff:00011"}}]}
+{"key":"emblem:300062","name":"坚韧纹章","tips":"具有寒冰坚韧时受到伤害减少20点","effects":[{"effect":"emblem_self_buff_taken_flat_down","args":{"N":"20","X":"buff:03115"}}]}
+{"key":"emblem:300063","name":"冻气纹章","tips":"具有冻气附体时暴击率增加5%","effects":[{"effect":"emblem_self_buff_crit_up","args":{"N":"5","X":"buff:03120"}}]}
+{"key":"emblem:300064","name":"化身纹章","tips":"减少5点化冰 化雪 化雾的怒气消耗","effects":[{"effect":"emblem_skill_anger_sub","args":{"N":"5","X":"skill:10688"}},{"effect":"emblem_skill_anger_sub","args":{"N":"5","X":"skill:10690"}},{"effect":"emblem_skill_anger_sub","args":{"N":"5","X":"skill:10699"}}]}
+{"key":"emblem:300065","name":"安抚纹章","tips":"对手具有安抚时增加自身攻击技能10点威力","effects":[{"effect":"emblem_oppo_buff_power_up","args":{"N":"10","X":"buff:03121"}}]}
+{"key":"emblem:300066","name":"怪笑纹章","tips":"使怪笑 怪笑奔袭必中","effects":[{"effect":"emblem_skill_sure_hit","args":{"X":"skill:10705"}},{"effect":"emblem_skill_sure_hit","args":{"X":"skill:10715"}}]}
+{"key":"emblem:300067","name":"刻印纹章","tips":"使火花刻印 炽热刻印暴击率增加5%","effects":[{"effect":"emblem_skill_crit_up","args":{"N":"5","X":"skill:10717"}},{"effect":"emblem_skill_crit_up","args":{"N":"5","X":"skill:10726"}}]}
+{"key":"emblem:300068","name":"力士纹章","tips":"使用架势后下个攻击技能伤害提升10%","effects":[{"effect":"emblem_prev_skill_damage_up","args":{"N":"10","X":"skill:10751"}},{"effect":"emblem_prev_skill_damage_up","args":{"N":"10","X":"skill:10754"}},{"effect":"emblem_prev_skill_damage_up","args":{"N":"10","X":"skill:10760"}}]}
+{"key":"emblem:300069","name":"分砂纹章","tips":"每个砂分身使自身受到伤害减少5%","effects":[{"effect":"emblem_self_buff_layers_taken_down","args":{"X":"buff:03136","A":"5"}}]}
+{"key":"emblem:300070","name":"保暖纹章","tips":"保暖20%效果翻倍","effects":[{"effect":"emblem_chance_skill_spf_up","args":{"N":"1","X":"skill:10734","R":"20"}}]}
+{"key":"emblem:300071","name":"感应纹章","tips":"对手技能命中使自身获得5点虚空体质","effects":[{"effect":"emblem_hit_taken_attach_buff_count","args":{"N":"buff:03035","M":"5"}}]}
+{"key":"emblem:300072","name":"听觉纹章","tips":"使自身不会失去听觉","effects":[{"effect":"emblem_immune_buff","args":{"N":"buff:03149"}}]}
+{"key":"emblem:300073","name":"暴走纹章","tips":"使暴走的回合数+1","effects":[{"effect":"emblem_self_buff_round_add","args":{"N":"1","X":"buff:03141"}}]}
+{"key":"emblem:300074","name":"吸取纹章","tips":"恢复量增加5%","effects":[{"effect":"emblem_heal_up","args":{"N":"5"}}]}
+{"key":"emblem:300075","name":"麻痹纹章","tips":"使技能麻痹率+5%","effects":[{"effect":"emblem_marker_only","args":{}}]}
+{"key":"emblem:300076","name":"蜂纹纹章","tips":"对手具有蜂纹时恢复自身造成伤害10%的体力","effects":[{"effect":"emblem_oppo_buff_lifesteal","args":{"N":"10","X":"buff:03279"}}]}
+{"key":"emblem:300077","name":"挑衅纹章","tips":"使用挑衅恢复自身20点怒气","effects":[{"effect":"emblem_skill_hit_anger","args":{"N":"20","X":"skill:11399"}}]}
+{"key":"emblem:300078","name":"分身纹章","tips":"使分身术无视Miss使自身获得分身幻影","effects":[{"effect":"emblem_skill_any_attach_buff","args":{"N":"buff:03185","X":"skill:11014"}}]}
+{"key":"emblem:300079","name":"疾杀","tips":"先出手时造成伤害提高25%","effects":[{"effect":"em_first_act_dmg_dealt_attack_addPct","args":{"N":"25"}}]}
+{"key":"emblem:300080","name":"集火","tips":"火系技能必中","effects":[{"effect":"em_skill_type_sure_hit","args":{"X":"petType:4"}}]}
+{"key":"emblem:300081","name":"崩坏","tips":"崩坏时减少25点自损伤害和受到伤害","effects":[{"effect":"emblem_self_buff_taken_flat_down","args":{"N":"25","X":"buff:03147"}},{"effect":"em_self_has_buff_dmg_taken_recoil_sub","args":{"N":"25","X":"buff:03147"}}]}
+{"key":"emblem:300082","name":"缉拿","tips":"使通缉令必中","effects":[{"effect":"emblem_skill_sure_hit","args":{"X":"skill:10958"}}]}
+{"key":"emblem:300083","name":"还魂","tips":"队友全部战败时受到暴击伤害减少20%","effects":[{"effect":"em_no_alive_teammates_crit_dmg_taken_attack_subPct","args":{"N":"20"}}]}
+{"key":"emblem:300084","name":"心锁","tips":"使心灵锁必中","effects":[{"args":{"X":"skill:10893"},"effect":"emblem_skill_sure_hit"}]}
+{"key":"emblem:300085","name":"超载","tips":"具有过载时被击败使对手受到100点固伤","effects":[{"effect":"em_self_dead_self_has_buff_oppo_fixed_hurt","args":{"N":"100","X":"buff:03251"}}]}
+{"key":"emblem:300086","name":"武者","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300087","name":"仁者","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300088","name":"必杀","tips":"必杀技的克制系数不低于1","effects":[{"effect":"em_ultimate_type_rate_nlt","args":{"N":"100"}}]}
+{"key":"emblem:300089","name":"灯芯","tips":"使黑暗物质效果翻倍","effects":[{"effect":"em_oppo_oppo_buff_count_g_oppo_buff_count_mul_acc_rate_sub","args":{"A":"0","X":"buff:03167","B":"5"}}]}
+{"key":"emblem:300090","name":"拷打","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300091","name":"甲壳","tips":"具有甲壳时受到伤害减少5%","effects":[{"effect":"em_dmg_taken_attack_subPct","args":{"N":"5"}}]}
+{"key":"emblem:300092","name":"灵柜","tips":"具有灵柜时受到伤害减少5%","effects":[{"effect":"em_dmg_taken_attack_subPct","args":{"N":"5"}}]}
+{"key":"emblem:300093","name":"灵魂","tips":"对手恐惧时自身技能必中","effects":[{"effect":"em_oppo_has_buff_sure_hit","args":{"X":"buff:00010"}}]}
+{"key":"emblem:300094","name":"东风","tips":"上场3回合获得东风","effects":[{"effect":"em_game_start_self_attach_buff_round","args":{"N":"buff:03267","M":"3"}},{"effect":"em_pet_in_self_attach_buff_round","args":{"N":"buff:03267","M":"3"}}]}
+{"key":"emblem:300095","name":"高热","tips":"对手烧伤时自身造成伤害增加10%","effects":[{"effect":"em_oppo_has_buff_dmg_dealt_attack_addPct","args":{"N":"10","X":"buff:01001"}}]}
+{"key":"emblem:300096","name":"储存","tips":"使储备箱上限+1","effects":[{"args":{"N":"1","X":"buff:03187"},"effect":"emblem_self_buff_max_count_up"}]}
+{"key":"emblem:300097","name":"炫光","tips":"具有彩霞之心时命中率提高5%","effects":[{"effect":"em_self_has_buff_acc_rate_add","args":{"N":"5","X":"buff:03197"}}]}
+{"key":"emblem:300098","name":"先致","tips":"先出手时暴击率增加5%","effects":[{"effect":"em_first_act_crit_rate_add","args":{"N":"5"}}]}
+{"key":"emblem:300099","name":"荧光","tips":"使荧光花粉额外使对手获得5点命中下降","effects":[{"effect":"em_oppo_event_buff_buff_value_add","args":{"N":"5","X":"buff:03013"}}]}
+{"key":"emblem:300100","name":"针刺","tips":"雄性时造成伤害增加5% 雌性时受到伤害减少5%","effects":[{"effect":"em_self_sex_dmg_dealt_attack_addPct","args":{"N":"5","X":"petSex:2"}},{"effect":"em_self_sex_dmg_taken_attack_subPct","args":{"N":"5","X":"petSex:1"}}]}
+{"key":"emblem:300101","name":"亮叶","tips":"具有亮叶精华时恢复量增加20%","effects":[{"effect":"em_self_has_buff_heal_addPct","args":{"N":"20","X":"buff:03240"}}]}
+{"key":"emblem:300102","name":"原怒","tips":"减少5点原始怒火 金刚怒火的怒气消耗","effects":[{"effect":"emblem_skill_anger_sub","args":{"N":"5","X":"skill:11194"}},{"effect":"emblem_skill_anger_sub","args":{"N":"5","X":"skill:11207"}}]}
+{"key":"emblem:300103","name":"激流","tips":"具有流水圈时物攻伤害增加10%","effects":[{"effect":"em_cat_1_self_has_buff_dmg_dealt_attack_addPct","args":{"N":"10","X":"buff:03208"}}]}
+{"key":"emblem:300104","name":"回春","tips":"向自身使用属性技能时50%使自身获得回春","effects":[{"effect":"em_self_target_status_chance_self_attach_buff_val_nlt","args":{"N":"buff:03214","M":"10","R":"50"}}]}
+{"key":"emblem:300105","name":"石肤","tips":"免疫石化","effects":[{"args":{"N":"buff:00007"},"effect":"emblem_immune_buff"}]}
+{"key":"emblem:300106","name":"光武","tips":"减少5点光系技能的怒气消耗","effects":[{"effect":"em_skill_type_anger_sub","args":{"N":"5","X":"petType:12"}}]}
+{"key":"emblem:300107","name":"梦回","tips":"对手睡眠时恢复自身最大体力的1/8","effects":[{"args":{"M":"8","N":"1","X":"buff:00006"},"effect":"emblem_oppo_buff_round_heal"}]}
+{"key":"emblem:300108","name":"川流","tips":"顺流时技能命中恢复5点怒气 逆流时造成伤害增加10%","effects":[{"effect":"em_self_has_buff_self_anger_add","args":{"N":"5","X":"buff:03238"}},{"effect":"em_self_has_buff_dmg_dealt_attack_addPct","args":{"N":"10","X":"buff:03239"}}]}
+{"key":"emblem:300109","name":"联防","tips":"替换上场时下次受到伤害减少25% 替换下场时受到伤害减少15%","effects":[{"args":{"reason":"any","target":"self","when":"in"},"code":"self.vars.emblem300109In = 1;","hook":"onPetChange"},{"args":{"channel":"any","direction":"taken","stage":"calculate","target":"self"},"code":"if (self.vars.emblem300109In == 1) {\n  changeAttr(\n    subPct,\n    lazy = (cur) => {\n      if (cur > 0 && self.vars.emblem300109In == 1) {\n        self.vars.emblem300109In = 0;\n        return { ok: true, value: 25 };\n      }\n      return { ok: false };\n    },\n    preview = (cur) => {\n      if (cur > 0 && self.vars.emblem300109In == 1) {\n        return { ok: true, value: 25 };\n      }\n      return { ok: false };\n    }\n  );\n}","hook":"onDamageAttr"},{"args":{"reason":"switch","target":"self","when":"out"},"code":"self.vars.emblem300109In = 0;\nconst nextPet = eventPetChange.next;\nif (nextPet != null) {\n  nextPet.attachBuff(buff:03234, round = 1, value = 15, roundOp = set, valueOp = set);\n}","hook":"onPetChange"}]}
+{"key":"emblem:300110","name":"披风","tips":"使吸收披风先制+1","effects":[{"args":{"N":"1","X":"skill:11336"},"effect":"emblem_skill_priority_up"}]}
+{"key":"emblem:300111","name":"安魂","tips":"必杀伤害增加10%","effects":[{"effect":"em_cat_3_dmg_dealt_attack_addPct","args":{"N":"10"}}]}
+{"key":"emblem:300112","name":"希望","tips":"必杀增加10点威力","effects":[{"effect":"em_ultimate_power_add","args":{"N":"10"}}]}
+{"key":"emblem:300113","name":"陷阱","tips":"使用陷阱恢复自身15点怒气","effects":[{"effect":"em_any_2_skill_self_anger_add","args":{"N":"15","X":"skill:11379","Y":"skill:11381"}}]}
+{"key":"emblem:300114","name":"去屑","tips":"减少5点头屑去无踪的怒气消耗","effects":[{"args":{"N":"5","X":"skill:11481"},"effect":"emblem_skill_anger_sub"}]}
+{"key":"emblem:300115","name":"阳炎","tips":"炎热时技能必中","effects":[{"effect":"em_weather_eq_sure_hit","args":{"X":"weather:20003"}}]}
+{"key":"emblem:300116","name":"羽刃","tips":"受到物攻时反弹50点伤害","effects":[{"effect":"em_cat_1_oppo_reflect_hurt","args":{"N":"50"}}]}
+{"key":"emblem:300117","name":"游戏","tips":"使游戏技能先制+1","effects":[{"effect":"em_any_4_skill_priority_add","args":{"N":"1","X":"skill:11561","Y":"skill:11564","Z":"skill:11568","W":"skill:11569"}}]}
+{"key":"emblem:300118","name":"无风","tips":"使无风的回合数+5","effects":[{"args":{"N":"5","X":"buff:03293"},"effect":"emblem_self_buff_round_add"},{"args":{"N":"5","X":"buff:03293"},"effect":"emblem_oppo_buff_round_add"}]}
+{"key":"emblem:300119","name":"震炮","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300120","name":"丹田","tips":"物攻暴击时不消耗元气","effects":[{"args":{"target":"self"},"code":"self.vars.dantianKeep = 0;","hook":"onMoveStart"},{"args":{"channel":"attack","direction":"dealt","stage":"after","target":"self"},"code":"if (eventDamage.category == hurtCategory:1 && eventDamage.critical) { self.vars.dantianKeep = 1; }","hook":"onDamageAttr"},{"args":{"attr":"blocked","phase":"before","reason":"any","target":"self","when":"change"},"code":"if (eventBuff.id == buff:03299 && self.vars.dantianKeep == 1) { changeAttr(final, 1); }","hook":"onBuffChange"},{"args":{"target":"self"},"code":"self.vars.dantianKeep = 0;","hook":"onTurnEnd"}]}
+{"key":"emblem:300121","name":"免爆","tips":"免疫蒸汽爆炸的自损伤害","effects":[{"effect":"em_recoil_skill_eq_immune","args":{"X":"skill:11554"}}]}
+{"key":"emblem:300122","name":"劲风","tips":"前4次造成伤害增加20%","effects":[{"effect":"emblem_first_n_dealt_damage_up","args":{"N":"20","A":"4"}}]}
+{"key":"emblem:300123","name":"庇护","tips":"使格挡变为强力格挡","effects":[{"args":{"attr":"none","phase":"after","reason":"any","target":"self","when":"start"},"code":"if (self.hasBuff(buff:03316)) { const r = self.buff(buff:03316).round; self.removeBuff(buff:03316); self.attachBuff(buff:03319, round = r); }","hook":"onBuffChange"}]}
+{"key":"emblem:300124","name":"生命","tips":"使必杀恢复自身造成伤害10%的体力","effects":[{"effect":"em_cat_3_dmg_ratio_self_hp_add","args":{"A":"10","B":"100"}}]}
+{"key":"emblem:300125","name":"风速","tips":"速度＜对手时增加自身35点速度值","effects":[{"effect":"em_self_spd_cmp_oppo_stat_spd_add","args":{"N":"35"}}]}
+{"key":"emblem:300126","name":"邮戳","tips":"使邮戳造成伤害不低于65","effects":[{"effect":"em_skill_eq_dmg_dealt_nlt","args":{"N":"65","X":"skill:11636"}}]}
+{"key":"emblem:300127","name":"蒸馏","tips":"每3回合使自身获得1个蒸馏水","effects":[{"effect":"em_every_a_rounds_self_attach_buff_count","args":{"N":"buff:03342","M":"1","A":"3"}}]}
+{"key":"emblem:300128","name":"异能","tips":"超能系伤害增加10%","effects":[{"args":{"N":"10","X":"petType:11"},"effect":"emblem_type_damage_up"}]}
+{"key":"emblem:300129","name":"宣泄","tips":"使卜古塔之怒的混乱率提高5%","effects":[{"effect":"em_se_skill_eq_oppo_no_buff_chance_oppo_attach_buff","args":{"N":"buff:00013","R":"5","X":"skill:11737","Y":"buff:00013"}}]}
+{"key":"emblem:300130","name":"幸运","tips":"Miss时恢复自身10点怒气","effects":[{"effect":"em_miss_self_anger_add","args":{"N":"10"}}]}
+{"key":"emblem:300131","name":"冲击","tips":"使用冲击技能恢复自身25点体力","effects":[{"effect":"em_use_any_3_skill_self_hp_add","args":{"N":"25","X":"skill:11681","Y":"skill:11684","Z":"skill:11687"}}]}
+{"key":"emblem:300132","name":"鲜血","tips":"减少5点愤怒之血的怒气消耗","effects":[{"args":{"N":"5","X":"skill:11710"},"effect":"emblem_skill_anger_sub"}]}
+{"key":"emblem:300133","name":"创意","tips":"必杀增加10点威力","effects":[{"effect":"em_ultimate_power_add","args":{"N":"10"}}]}
+{"key":"emblem:300134","name":"弹性","tips":"后出手时恢复20点体力","effects":[{"effect":"em_any_last_act_self_hp_add","args":{"N":"20"}}]}
+{"key":"emblem:300135","name":"加豆","tips":"使所有豆子效果增加15点","effects":[{"effect":"em_any_4_event_buff_buff_value_add","args":{"N":"15","X":"buff:03378","Y":"buff:03379","Z":"buff:03380","W":"buff:03381"}}]}
+{"key":"emblem:300136","name":"冰魔","tips":"冰魔消失时获得1级冰妖","effects":[{"args":{"attr":"none","phase":"after","reason":"any","target":"self","when":"end"},"code":"if (eventBuff.id == buff:03385 && self.hp > 0 && !self.hasBuff(buff:03384) && !(self.hasBuff(buff:03382) && self.vars.iceDemonLv >= 2)) { self.attachBuff(buff:03382); self.vars.iceDemonLv = 1; self.vars.iceDemonTurns = 0; }","hook":"onBuffChange"}]}
+{"key":"emblem:300137","name":"复苏","tips":"使自身获得复苏领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03408"}}]}
+{"key":"emblem:300138","name":"回魂","tips":"具有特攻速度弱化时物攻伤害提升25%","effects":[{"effect":"em_cat_1_self_spk_debuff_self_spd_debuff_dmg_dealt_attack_addPct","args":{"N":"25"}}]}
+{"key":"emblem:300139","name":"水纹","tips":"后出手时使自身获得1层水纹","effects":[{"effect":"em_any_last_act_self_attach_buff_round_count_roundOp_set_countOp_add","args":{"N":"buff:03401","M":"2","L":"1"}}]}
+{"key":"emblem:300140","name":"护体","tips":"使烈焰护体恢复自身15点怒气","effects":[{"args":{"N":"15","X":"skill:11895"},"effect":"emblem_skill_hit_anger"}]}
+{"key":"emblem:300141","name":"艳丽","tips":"具有开屏时减少对手5点怒气","effects":[{"effect":"em_self_has_buff_round_oppo_anger_sub","args":{"N":"5","X":"buff:03423"}}]}
+{"key":"emblem:300142","name":"炎羽","tips":"飞行系技能使自身获得炎化 对炎空炽羽 奥天翔无效","effects":[{"effect":"em_skill_type_self_attach_buff","args":{"N":"buff:03426","X":"petType:7"}}]}
+{"key":"emblem:300143","name":"祝福","tips":"使森林祝福的恢复量增加5%","effects":[{"effect":"em_self_has_buff_heal_addPct","args":{"N":"5","X":"buff:03420"}}]}
+{"key":"emblem:300144","name":"榛果","tips":"克制对手时榛果炸弹造成伤害不低于150","effects":[{"effect":"em_skill_eq_super_eff_dmg_dealt_nlt","args":{"N":"150","X":"skill:11970"}}]}
+{"key":"emblem:300145","name":"冰魄","tips":"暴击伤害增加15%","effects":[{"effect":"em_crit_dmg_dealt_attack_addPct","args":{"N":"15"}}]}
+{"key":"emblem:300146","name":"水性","tips":"水系技能恢复自身5点怒气","effects":[{"effect":"em_atk_skill_type_self_anger_add","args":{"N":"5","T":"petType:3"}}]}
+{"key":"emblem:300147","name":"召唤","tips":"使幽灵获得数+1","effects":[{"args":{"N":"1","X":"buff:03387"},"effect":"emblem_self_buff_gain_add"}]}
+{"key":"emblem:300148","name":"潮汐","tips":"使自身获得潮汐领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03469"}}]}
+{"key":"emblem:300149","name":"烈火","tips":"使自身获得烈火领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03518"}}]}
+{"key":"emblem:300150","name":"寒霜","tips":"使自身获得寒霜领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03573"}}]}
+{"key":"emblem:300151","name":"沙漠","tips":"使自身获得沙漠领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03668"}}]}
+{"key":"emblem:300152","name":"地盾","tips":"使自身获得地盾领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03622"}}]}
+{"key":"emblem:300153","name":"空域","tips":"使自身获得灵空领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03681"}}]}
+{"key":"emblem:300154","name":"瞬刺","tips":"使瞬刺造成伤害增加20%","effects":[{"args":{"N":"20","X":"skill:11879"},"effect":"emblem_skill_damage_up"}]}
+{"key":"emblem:300155","name":"飞星","tips":"使飞星暴击率增加20%","effects":[{"args":{"N":"20","X":"skill:11950"},"effect":"emblem_skill_crit_up"}]}
+{"key":"emblem:300156","name":"跃袭","tips":"使跃袭命中率增加20%","effects":[{"args":{"N":"20","X":"skill:12084"},"effect":"emblem_skill_accuracy_up"}]}
+{"key":"emblem:300157","name":"星钻","tips":"使星钻附加15点伤害","effects":[{"effect":"em_skill_eq_dmg_dealt_attack_add","args":{"N":"15","X":"skill:12195"}}]}
+{"key":"emblem:300158","name":"水刺","tips":"使水刺增加10点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"10","X":"skill:12319"}}]}
+{"key":"emblem:300159","name":"旋刺","tips":"使玄草附加15点伤害","effects":[{"effect":"em_skill_eq_dmg_dealt_attack_add","args":{"N":"15","X":"skill:12379"}}]}
+{"key":"emblem:300160","name":"蛮袭","tips":"使蛮袭附加15点伤害","effects":[{"effect":"em_skill_eq_dmg_dealt_attack_add","args":{"N":"15","X":"skill:12532"}}]}
+{"key":"emblem:300161","name":"瞬拳","tips":"使瞬拳附加15点伤害","effects":[{"effect":"em_skill_eq_dmg_dealt_attack_add","args":{"N":"15","X":"skill:12720"}}]}
+{"key":"emblem:300162","name":"钳刺","tips":"使钳刺吸收对手15点体力","effects":[{"effect":"em_skill_eq_drain_oppo_hp","args":{"N":"15","X":"skill:12890"}}]}
+{"key":"emblem:300163","name":"捕食","tips":"使捕食附加15点伤害","effects":[{"effect":"em_skill_eq_dmg_dealt_attack_add","args":{"N":"15","X":"skill:13154"}}]}
+{"key":"emblem:300164","name":"珠闪","tips":"使珠闪增加10点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"10","X":"skill:13341"}}]}
+{"key":"emblem:300165","name":"瞬闪","tips":"使瞬闪增加10点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"10","X":"skill:13497"}}]}
+{"key":"emblem:300166","name":"莫莫","tips":"战斗开始时获得1个影子","effects":[{"args":{"N":"buff:03457"},"effect":"emblem_game_start_attach_buff"}]}
+{"key":"emblem:300167","name":"贪食","tips":"使食系技能解除自身不良","effects":[{"args":{"target":"self"},"code":"self.vars.eatSkill = 0; if (actionEvent.blocked == 0 && (actionEvent.skillId == skill:12276 || actionEvent.skillId == skill:12281 || actionEvent.skillId == skill:12283 || actionEvent.skillId == skill:12285 || actionEvent.skillId == skill:12287 || actionEvent.skillId == skill:12288 || actionEvent.skillId == skill:12289 || actionEvent.skillId == skill:12290)) { self.vars.eatSkill = 1; }","hook":"onMoveStart"},{"args":{"target":"self","when":"hit"},"code":"if (self.vars.eatSkill == 1) { self.vars.eatSkill = 0; for (const b of self.buffs) { if (isNegativeBuff(b.id)) { self.removeBuff(b.id); } } }","hook":"onSkillDefault"},{"args":{"target":"self"},"code":"self.vars.eatSkill = 0;","hook":"onMoveEnd"}]}
+{"key":"emblem:300168","name":"契约","tips":"使魔鬼契约额外增加自身50点特防值","effects":[{"effect":"em_self_has_buff_stat_spf_add","args":{"N":"50","X":"buff:03507"}}]}
+{"key":"emblem:300169","name":"刻死","tips":"战败时随机弱化对手1级","effects":[{"effect":"em_self_dead_rand_oppo_stat_sub","args":{"N":"1"}}]}
+{"key":"emblem:300170","name":"理智","tips":"使失去理智50%不弱化","effects":[{"args":{"target":"self"},"code":"if (actionEvent.skillId == skill:12677 && rand100(50)) {\n  self.vars.emblem300170Skip = 1;\n} else {\n  self.vars.emblem300170Skip = 0;\n}","hook":"onMoveStart"},{"args":{"attr":"anyStage","op":"sub","phase":"before","target":"self"},"code":"if (self.vars.emblem300170Skip == 1) {\n  changeAttr(set, 0);\n}","hook":"onStateChange"},{"args":{"target":"self"},"code":"self.vars.emblem300170Skip = 0;","hook":"onTurnEnd"}]}
+{"key":"emblem:300171","name":"阴暗","tips":"使自身获得阴暗","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03610"}}]}
+{"key":"emblem:300172","name":"恐怖","tips":"使必杀技造成的恐惧率增加10%","effects":[{"effect":"em_cat_3_oppo_no_buff_chance_oppo_attach_buff","args":{"N":"buff:00010","X":"buff:00010","R":"10"}}]}
+{"key":"emblem:300173","name":"蓝球","tips":"消耗蓝色水球时恢复自身10点怒气","effects":[{"args":{"attr":"none","phase":"after","reason":"any","target":"self","when":"start"},"code":"if (eventBuff.id == buff:03439) {\n  self.vars.blueBallCount = self.buff(buff:03439).count;\n}","hook":"onBuffChange"},{"args":{"attr":"none","phase":"after","reason":"count","target":"self","when":"change"},"code":"if (eventBuff.id == buff:03439) {\n  let cur = self.buff(buff:03439).count;\n  if (cur < self.vars.blueBallCount) {\n    self.changeState(anger, add, 10);\n  }\n  self.vars.blueBallCount = cur;\n}","hook":"onBuffChange"},{"args":{"attr":"none","phase":"after","reason":"count","target":"self","when":"end"},"code":"if (eventBuff.id == buff:03439) {\n  if (self.vars.blueBallCount > 0) {\n    self.changeState(anger, add, 10);\n  }\n  self.vars.blueBallCount = 0;\n}","hook":"onBuffChange"},{"args":{"attr":"none","phase":"after","reason":"remove","target":"self","when":"end"},"code":"if (eventBuff.id == buff:03439) {\n  self.vars.blueBallCount = 0;\n}","hook":"onBuffChange"}]}
+{"key":"emblem:300174","name":"忍耐","tips":"体重＞对手时10%造成伤害减半 纹章具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300175","name":"面具","tips":"增加威炎10%的害怕率","effects":[{"args":{"target":"self"},"code":"if (actionEvent.skillId == skill:12090) {\n  self.vars.weiyanFearBonus = 10;\n}","hook":"onMoveStart"}]}
+{"key":"emblem:300176","name":"正负","tips":"具有正电极时造成伤害增加15点 负电极时受到伤害减少15点","effects":[{"effect":"em_self_has_buff_dmg_dealt_attack_add","args":{"N":"15","X":"buff:03452"}},{"args":{"N":"15","X":"buff:03453"},"effect":"emblem_self_buff_taken_flat_down"}]}
+{"key":"emblem:300177","name":"熔石","tips":"对手烧伤时火系技能暴击率增加5%","effects":[{"effect":"em_oppo_has_buff_skill_type_crit_rate_add","args":{"N":"5","X":"buff:01001","Y":"petType:4"}}]}
+{"key":"emblem:300178","name":"地芒","tips":"对手具有弱化时自身非必杀技能减少5点怒气消耗","effects":[{"effect":"em_non_ultimate_oppo_has_debuff_anger_sub","args":{"N":"5"}}]}
+{"key":"emblem:300179","name":"蜕变","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300180","name":"蛇形","tips":"具有速度强化时命中率增加10%","effects":[{"effect":"em_self_spd_boost_acc_rate_add","args":{"N":"10"}}]}
+{"key":"emblem:300181","name":"雷电","tips":"使电系技能附加15点伤害","effects":[{"effect":"em_dmg_pet_type_dmg_dealt_attack_add","args":{"N":"15","X":"petType:8"}}]}
+{"key":"emblem:300182","name":"搏命","tips":"体力为1时恢复自身30点怒气","effects":[{"effect":"em_self_hp_become_self_anger_add","args":{"N":"30","A":"1"}},{"effect":"em_self_hp_become_self_anger_add_2","args":{"N":"30","A":"1"}}]}
+{"key":"emblem:300183","name":"泉水","tips":"具有泉水时伤害增加10%","effects":[{"effect":"em_self_has_buff_dmg_dealt_attack_addPct","args":{"N":"10","X":"buff:03473"}}]}
+{"key":"emblem:300185","name":"圣光卡里纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300186","name":"魔光阿紫纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300187","name":"清汤","tips":"具有清汤时被击败减少对手55点体力","effects":[{"effect":"em_self_has_buff_oppo_alive_oppo_hp_sub","args":{"N":"55","X":"buff:03478"}}]}
+{"key":"emblem:300188","name":"追迫","tips":"首发出场时获得追击","effects":[{"args":{"N":"buff:03491"},"effect":"emblem_game_start_attach_buff"}]}
+{"key":"emblem:300189","name":"星润","tips":"减少5点星润术的怒气消耗","effects":[{"args":{"N":"5","X":"skill:12375"},"effect":"emblem_skill_anger_sub"}]}
+{"key":"emblem:300190","name":"永续","tips":"使死神标记永续","effects":[{"effect":"em_oppo_event_buff_buff_perm","args":{"X":"buff:03511"}},{"effect":"em_oppo_event_buff_buff_perm_2","args":{"X":"buff:03511"}},{"effect":"em_oppo_event_buff_immune_buff","args":{"X":"buff:03511"}}]}
+{"key":"emblem:300191","name":"绝袭","tips":"对手具有强化时自身造成伤害增加15% 纹章无法安装 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300192","name":"飓风","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300193","name":"恨的","tips":"使自身获得恨的执念","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03536"}}]}
+{"key":"emblem:300194","name":"极光","tips":"使特性效果翻倍","effects":[{"args":{"attr":"hp","op":"add","phase":"before","target":"self"},"code":"if (self.vars.f1194Healing == 1) {\n  changeAttr(mul, 2);\n}","hook":"onStateChange"}]}
+{"key":"emblem:300195","name":"棱镜","tips":"使月棱镜使自身获得月光女神","effects":[{"args":{"N":"buff:03560","X":"skill:12561"},"effect":"emblem_skill_any_attach_buff"}]}
+{"key":"emblem:300196","name":"再生","tips":"使自截再生不会弱化自身物攻","effects":[{"args":{"target":"self"},"code":"if (actionEvent.skillId == skill:12605) {\n  self.vars.s12605NoAtk = 1;\n} else {\n  self.vars.s12605NoAtk = 0;\n}","hook":"onMoveStart"},{"args":{"target":"self"},"code":"if (self.vars.s12605NoAtk == 1) {\n  self.vars.s12605NoAtk = 0;\n}","hook":"onMoveEnd"}]}
+{"key":"emblem:300197","name":"沙影","tips":"使用沙漠系技能获得5点沙暴","effects":[{"effect":"em_move_start_skill_type_self_buff_val_cap","args":{"N":"buff:03565","M":"5","A":"100","X":"petType:16"}}]}
+{"key":"emblem:300199","name":"通冥","tips":"被击败时使对手获得黛丽之影","effects":[{"effect":"em_self_dead_oppo_attach_buff","args":{"N":"buff:03651"}}]}
+{"key":"emblem:300200","name":"溺水","tips":"战败后使对手溺水","effects":[{"effect":"em_self_dead_oppo_attach_buff","args":{"N":"buff:01000"}}]}
+{"key":"emblem:300201","name":"逆怒","tips":"怒气＜30时受到伤害减少15%","effects":[{"effect":"em_self_anger_cmp_dmg_taken_attack_subPct","args":{"N":"15","A":"30"}}]}
+{"key":"emblem:300202","name":"蛾刺","tips":"附加自身特攻值1/12的伤害 纹章无法安装 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300203","name":"反击","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300204","name":"象牙","tips":"速度强化＞1级时免疫速度弱化","effects":[{"effect":"em_self_spd_ge_immune_spd_debuff","args":{"A":"1"}}]}
+{"key":"emblem:300205","name":"美味","tips":"使甜心粽 咸心粽效果提升5%","effects":[{"effect":"em_dmg_pet_type_self_has_buff_dmg_dealt_attack_addPct","args":{"N":"5","X":"petType:2","Y":"buff:03613"}},{"effect":"em_self_has_buff_heal_addPct","args":{"N":"5","X":"buff:03614"}}]}
+{"key":"emblem:300206","name":"暗力","tips":"使用暗影系技能获得5点煞影","effects":[{"effect":"em_any_skill_type_self_buff_val_cap","args":{"N":"buff:03612","M":"5","A":"100","X":"petType:13"}}]}
+{"key":"emblem:300207","name":"点燃","tips":"使灼日风暴使对手燃烧","effects":[{"effect":"em_skill_eq_oppo_attach_buff","args":{"N":"buff:01013","X":"skill:12823"}}]}
+{"key":"emblem:300208","name":"冥煞","tips":"被击败时使对手获得赫本之灵","effects":[{"effect":"em_self_dead_oppo_attach_buff_2","args":{"N":"buff:03650"}}]}
+{"key":"emblem:300209","name":"星斑","tips":"使星耀来袭持续到战斗结束","effects":[{"effect":"em_event_buff_buff_perm","args":{"X":"buff:03634"}},{"effect":"em_event_buff_buff_perm_2","args":{"X":"buff:03634"}}]}
+{"key":"emblem:300211","name":"血袭","tips":"造成伤害＜100点时恢复自身30点体力","effects":[{"effect":"em_dmg_cmp_self_hp_add","args":{"N":"30","A":"100"}}]}
+{"key":"emblem:300212","name":"冥变","tips":"暴走变身后恢复自身最大体力的1/3 对神迹撒旦无效","effects":[{"effect":"emblem_transform_heal_ratio","args":{"N":"3","A":"497"}}]}
+{"key":"emblem:300214","name":"飞叶","tips":"晴天时攻击技能附加25点固伤","effects":[{"effect":"em_weather_eq_atk_skill_oppo_fixed_hurt","args":{"N":"25","X":"weather:20001"}}]}
+{"key":"emblem:300215","name":"印痕","tips":"使约瑟印记效果增加50%","effects":[{"args":{},"code":"self.vars.emblem300215 = 50;","hook":"onGameStart"},{"args":{"reason":"any","target":"self","when":"in"},"code":"self.vars.emblem300215 = 50;","hook":"onPetChange"}]}
+{"key":"emblem:300217","name":"魔幻","tips":"造成伤害＞100则使自身获得魔幻 Buff无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300218","name":"雷切纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300219","name":"神赐","tips":"使特性几率翻倍 恢复量提高40点","effects":[{"args":{},"code":"self.vars.emblem300219RateMul = 2;\nself.vars.emblem300219HpAdd = 40;","hook":"onGameStart"},{"args":{"reason":"any","target":"self","when":"in"},"code":"self.vars.emblem300219RateMul = 2;\nself.vars.emblem300219HpAdd = 40;","hook":"onPetChange"}]}
+{"key":"emblem:300220","name":"火药","tips":"火系技能使对手燃烧","effects":[{"effect":"em_skill_type_oppo_attach_buff","args":{"N":"buff:01013","X":"petType:4"}}]}
+{"key":"emblem:300221","name":"血维","tips":"恢复维度技能维度数4倍的体力","effects":[{"args":{"target":"self","when":"hit"},"code":"let dim = 0;\nif (currentAction.id == skill:13067) { dim = 1; }\nif (currentAction.id == skill:13062) { dim = 2; }\nif (currentAction.id == skill:13063) { dim = 3; }\nif (currentAction.id == skill:13064) { dim = 4; }\nif (currentAction.id == skill:13065) { dim = 6; }\nif (currentAction.id == skill:13066) { dim = 9; }\nif (dim > 0) {\n  self.changeState(hp, add, dim * 4);\n}","hook":"onSkillDefault"}]}
+{"key":"emblem:300222","name":"怒战","tips":"免疫返璞归真的副作用","effects":[{"effect":"em_state_se_skill_eq_immune_debuff","args":{"X":"skill:13056"}}]}
+{"key":"emblem:300223","name":"璨星","tips":"使自身获得星体领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03692"}}]}
+{"key":"emblem:300224","name":"幽灵","tips":"换场时恢复10点怒气","effects":[{"effect":"emblem_switch_in_anger","args":{"N":"10"}}]}
+{"key":"emblem:300225","name":"爆瀑","tips":"每回合使自身获得1层爆瀑","effects":[{"effect":"em_round_end_self_buff_cnt_val_cap","args":{"N":"buff:03689","M":"1","A":"20","B":"120"}}]}
+{"key":"emblem:300226","name":"棒骨","tips":"使棒骨的反弹伤害翻倍","effects":[{"args":{"channel":"reflect","direction":"dealt","stage":"calculate","target":"self"},"code":"if (self.vars.b04033Reflect == 1) {\n  changeAttr(addPct, 100);\n}","hook":"onDamageAttr"}]}
+{"key":"emblem:300227","name":"刺杀","tips":"受到属性技能命中时获得20点物攻提升 最多5次","effects":[{"args":{"target":"oppo","when":"hit"},"code":"if (currentAction.category == skillCategory:4 && self.hp > 0 && self.vars.e300227Count < 5) {\n  self.vars.e300227Count = self.vars.e300227Count + 1;\n  let curVal = self.buff(buff:03645).value;\n  self.attachBuff(buff:03645, value = curVal + 20, valueOp = set);\n}","hook":"onSkillDefault"}]}
+{"key":"emblem:300228","name":"狂风","tips":"抵挡暴击伤害","effects":[{"effect":"em_crit_dmg_nullify_any","args":{}}]}
+{"key":"emblem:300229","name":"雨露","tips":"使用求雨使自身获得蓄水","effects":[{"args":{"N":"buff:03706","X":"skill:13208"},"effect":"emblem_skill_any_attach_buff"}]}
+{"key":"emblem:300230","name":"怒角","tips":"怒气＞50时暴击率增加25%","effects":[{"effect":"em_self_anger_cmp_crit_rate_add","args":{"N":"25","A":"50"}}]}
+{"key":"emblem:300231","name":"暴雨","tips":"水系技能使自身获得狂暴本性","effects":[{"effect":"em_skill_type_self_attach_buff_2","args":{"N":"buff:03712","X":"petType:3"}}]}
+{"key":"emblem:300232","name":"焰爪纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300233","name":"炎帝纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300234","name":"聚电","tips":"使闪电印记持续到战斗结束","effects":[{"effect":"em_event_buff_buff_perm_3","args":{"X":"buff:03717"}},{"effect":"em_event_buff_buff_perm_4","args":{"X":"buff:03717"}}]}
+{"key":"emblem:300235","name":"特盾","tips":"稻草＜5根时受到特攻伤害减少20%","effects":[{"effect":"em_self_buff_count_l_cat_2_dmg_taken_attack_subPct","args":{"N":"20","A":"5","X":"buff:03716"}}]}
+{"key":"emblem:300236","name":"怒影","tips":"暗影系技能10%不消耗怒气","effects":[{"effect":"em_chance_skill_type_lazy_anger_free","args":{"R":"10","X":"petType:13"}}]}
+{"key":"emblem:300237","name":"王之火魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300238","name":"王之水魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300239","name":"王之草魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300240","name":"约瑟纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300241","name":"朋友","tips":"强化下只上场精灵毛怪特防1级 最多2级","effects":[{"args":{"reason":"any","target":"self","when":"out"},"code":"if (eventPetChange.next != null && config.monster(eventPetChange.next.monsterId).numbersId == 242 && self.vars.friendBoost < 2) {\n  self.vars.friendBoost = self.vars.friendBoost + 1;\n  eventPetChange.next.changeState(spf, add, 1);\n}","hook":"onPetChange"}]}
+{"key":"emblem:300242","name":"伙伴","tips":"强化下只上场精灵大眼仔物防1级 最多2级","effects":[{"args":{"reason":"any","target":"self","when":"out"},"code":"if (eventPetChange.next != null && config.monster(eventPetChange.next.monsterId).numbersId == 241 && self.vars.partnerBoost < 2) {\n  self.vars.partnerBoost = self.vars.partnerBoost + 1;\n  eventPetChange.next.changeState(def, add, 1);\n}","hook":"onPetChange"}]}
+{"key":"emblem:300243","name":"对抗","tips":"每回合恢复自身个体值1/2的怒气","effects":[{"effect":"em_self_total_iv_ratio_round_self_anger_add","args":{"A":"1","B":"2"}}]}
+{"key":"emblem:300244","name":"王之冰魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300245","name":"增效","tips":"非首次使用魔法书无视Miss随机强化自身能力1级","effects":[{"effect":"em_any_non_first_skill_rand_self_stat_up","args":{"N":"1","X":"skill:13407"}}]}
+{"key":"emblem:300246","name":"王之空魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300247","name":"命运","tips":"硬币为反面时受到致死打击则50%保留85点体力","effects":[{"effect":"em_self_has_buff_chance_lethal_keep_hp","args":{"N":"85","R":"50","X":"buff:03743"}}]}
+{"key":"emblem:300248","name":"搏击","tips":"使自身获得刺拳","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03744"}}]}
+{"key":"emblem:300249","name":"魔赐","tips":"使特性效果翻倍","effects":[{"args":{},"code":"self.vars.doubleFeature1249 = 1;","hook":"onGameStart"},{"args":{"reason":"any","target":"self","when":"in"},"code":"self.vars.doubleFeature1249 = 1;","hook":"onPetChange"}]}
+{"key":"emblem:300250","name":"石心","tips":"具有强化时受到伤害降低5%","effects":[{"effect":"em_self_has_boost_dmg_taken_attack_subPct","args":{"N":"5"}}]}
+{"key":"emblem:300252","name":"灵焰","tips":"攻击技能10%使对手烧伤","effects":[{"effect":"em_atk_skill_chance_oppo_attach_buff","args":{"N":"buff:01001","R":"10"}}]}
+{"key":"emblem:300253","name":"咀嚼","tips":"使特性效果翻倍","effects":[{"effect":"em_self_feature_enabled_heal_addPct","args":{"N":"10"}}]}
+{"key":"emblem:300254","name":"王之风魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300255","name":"初影","tips":"替身20%不消耗","effects":[{"effect":"em_chance_event_buff_lazy_buff_no_consume","args":{"R":"20","X":"buff:03764"}}]}
+{"key":"emblem:300256","name":"绝影","tips":"替身25%不消耗","effects":[{"effect":"em_chance_event_buff_lazy_buff_no_consume","args":{"R":"25","X":"buff:03764"}}]}
+{"key":"emblem:300257","name":"斩灵","tips":"造成伤害＜100恢复自身15点体力","effects":[{"effect":"em_dmg_cmp_self_hp_add","args":{"N":"15","A":"100"}}]}
+{"key":"emblem:300258","name":"涟漪","tips":"对手溺水时30%使对手强力流血","effects":[{"effect":"em_oppo_buff_start_event_buff_chance_oppo_attach_buff","args":{"N":"buff:03351","X":"buff:01000","R":"30"}}]}
+{"key":"emblem:300261","name":"百魁","tips":"受到暴击后使自身获得鬼甲","effects":[{"effect":"em_crit_self_attach_buff","args":{"N":"buff:03796"}}]}
+{"key":"emblem:300264","name":"风姬","tips":"受到暴击50%使环境变为飓风","effects":[{"effect":"em_taken_crit_chance_set_weather","args":{"N":"weather:20008","R":"50"}}]}
+{"key":"emblem:300273","name":"烈爆","tips":"使特性效果增加50%","effects":[{"args":{},"code":"self.vars.emblem300273 = 50;","hook":"onGameStart"},{"args":{"reason":"any","target":"self","when":"in"},"code":"self.vars.emblem300273 = 50;","hook":"onPetChange"},{"args":{},"code":"self.vars.emblem300273 = 50;","hook":"onRoundStart"}]}
+{"key":"emblem:300274","name":"王之虫魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300276","name":"血洗","tips":"击败对手时清除自身不良","effects":[{"effect":"em_oppo_oppo_dead_clear_self_negative","args":{}}]}
+{"key":"emblem:300277","name":"食魄","tips":"击败对手时恢复对手体重值的体力","effects":[{"effect":"em_oppo_oppo_dead_oppo_weight_self_hp_add","args":{}}]}
+{"key":"emblem:300281","name":"王之超魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300282","name":"王之龙魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300283","name":"王之电魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300284","name":"王之特魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300286","name":"爆能","tips":"使充能65%使对手失去75点体力","effects":[{"effect":"em_skill_eq_chance_oppo_fixed_hurt","args":{"N":"75","X":"skill:13654","R":"65"}}]}
+{"key":"emblem:300287","name":"水能","tips":"使蓄能65%恢复自身75点体力","effects":[{"effect":"em_skill_eq_chance_self_hp_add","args":{"N":"75","X":"skill:13768","R":"65"}}]}
+{"key":"emblem:300288","name":"冥焰","tips":"使赤焰35%弱化对手特防1级","effects":[{"effect":"em_se_skill_eq_chance_oppo_spf_down","args":{"N":"1","X":"skill:13970","R":"35"}}]}
+{"key":"emblem:300289","name":"绿芒","tips":"使草系技能造成伤害提高20点","effects":[{"effect":"em_dmg_pet_type_dmg_dealt_attack_add","args":{"N":"20","X":"petType:2"}}]}
+{"key":"emblem:300290","name":"擎天","tips":"闪避时恢复15点怒气","effects":[{"effect":"em_oppo_miss_self_anger_add","args":{"N":"15"}}]}
+{"key":"emblem:300291","name":"战狂","tips":"暴击率增加15%","effects":[{"effect":"em_crit_rate_add","args":{"N":"15"}}]}
+{"key":"emblem:300292","name":"光耀","tips":"晴天时恢复35点体力","effects":[{"effect":"em_weather_eq_round_self_hp_add","args":{"N":"35","X":"weather:20001"}}]}
+{"key":"emblem:300293","name":"虎沙","tips":"沙尘暴时恢复造成伤害1/8的体力","effects":[{"effect":"em_weather_eq_dmg_ratio_self_hp_add","args":{"X":"weather:20005","A":"1","B":"8"}}]}
+{"key":"emblem:300294","name":"影丸","tips":"体力＜1/2时攻击技能增加10点威力","effects":[{"effect":"em_self_hp_lt_ratio_atk_skill_power_add","args":{"N":"10","A":"1","B":"2"}}]}
+{"key":"emblem:300295","name":"岩崛","tips":"地震时失去体力翻倍 恢复量翻倍","effects":[{"effect":"em_weather_eq_hp_loss_addPct","args":{"N":"100","X":"weather:20006"}},{"effect":"em_weather_eq_heal_addPct","args":{"N":"100","X":"weather:20006"}}]}
+{"key":"emblem:300296","name":"雪盾","tips":"冰冻时受到伤害减少10%","effects":[{"effect":"em_self_has_buff_dmg_taken_attack_subPct","args":{"N":"10","X":"buff:00009"}}]}
+{"key":"emblem:300297","name":"全武","tips":"使自身获得全副武装 受到伤害15%获得全副武装","effects":[{"args":{"N":"buff:11308"},"effect":"emblem_game_start_attach_buff"},{"effect":"em_chance_self_attach_buff","args":{"N":"buff:11308","R":"15"}}]}
+{"key":"emblem:300301","name":"平息","tips":"必杀技10%不消耗怒气","effects":[{"effect":"em_chance_cat_80_lazy_anger_free","args":{"R":"10"}}]}
+{"key":"emblem:300303","name":"血暴","tips":"具有狂兽暴走时恢复30点体力","effects":[{"effect":"em_self_has_buff_round_self_hp_add","args":{"N":"30","X":"buff:03799"}}]}
+{"key":"emblem:300304","name":"疾降","tips":"属性技能恢复自身20点体力 满资质时恢复35点","effects":[{"effect":"em_cat_4_branch_self_iv_ge_self_hp_add","args":{"A":"20","B":"120","C":"35"}}]}
+{"key":"emblem:300305","name":"武甲","tips":"具有武装反击时恢复10点体力","effects":[{"effect":"em_self_has_buff_round_self_hp_add_2","args":{"N":"10","X":"buff:03810"}}]}
+{"key":"emblem:300306","name":"闪灵","tips":"具有闪灵护体时恢复15点体力","effects":[{"effect":"em_self_has_buff_round_self_hp_add_2","args":{"N":"15","X":"buff:03808"}}]}
+{"key":"emblem:300309","name":"王之岩魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300310","name":"圣经","tips":"属性技能恢复自身20点体力 满资质时恢复35点","effects":[{"effect":"em_cat_4_branch_self_iv_ge_self_hp_add","args":{"A":"20","B":"720","C":"35"}}]}
+{"key":"emblem:300312","name":"解灵","tips":"使灵魂分解回合数+2","effects":[{"args":{"N":"2","X":"buff:03811"},"effect":"emblem_oppo_buff_round_add"}]}
+{"key":"emblem:300313","name":"天霸","tips":"使用天霸横空裂恢复50点体力","effects":[{"effect":"em_any_skill_eq_self_hp_add","args":{"N":"50","X":"skill:13878"}}]}
+{"key":"emblem:300314","name":"圣速","tips":"体力＜60时神风长刺先制+2","effects":[{"effect":"em_skill_eq_self_hp_cmp_val_priority_add","args":{"N":"2","X":"skill:13889","A":"60"}}]}
+{"key":"emblem:300315","name":"王之沙魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300318","name":"王之斗魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300319","name":"王之光魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300320","name":"王之暗魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300321","name":"王之神魄纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300322","name":"号角","tips":"攻击技能10%使自身获得战争号角","effects":[{"effect":"em_any_atk_skill_chance_self_attach_buff","args":{"N":"buff:03815","R":"10"}}]}
+{"key":"emblem:300323","name":"九龙","tips":"威力＜90点的攻击技能5%连击9次","effects":[{"effect":"em_atk_power_lt_chance_combo_nlt","args":{"N":"9","A":"90","R":"5"}}]}
+{"key":"emblem:300324","name":"粟子","tips":"具有粟子时恢复40点体力","effects":[{"effect":"em_self_has_buff_round_self_hp_add_3","args":{"N":"40","X":"buff:03829"}}]}
+{"key":"emblem:300325","name":"幕影","tips":"暴击时弱化对手速度1级","effects":[{"effect":"em_crit_oppo_alive_oppo_spd_down","args":{"N":"1"}}]}
+{"key":"emblem:300330","name":"柠檬","tips":"柠檬技能恢复5点怒气","effects":[{"effect":"em_any_any_4_skill_self_anger_add","args":{"N":"5","X":"skill:14009","Y":"skill:14010","Z":"skill:14011","W":"skill:14012"}}]}
+{"key":"emblem:300332","name":"弹丸","tips":"没有灵丸时恢复5点怒气","effects":[{"effect":"em_self_no_buff_round_self_anger_add","args":{"N":"5","X":"buff:03840"}}]}
+{"key":"emblem:300333","name":"爆杀","tips":"具有超杀时暴击率增加15%","effects":[{"args":{"N":"15","X":"buff:03842"},"effect":"emblem_self_buff_crit_up"}]}
+{"key":"emblem:300335","name":"核心","tips":"体力＜150点时使光能迅影先制+2且暴击率增加75%","effects":[{"effect":"em_self_hp_cmp_val_skill_eq_priority_add","args":{"N":"2","A":"150","X":"skill:14095"}},{"effect":"em_self_hp_cmp_val_skill_eq_crit_rate_add","args":{"N":"75","A":"150","X":"skill:14095"}}]}
+{"key":"emblem:300336","name":"千金","tips":"增加千金裂变20点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"20","X":"skill:14112"}}]}
+{"key":"emblem:300337","name":"祈雨","tips":"水系技能30%使环境变为雨天","effects":[{"effect":"em_skill_type_chance_set_weather","args":{"N":"weather:20002","X":"petType:3","R":"30"}}]}
+{"key":"emblem:300338","name":"导弹","tips":"具有萨伦军火时攻击技能15%不消耗怒气","effects":[{"effect":"em_chance_self_has_buff_atk_skill_lazy_anger_free","args":{"R":"15","X":"buff:03852"}}]}
+{"key":"emblem:300339","name":"水逆","tips":"暴击率增加15%","effects":[{"effect":"em_crit_rate_add","args":{"N":"15"}}]}
+{"key":"emblem:300340","name":"雷煞","tips":"使雷煞觉醒回合数+1","effects":[{"args":{"N":"1","X":"buff:11510"},"effect":"emblem_self_buff_round_add"}]}
+{"key":"emblem:300341","name":"武装","tips":"使木马武装持续到战斗结束","effects":[{"effect":"em_event_buff_buff_perm_3","args":{"X":"buff:04053"}},{"effect":"em_event_buff_buff_perm_4","args":{"X":"buff:04053"}}]}
+{"key":"emblem:300345","name":"光速","tips":"使光速的暴击率增加10%","effects":[{"effect":"em_first_act_self_has_buff_crit_rate_add","args":{"N":"10","X":"buff:03867"}}]}
+{"key":"emblem:300346","name":"逆雷","tips":"自身强化＞3级时恢复5点怒气","effects":[{"effect":"em_self_any_boost_gt_round_self_anger_add","args":{"N":"5","A":"3"}}]}
+{"key":"emblem:300349","name":"战神","tips":"怒气＞30点的技能10%不消耗怒气","effects":[{"effect":"em_anger_cost_gt_chance_lazy_anger_gt_free","args":{"A":"30","R":"10"}}]}
+{"key":"emblem:300350","name":"武魄","tips":"技能附带暴击率翻倍","effects":[{"effect":"em_atk_skill_crit_rate_addPct","args":{"N":"100"}}]}
+{"key":"emblem:300351","name":"千魂","tips":"增加黑色冥角20点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"20","X":"skill:14229"}}]}
+{"key":"emblem:300352","name":"冰火","tips":"使冰域剑和燃烧剑的概率加10%","effects":[{"effect":"em_se_skill_eq_oppo_no_buff_chance_oppo_attach_buff","args":{"N":"buff:01002","X":"skill:14312","Y":"buff:01002","R":"10"}},{"effect":"em_se_skill_eq_oppo_no_buff_chance_oppo_attach_buff","args":{"N":"buff:01001","X":"skill:14315","Y":"buff:01001","R":"10"}}]}
+{"key":"emblem:300353","name":"放火","tips":"使释放火药持续到战斗结束","effects":[{"effect":"em_event_buff_buff_perm_3","args":{"X":"buff:03870"}}]}
+{"key":"emblem:300354","name":"绽放","tips":"受到攻击恢复5点怒气","effects":[{"effect":"em_self_anger_add","args":{"N":"5"}}]}
+{"key":"emblem:300355","name":"王者","tips":"使逆世星阵不会重复获得","effects":[{"effect":"emblem_marker_only","args":{}}]}
+{"key":"emblem:300358","name":"圣甲","tips":"反弹暴击伤害","effects":[{"effect":"em_crit_dmg_exact_oppo_reflect_hurt","args":{}}]}
+{"key":"emblem:300359","name":"憎恶","tips":"受到攻击恢复5点怒气","effects":[{"effect":"em_self_anger_add","args":{"N":"5"}}]}
+{"key":"emblem:300360","name":"炎煞","tips":"<![CDATA[攻击技能使对手烧伤]]>","effects":[{"effect":"em_atk_skill_oppo_attach_buff","args":{"N":"buff:01001"}}]}
+{"key":"emblem:300362","name":"地煞","tips":"地面系技能10%不消耗怒气","effects":[{"effect":"em_chance_skill_type_lazy_anger_free","args":{"R":"10","X":"petType:9"}}]}
+{"key":"emblem:300363","name":"武煞","tips":"去除暴戾之气的命中下降效果 纹章具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300364","name":"仙子","tips":"对手无强化时攻击技能恢复自身30点体力","effects":[{"effect":"em_atk_skill_oppo_no_boost_self_hp_add","args":{"N":"30"}}]}
+{"key":"emblem:300365","name":"龙血","tips":"龙系技能恢复自身造成伤害10%的体力","effects":[{"args":{"N":"10","X":"petType:15"},"effect":"emblem_type_lifesteal"}]}
+{"key":"emblem:300366","name":"雪崩","tips":"对手具有速度弱化时10%使对手冻伤","effects":[{"effect":"em_atk_skill_oppo_spd_debuff_chance_oppo_attach_buff","args":{"N":"buff:01002","R":"10"}}]}
+{"key":"emblem:300367","name":"血命","tips":"战败时使对手失去120点体力","effects":[{"effect":"em_self_dead_oppo_alive_oppo_hp_sub","args":{"N":"120"}}]}
+{"key":"emblem:300368","name":"暗煞","tips":"暴击时弱化对手特防1级","effects":[{"effect":"em_crit_oppo_alive_oppo_spf_down","args":{"N":"1"}}]}
+{"key":"emblem:300369","name":"超煞","tips":"怒气＞30点的技能10%不消耗怒气","effects":[{"effect":"em_anger_cost_gt_chance_lazy_anger_gt_free","args":{"A":"30","R":"10"}}]}
+{"key":"emblem:300370","name":"冰球","tips":"对手具有强化时10%使对手冻伤","effects":[{"effect":"em_atk_skill_oppo_alive_oppo_has_boost_oppo_attach_buff","args":{"N":"buff:01002","R":"10"}}]}
+{"key":"emblem:300371","name":"光环","tips":"受到伤害减半 跟反弹流用法存在冲突 谨慎购买","effects":[{"effect":"em_dmg_taken_attack_subPct","args":{"N":"50"}}]}
+{"key":"emblem:300372","name":"殃及","tips":"战败时10%使对手失去500点体力","effects":[{"effect":"em_oppo_alive_chance_oppo_hp_sub","args":{"N":"500","R":"10"}}]}
+{"key":"emblem:300373","name":"雪战","tips":"属性技能15%弱化对手物攻1级","effects":[{"effect":"em_se_cat_4_chance_oppo_atk_down","args":{"N":"1","R":"15"}}]}
+{"key":"emblem:300374","name":"圣冥","tips":"被击败时强化下只精灵双攻双防1级 若是撒旦则额外回满怒气","effects":[{"effect":"em_r22_faint_next_both_atk_def_up","args":{"N":"1"}},{"effect":"em_r22_faint_next_numid_anger_set","args":{"N":"100","A":"375"}}]}
+{"key":"emblem:300376","name":"智能","tips":"受到克制伤害减少20%","effects":[{"effect":"em_type_adv_dmg_taken_attack_subPct","args":{"N":"20"}}]}
+{"key":"emblem:300377","name":"智慧","tips":"使命悬一线先制+1 受到致死打击保留1点体力 最多4次","effects":[{"args":{"N":"1","X":"skill:14672"},"effect":"emblem_skill_priority_up"},{"effect":"em_lethal_keep_hp_max_times","args":{"N":"1","A":"4"}}]}
+{"key":"emblem:300378","name":"星迷","tips":"使我方精灵受到伤害减少10%","effects":[{"effect":"em_dmg_taken_attack_subPct_2","args":{"N":"10"}}]}
+{"key":"emblem:300379","name":"沙盒","tips":"使极细沙流回合数+1","effects":[{"args":{"N":"1","X":"buff:03923"},"effect":"emblem_self_buff_round_add"}]}
+{"key":"emblem:300380","name":"风墙","tips":"造成伤害＞150点时使自身获得风墙","effects":[{"effect":"em_dmg_cmp_self_attach_buff_value_valueOp_set","args":{"N":"buff:04059","M":"100","A":"150"}}]}
+{"key":"emblem:300382","name":"百暗","tips":"对手慢性毒药＞3层时恢复自身造成伤害25%的体力","effects":[{"effect":"em_oppo_buff_count_g_dmg_ratio_self_hp_add","args":{"A":"3","X":"buff:01008","B":"25","C":"100"}}]}
+{"key":"emblem:300383","name":"致伤","tips":"增加利爪卸怒75%暴击率","effects":[{"args":{"N":"75","X":"skill:14754"},"effect":"emblem_skill_crit_up"}]}
+{"key":"emblem:300384","name":"炎能","tips":"所有技能必中 怒气＞50点时造成伤害增加20%","effects":[{"effect":"em_sure_hit","args":{}},{"effect":"em_self_anger_cmp_dmg_dealt_attack_addPct","args":{"N":"20","A":"50"}}]}
+{"key":"emblem:300386","name":"星落","tips":"使自身获得星落领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03929"}}]}
+{"key":"emblem:300387","name":"希望","tips":"攻击技能30%不消耗怒气","effects":[{"effect":"em_chance_atk_skill_lazy_anger_free","args":{"R":"30"}}]}
+{"key":"emblem:300388","name":"酸甜","tips":"闪避率提高20%","effects":[{"effect":"em_eva_add","args":{"N":"20"}}]}
+{"key":"emblem:300389","name":"非命","tips":"免疫暴击判定","effects":[{"effect":"em_oppo_no_crit","args":{}}]}
+{"key":"emblem:300390","name":"电萝","tips":"双防值提升10% 对手麻痹时恢复自身20点体力","effects":[{"effect":"em_stat_def_addPct","args":{"N":"10"}},{"effect":"em_stat_spf_addPct","args":{"N":"10"}},{"effect":"em_oppo_has_buff_round_self_hp_add","args":{"N":"20","X":"buff:00004"}}]}
+{"key":"emblem:300391","name":"克神","tips":"攻击雷伊 盖亚 卡修斯 布莱克 缪斯时伤害增加20%","effects":[{"effect":"em_oppo_numbers_id_any_6_dmg_dealt_attack_addPct","args":{"N":"20","A":"38","B":"222","C":"427","D":"236","E":"325","F":"349"}}]}
+{"key":"emblem:300392","name":"转换","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300393","name":"诸神","tips":"自身强化＜3项时受到伤害降低25%","effects":[{"effect":"em_self_boost_items_lt_dmg_taken_attack_subPct","args":{"N":"25","A":"3"}}]}
+{"key":"emblem:300394","name":"必杀","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300395","name":"吸血鬼","tips":"使自身获得嗜血","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:03963"}}]}
+{"key":"emblem:300396","name":"强雷","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300397","name":"镰刃","tips":"使镰之刃增加5%暴击率","effects":[{"args":{"N":"5","X":"buff:03967"},"effect":"emblem_self_buff_crit_up"}]}
+{"key":"emblem:300398","name":"奇异猫","tips":"出场时自带2发奇异子弹","effects":[{"effect":"em_game_start_self_buff_lt_cnt_self_attach_buff_count_countOp_set","args":{"N":"buff:03960","M":"2","A":"2","X":"buff:03960"}},{"effect":"em_pet_in_self_buff_lt_cnt_self_attach_buff_count_countOp_set","args":{"N":"buff:03960","M":"2","A":"2","X":"buff:03960"}}]}
+{"key":"emblem:300399","name":"暗环","tips":"体力＜1/5时受到伤害恢复50点怒气","effects":[{"effect":"em_self_hp_lt_ratio_self_anger_add","args":{"N":"50","A":"1","B":"5"}}]}
+{"key":"emblem:300400","name":"灵翼","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300401","name":"冥诀","tips":"闪避率 暴击率增加10% 速度值增加300点","effects":[{"effect":"em_eva_add","args":{"N":"10"}},{"effect":"em_crit_rate_add","args":{"N":"10"}},{"effect":"em_stat_spd_add","args":{"N":"300"}}]}
+{"key":"emblem:300403","name":"萤光","tips":"受到攻击后使对手失去15点体力","effects":[{"effect":"em_oppo_alive_oppo_fixed_hurt","args":{"N":"15"}}]}
+{"key":"emblem:300404","name":"魔道","tips":"使魔道之念持续到战斗结束","effects":[{"effect":"em_oppo_event_buff_buff_perm","args":{"X":"buff:03977"}},{"effect":"em_oppo_event_buff_buff_perm_2","args":{"X":"buff:03977"}}]}
+{"key":"emblem:300405","name":"暗魔","tips":"上场时若受到特攻则强化自身特防1级","effects":[{"effect":"em_enter_round_taken_cat2_self_spf_up","args":{"N":"1"}}]}
+{"key":"emblem:300406","name":"蕉籽","tips":"出战或登场时使环境变为晴天","effects":[{"effect":"em_game_start_set_weather","args":{"N":"weather:20001"}},{"effect":"em_pet_in_set_weather","args":{"N":"weather:20001"}}]}
+{"key":"emblem:300407","name":"葡萄","tips":"自身获得不良 弱化时强化自身速度1级","effects":[{"effect":"em_buff_start_neg_buff_self_spd_up","args":{"N":"1"}},{"effect":"em_self_spd_up","args":{"N":"1"}}]}
+{"key":"emblem:300408","name":"汽爆","tips":"使大爆炸暴击率增加25%","effects":[{"args":{"N":"25","X":"skill:15157"},"effect":"emblem_skill_crit_up"}]}
+{"key":"emblem:300409","name":"强石","tips":"造成伤害＞100点时20%强化自身物攻1级","effects":[{"effect":"em_dmg_cmp_chance_self_atk_up","args":{"N":"1","A":"100","R":"20"}}]}
+{"key":"emblem:300410","name":"淘汰","tips":"使淘汰之刃斩杀线增加50点","effects":[{"args":{"target":"self"},"code":"if (actionEvent.skillId == skill:15125) {\n  self.vars.taotaiThresholdBonus = 50;\n}","hook":"onMoveStart"}]}
+{"key":"emblem:300412","name":"失控","tips":"免疫异常","effects":[{"effect":"em_abn_buff_immune_buff","args":{}}]}
+{"key":"emblem:300414","name":"树灵","tips":"受到伤害＞100点时20%使对手获得牵绊","effects":[{"effect":"em_dmg_taken_cmp_chance_oppo_attach_buff","args":{"N":"buff:11012","A":"100","R":"20"}}]}
+{"key":"emblem:300415","name":"天罪","tips":"使腐虫恢复量降低至1/3 纹章具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300416","name":"蛋锤","tips":"增加蛋锤技能15点威力","effects":[{"args":{"attr":"power","phase":"modify","target":"self"},"code":"if (eventSkill.id == skill:15269 || eventSkill.id == skill:15270 || eventSkill.id == skill:15275 || eventSkill.id == skill:15276 || eventSkill.id == skill:15277 || eventSkill.id == skill:15279 || eventSkill.id == skill:15280) {\n  changeAttr(add, 15);\n}","hook":"onSkillAttr"}]}
+{"key":"emblem:300417","name":"果王","tips":"被击败后使下只精灵获得3层铠武","effects":[{"args":{"reason":"faint","target":"self","when":"out"},"code":"const nextPet = eventPetChange.next;\nif (nextPet) {\n  nextPet.vars.kaiwu = min(nextPet.vars.kaiwu + 3, 5);\n  nextPet.vars.kaiwuFromEmblem = 1;\n}","hook":"onPetChange"},{"args":{"channel":"attack","direction":"taken","stage":"calculate","target":"selfTeam"},"code":"if (self.vars.kaiwuFromEmblem > 0 && self.vars.kaiwu > 0) {\n  changeAttr(subPct, lazy = (cur) => {\n    if (self.vars.kaiwu > 0) {\n      self.vars.kaiwu = self.vars.kaiwu - 1;\n      if (self.vars.kaiwu <= 0) {\n        self.vars.kaiwuFromEmblem = 0;\n      }\n      return { ok: true, value: 50 };\n    }\n    return { ok: false };\n  }, preview = (cur) => {\n    if (self.vars.kaiwu > 0) {\n      return { ok: true, value: 50 };\n    }\n    return { ok: false };\n  });\n}","hook":"onDamageAttr"},{"args":{"reason":"any","target":"selfTeam","when":"out"},"code":"const prevPet = eventPetChange.prev;\nif (prevPet && prevPet.vars.kaiwuFromEmblem > 0) {\n  prevPet.vars.kaiwu = 0;\n  prevPet.vars.kaiwuFromEmblem = 0;\n}","hook":"onPetChange"}]}
+{"key":"emblem:300418","name":"必杀","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300419","name":"飞速","tips":"受到伤害＞100点25%强化自身速度1级","effects":[{"effect":"em_dmg_taken_cmp_chance_self_spd_up","args":{"N":"1","A":"100","R":"25"}}]}
+{"key":"emblem:300420","name":"月剑","tips":"夜幕时暗影系伤害增加15%","effects":[{"effect":"em_dmg_pet_type_weather_eq_dmg_dealt_attack_addPct","args":{"N":"15","X":"petType:13","Y":"weather:20009"}}]}
+{"key":"emblem:300421","name":"魔防","tips":"受到暴击60%强化自身双防中的1级","effects":[{"effect":"em_crit_chance_rand_1of2_self_def_spf_add","args":{"N":"1","R":"60"}}]}
+{"key":"emblem:300422","name":"立足","tips":"逆天25%不瘫痪","effects":[{"effect":"em_skill_eq_chance_immune_buff","args":{"N":"buff:00003","X":"skill:15355","R":"25"}}]}
+{"key":"emblem:300423","name":"潜者","tips":"免疫烧伤 冻伤 干裂 中毒 凋零 疾病 烫伤","effects":[{"args":{"N":"buff:01001"},"effect":"emblem_immune_buff"},{"args":{"N":"buff:01002"},"effect":"emblem_immune_buff"},{"args":{"N":"buff:01014"},"effect":"emblem_immune_buff"},{"args":{"N":"buff:01003"},"effect":"emblem_immune_buff"},{"args":{"N":"buff:01009"},"effect":"emblem_immune_buff"},{"args":{"N":"buff:01010"},"effect":"emblem_immune_buff"},{"args":{"N":"buff:01011"},"effect":"emblem_immune_buff"}]}
+{"key":"emblem:300424","name":"母爱","tips":"死亡后上场精灵获得5层爱心印记","effects":[{"effect":"em_pet_out_next_pet_attach_buff_count_add","args":{"N":"buff:11035","M":"5"}}]}
+{"key":"emblem:300425","name":"逆时","tips":"先出手时超能系技能威力增加10%","effects":[{"effect":"em_skill_type_first_act_power_addPct","args":{"N":"10","X":"petType:11"}}]}
+{"key":"emblem:300426","name":"奴使","tips":"对手满体力时使奴役必中且连击1~3次","effects":[{"effect":"em_skill_eq_oppo_full_hp_sure_hit","args":{"X":"skill:15412"}},{"effect":"em_skill_eq_oppo_full_hp_combo_range_add","args":{"N":"1","M":"3","X":"skill:15412"}}]}
+{"key":"emblem:300427","name":"长虹","tips":"使长虹之势效果翻倍","effects":[{"args":{"N":"20","X":"buff:11048"},"effect":"emblem_self_buff_crit_up"}]}
+{"key":"emblem:300428","name":"怒尊","tips":"攻击技能命中时恢复10点怒气","effects":[{"effect":"em_atk_skill_self_anger_add","args":{"N":"10"}}]}
+{"key":"emblem:300429","name":"风瞳","tips":"使自身获得风瞳领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:11052"}}]}
+{"key":"emblem:300430","name":"虫蚀","tips":"使自身获得虫蚀领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:11371"}}]}
+{"key":"emblem:300431","name":"心志","tips":"使自身获得念力领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:11520"}}]}
+{"key":"emblem:300435","name":"圣怒","tips":"暴击时恢复10点怒气","effects":[{"effect":"em_crit_self_anger_add","args":{"N":"10"}}]}
+{"key":"emblem:300436","name":"吞九","tips":"体力＜1/9时强化自身双防2级","effects":[{"effect":"em_self_hp_cross_lt_ratio_self_both_def_up","args":{"N":"2","A":"1","B":"9"}}]}
+{"key":"emblem:300437","name":"胜姿","tips":"击败对手后恢复自身最大体力的1/4","effects":[{"effect":"em_oppo_oppo_dead_self_mhp_ratio_self_hp_add","args":{"A":"1","B":"4"}}]}
+{"key":"emblem:300438","name":"铜锣","tips":"每回合恢复自身最大体力的1/16 不超过200点","effects":[{"effect":"em_self_mhp_ratio_min1_cap_round_self_hp_add","args":{"A":"1","B":"16","C":"200"}}]}
+{"key":"emblem:300439","name":"粽神","tips":"死亡时弱化对手双攻1级","effects":[{"effect":"em_self_dead_oppo_both_atk_down","args":{"N":"1"}}]}
+{"key":"emblem:300440","name":"皇朝","tips":"使空域先制+1","effects":[{"args":{"N":"1","X":"skill:15586"},"effect":"emblem_skill_priority_up"}]}
+{"key":"emblem:300441","name":"惧怕","tips":"对手恐惧时恢复自身15点怒气","effects":[{"effect":"em_oppo_buff_start_event_buff_self_anger_add","args":{"N":"15","X":"buff:00010"}}]}
+{"key":"emblem:300442","name":"幻梦","tips":"使环境变为异空间","effects":[{"effect":"em_game_start_set_weather","args":{"N":"weather:20010"}},{"effect":"em_pet_in_set_weather","args":{"N":"weather:20010"}}]}
+{"key":"emblem:300443","name":"守魂","tips":"受到攻击10%强化自身双防中的1级","effects":[{"effect":"em_chance_rand_1of2_self_def_spf_add","args":{"N":"1","R":"10"}}]}
+{"key":"emblem:300444","name":"星王","tips":"属性技能15%强化自身能力1级","effects":[{"effect":"em_cat_4_chance_rand_self_stat_add","args":{"N":"1","R":"15"}}]}
+{"key":"emblem:300445","name":"守护","tips":"体力＜1/6时强化自身双防1级","effects":[{"effect":"em_self_hp_cross_lt_ratio_self_both_def_up_2","args":{"N":"1","A":"1","B":"6"}}]}
+{"key":"emblem:300446","name":"状元","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300448","name":"圣翼","tips":"使雷神觉醒回合数+1","effects":[{"args":{"N":"1","X":"buff:03213"},"effect":"emblem_self_buff_round_add"}]}
+{"key":"emblem:300449","name":"帝刃","tips":"使雷神觉醒回合数+1","effects":[{"args":{"N":"1","X":"buff:03213"},"effect":"emblem_self_buff_round_add"}]}
+{"key":"emblem:300450","name":"草帽","tips":"受到暴击伤害减半","effects":[{"effect":"em_crit_dmg_taken_attack_subPct","args":{"N":"50"}}]}
+{"key":"emblem:300451","name":"鬼彻","tips":"对手具有鬼斩时无视对手双防强化","effects":[{"effect":"em_oppo_has_buff_oppo_def_boost_ignore_stage_boost","args":{"X":"buff:11163"}},{"effect":"em_oppo_has_buff_oppo_spf_boost_ignore_stage_boost","args":{"X":"buff:11163"}}]}
+{"key":"emblem:300452","name":"青钢","tips":"攻击技能无视对手护盾","effects":[{"effect":"em_atk_skill_ignore_shield","args":{}}]}
+{"key":"emblem:300453","name":"邪念","tips":"受到攻击10%使自身获得邪念世界","effects":[{"effect":"em_oppo_atk_skill_chance_self_attach_buff","args":{"N":"buff:11167","R":"10"}}]}
+{"key":"emblem:300454","name":"龙驹","tips":"后出手时15%强化自身速度1级","effects":[{"effect":"em_any_last_act_chance_self_spd_up","args":{"N":"1","R":"15"}}]}
+{"key":"emblem:300455","name":"天棒","tips":"雷暴天时免疫弱化","effects":[{"effect":"em_weather_eq_immune_debuff","args":{"X":"weather:20007"}}]}
+{"key":"emblem:300456","name":"神驹","tips":"物攻无视对手护盾 后出手时15%强化自身速度1级","effects":[{"effect":"em_cat_1_ignore_shield","args":{}},{"effect":"em_any_last_act_chance_self_spd_up","args":{"N":"1","R":"15"}}]}
+{"key":"emblem:300457","name":"双剑","tips":"对手为雌性时连击技能暴击率增加25% 雄性时增加5点威力","effects":[{"effect":"em_oppo_sex_combo_gt_crit_rate_add","args":{"N":"25","X":"petSex:1","A":"1"}},{"effect":"em_oppo_sex_combo_gt_power_add","args":{"N":"5","X":"petSex:2","A":"1"}}]}
+{"key":"emblem:300458","name":"黑足","tips":"具有恶魔风脚时10%使对手烧伤","effects":[{"effect":"em_atk_skill_self_has_buff_chance_oppo_attach_buff","args":{"N":"buff:01001","X":"buff:11177","R":"10"}}]}
+{"key":"emblem:300459","name":"创世","tips":"受到攻击5%使自身获得创世领域","effects":[{"effect":"em_oppo_atk_skill_chance_self_attach_buff_2","args":{"N":"buff:11186","R":"5"}}]}
+{"key":"emblem:300460","name":"溪鞍","tips":"混乱时受到伤害减少1/4","effects":[{"effect":"em_self_has_buff_dmg_taken_attack_subPct","args":{"N":"25","X":"buff:00013"}}]}
+{"key":"emblem:300461","name":"必杀","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300462","name":"关羽","tips":"拖刀获得率增加20%","effects":[{"effect":"em_event_buff_buff_value_addPct","args":{"N":"20","X":"buff:11224"}}]}
+{"key":"emblem:300463","name":"鬼骨","tips":"使鬼爪 骨龙的效果增加5%","effects":[{"effect":"em_self_has_buff_dmg_dealt_attack_addPct","args":{"N":"5","X":"buff:11190"}},{"effect":"em_self_has_buff_dmg_taken_attack_subPct","args":{"N":"5","X":"buff:11191"}},{"args":{},"code":"self.vars.emblem300463 = 1;","hook":"onGameStart"},{"args":{"reason":"any","target":"self","when":"in"},"code":"self.vars.emblem300463 = 1;","hook":"onPetChange"},{"args":{},"code":"self.vars.emblem300463 = 1;","hook":"onRoundStart"}]}
+{"key":"emblem:300464","name":"汉帝","tips":"每回合弱化具有特防弱化的对手速度1级","effects":[{"effect":"em_oppo_spf_debuff_oppo_spd_down","args":{"N":"1"}}]}
+{"key":"emblem:300465","name":"簪鞍","tips":"使赤兔换场继承","effects":[{"effect":"em_switch_out_inherit_buff","args":{"N":"buff:11244"}}]}
+{"key":"emblem:300466","name":"鹊闪","tips":"闪避率增加5%","effects":[{"effect":"em_eva_add","args":{"N":"5"}}]}
+{"key":"emblem:300467","name":"元斧","tips":"攻击技能15%强化自身物攻1级","effects":[{"effect":"em_atk_skill_chance_self_atk_up","args":{"N":"1","R":"15"}}]}
+{"key":"emblem:300468","name":"新混","tips":"使混沌回合数+1且效果增至60%","effects":[{"args":{},"code":"self.vars.chaosRoundBonus = 1;\nself.vars.chaosDmgBonus = 60;","hook":"onGameStart"},{"args":{"target":"self"},"code":"self.vars.chaosRoundBonus = 1;\nself.vars.chaosDmgBonus = 60;","hook":"onTurnStart"},{"args":{"reason":"any","target":"self","when":"in"},"code":"self.vars.chaosRoundBonus = 1;\nself.vars.chaosDmgBonus = 60;","hook":"onPetChange"}]}
+{"key":"emblem:300469","name":"影痕","tips":"使影之印记每层增加5点固伤","effects":[{"args":{"target":"self"},"code":"self.vars.shadowMarkBonus = 5;","hook":"onMoveStart"}]}
+{"key":"emblem:300470","name":"光印","tips":"使光之印记每层增加5点减伤","effects":[{"effect":"em_self_buff_count_g_self_buff_count_mul_dmg_taken_attack_sub","args":{"A":"0","X":"buff:11208","B":"5"}}]}
+{"key":"emblem:300471","name":"牙狮","tips":"使雷牙的麻痹率增加5%","effects":[{"args":{"target":"self"},"code":"self.vars.thunderFangBonus = 5;","hook":"onMoveStart"}]}
+{"key":"emblem:300472","name":"小约瑟纹章","tips":"","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300476","name":"堕落","tips":"上场获得隐怒/预谋","effects":[{"effect":"em_game_start_rand_two_self_buff","args":{"N":"buff:11236","M":"buff:11235"}},{"effect":"em_pet_in_rand_two_self_buff","args":{"N":"buff:11236","M":"buff:11235"}}]}
+{"key":"emblem:300477","name":"影分","tips":"使影子分身上限+1","effects":[{"args":{"N":"1","X":"buff:11238"},"effect":"emblem_self_buff_max_count_up"}]}
+{"key":"emblem:300478","name":"龙翅","tips":"先出手时受到伤害减少5%","effects":[{"effect":"em_self_acted_dmg_taken_attack_subPct","args":{"N":"5"}}]}
+{"key":"emblem:300479","name":"战狐","tips":"使特性效果翻倍","effects":[{"args":{},"code":"self.vars.emblem_300479 = 1;","hook":"onGameStart"},{"args":{"reason":"any","target":"self","when":"in"},"code":"self.vars.emblem_300479 = 1;","hook":"onPetChange"}]}
+{"key":"emblem:300481","name":"蛇矛","tips":"攻击技能5%使对手烧伤","effects":[{"effect":"em_atk_skill_chance_oppo_attach_buff","args":{"N":"buff:01001","R":"5"}}]}
+{"key":"emblem:300482","name":"斗拳","tips":"物攻10%无视对手护盾","effects":[{"effect":"em_chance_cat_1_lazy_ignore_shield","args":{"R":"10"}}]}
+{"key":"emblem:300483","name":"萌月","tips":"使特性几率增加10%","effects":[{"args":{"target":"self"},"code":"self.vars.emblem300483 = 10;","hook":"onMoveStart"}]}
+{"key":"emblem:300484","name":"黯念","tips":"使念能具现斩杀线增加50点","effects":[{"args":{"target":"self"},"code":"if (actionEvent.skillId == skill:16293) { self.vars.emblem300484Bonus = 50; } else { self.vars.emblem300484Bonus = 0; }","hook":"onMoveStart"},{"args":{"target":"self"},"code":"self.vars.emblem300484Bonus = 0;","hook":"onMoveEnd"}]}
+{"key":"emblem:300485","name":"暴雷","tips":"攻击技能恢复5点怒气","effects":[{"effect":"em_atk_skill_self_anger_add","args":{"N":"5"}}]}
+{"key":"emblem:300486","name":"焰牙","tips":"攻击技能10%使环境变为炎热","effects":[{"effect":"em_atk_skill_chance_set_weather","args":{"N":"weather:20003","R":"10"}}]}
+{"key":"emblem:300487","name":"毁灭","tips":"免疫不良","effects":[{"effect":"em_neg_buff_immune_buff","args":{}}]}
+{"key":"emblem:300488","name":"耀环","tips":"体力＜1/5时造成伤害增加50%","effects":[{"effect":"em_self_hp_lt_ratio_dmg_dealt_attack_addPct","args":{"N":"50","A":"1","B":"5"}}]}
+{"key":"emblem:300489","name":"啸傲","tips":"体力＜1/5时恢复量翻倍","effects":[{"effect":"em_self_hp_lt_ratio_heal_addPct","args":{"N":"100","A":"1","B":"5"}}]}
+{"key":"emblem:300490","name":"续航","tips":"使程式回合数+1","effects":[{"args":{"N":"1","X":"buff:11313"},"effect":"emblem_self_buff_round_add"},{"args":{"N":"1","X":"buff:11314"},"effect":"emblem_self_buff_round_add"}]}
+{"key":"emblem:300491","name":"隧穿","tips":"使星隧换场继承","effects":[{"args":{"N":"buff:11301"},"effect":"emblem_oppo_buff_inherit_on_switch"}]}
+{"key":"emblem:300492","name":"初醒","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300493","name":"秘星","tips":"先出手时受到伤害减少10%","effects":[{"effect":"em_self_acted_dmg_taken_attack_subPct","args":{"N":"10"}}]}
+{"key":"emblem:300494","name":"紫晶","tips":"体力＜100点时地面系技能威力增加20点","effects":[{"effect":"em_self_hp_cmp_val_skill_type_atk_skill_power_add","args":{"N":"20","A":"100","X":"petType:9"}}]}
+{"key":"emblem:300495","name":"悍将","tips":"增加沙卫 沙卫影子10点抵挡伤害 5点附加伤害","effects":[{"effect":"emblem_self_buff_taken_flat_down","args":{"N":"10","X":"buff:11323"}},{"effect":"emblem_self_buff_taken_flat_down","args":{"N":"10","X":"buff:11328"}},{"effect":"em_self_has_buff_dmg_dealt_attack_add","args":{"N":"5","X":"buff:11323"}},{"effect":"em_self_has_buff_dmg_dealt_attack_add","args":{"N":"5","X":"buff:11328"}}]}
+{"key":"emblem:300496","name":"斩偃","tips":"使拖刀效果增至35%","effects":[{"effect":"em_event_buff_buff_value_set","args":{"N":"35","X":"buff:11224"}},{"effect":"em_event_buff_buff_value_set_2","args":{"N":"35","X":"buff:11224"}}]}
+{"key":"emblem:300497","name":"豪丈","tips":"攻击技能10%使对手烧伤","effects":[{"effect":"em_atk_skill_chance_oppo_attach_buff","args":{"N":"buff:01001","R":"10"}}]}
+{"key":"emblem:300498","name":"武服","tips":"换上场时强化自身物攻物防1级","effects":[{"effect":"em_pet_in_self_atk_def_up","args":{"N":"1"}}]}
+{"key":"emblem:300499","name":"连破","tips":"使自身获得1层连攻","effects":[{"args":{"N":"buff:11330"},"effect":"emblem_game_start_attach_buff"}]}
+{"key":"emblem:300500","name":"霜甲","tips":"具有寒冰屏障时受到伤害反弹25点伤害","effects":[{"effect":"em_self_has_buff_oppo_reflect_hurt","args":{"N":"25","X":"buff:04096"}}]}
+{"key":"emblem:300501","name":"俱焚","tips":"受到致死打击时扣除对手最大体力的1/4 不超过200点","effects":[{"effect":"em_self_dead_oppo_mhp_ratio_cap_oppo_fixed_hurt","args":{"A":"1","B":"4","C":"200"}}]}
+{"key":"emblem:300502","name":"超念","tips":"使超能系攻击技能必中","effects":[{"effect":"em_skill_type_atk_skill_sure_hit","args":{"X":"petType:11"}}]}
+{"key":"emblem:300503","name":"斗战","tips":"使战斗系攻击技能必中","effects":[{"effect":"em_skill_type_atk_skill_sure_hit","args":{"X":"petType:14"}}]}
+{"key":"emblem:300514","name":"生机","tips":"具有生长术时恢复量提升20%","effects":[{"effect":"em_self_has_buff_heal_addPct","args":{"N":"20","X":"buff:11342"}}]}
+{"key":"emblem:300515","name":"D印","tips":"使D印上限+1","effects":[{"args":{"N":"1","X":"buff:11359"},"effect":"emblem_oppo_buff_max_count_up"}]}
+{"key":"emblem:300516","name":"灵护","tips":"体力＜1/2时受到伤害减少10%","effects":[{"effect":"em_self_hp_lt_ratio_dmg_taken_attack_subPct","args":{"N":"10","A":"1","B":"2"}}]}
+{"key":"emblem:300517","name":"变种","tips":"具有开火时强化自身特防1级","effects":[{"effect":"em_buff_start_event_buff_self_spf_up","args":{"N":"1","X":"buff:11353"}}]}
+{"key":"emblem:300518","name":"霸王","tips":"暴击时30%弱化对手特攻1级","effects":[{"effect":"em_se_crit_chance_oppo_spk_down","args":{"N":"1","R":"30"}}]}
+{"key":"emblem:300519","name":"游王","tips":"使自身获得1层高端","effects":[{"effect":"em_game_start_self_attach_buff_count_countOp_add","args":{"N":"buff:11370","M":"1"}}]}
+{"key":"emblem:300520","name":"牛鬼","tips":"使自身石化回合数-1","effects":[{"args":{"N":"1","X":"buff:00007"},"effect":"emblem_self_buff_round_sub"}]}
+{"key":"emblem:300521","name":"虫甲","tips":"体力＜1/4时受到自损伤害减半","effects":[{"effect":"em_self_hp_lt_ratio_dmg_taken_recoil_subPct","args":{"N":"50","A":"1","B":"4"}}]}
+{"key":"emblem:300522","name":"逆瞬","tips":"体力为1点时先制+2","effects":[{"effect":"em_self_hp_cmp_val_priority_add","args":{"N":"2","A":"1"}}]}
+{"key":"emblem:300523","name":"天跃","tips":"增加天跃劈地斩50点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"50","X":"skill:16859"}}]}
+{"key":"emblem:300524","name":"龙怒","tips":"受到暴击恢复5点怒气","effects":[{"effect":"em_crit_self_anger_add_2","args":{"N":"5"}}]}
+{"key":"emblem:300525","name":"寒锋","tips":"每回合弱化对手冰系精灵物防1级","effects":[{"effect":"em_oppo_alive_oppo_type_any1_oppo_def_down","args":{"N":"1","X":"petType:10"}}]}
+{"key":"emblem:300526","name":"源灵","tips":"造成伤害20%重置对手1种不良","effects":[{"args":{"channel":"attack","direction":"dealt","stage":"after","target":"self"},"code":"if (eventDamage.actualDamage > 0 && rand100(20)) {\n  let negCount = 0;\n  for (const b of oppo.buffs) {\n    if (isNegativeBuff(b.id)) {\n      negCount = negCount + 1;\n    }\n  }\n  if (negCount > 0) {\n    const pick = randRange(1, negCount);\n    let idx = 0;\n    let chosenId = buff:01003;\n    let chosenVal = 0;\n    let chosenCnt = 0;\n    for (const b of oppo.buffs) {\n      if (isNegativeBuff(b.id)) {\n        idx = idx + 1;\n        if (idx == pick) {\n          chosenId = b.id;\n          chosenVal = b.value;\n          chosenCnt = b.count;\n        }\n      }\n    }\n    oppo.attachBuff(chosenId, roundOp = set, count = chosenCnt, countOp = set, value = chosenVal, valueOp = set);\n  }\n}","hook":"onDamageAttr"}]}
+{"key":"emblem:300527","name":"先驰","tips":"开场时先制+1","effects":[{"effect":"em_first_round_priority_add","args":{"N":"1"}}]}
+{"key":"emblem:300528","name":"冰结","tips":"暴击50%使对手获得结冰层","effects":[{"effect":"em_crit_chance_oppo_attach_buff","args":{"N":"buff:11391","R":"50"}}]}
+{"key":"emblem:300529","name":"祈羽","tips":"每回合恢复15点体力","effects":[{"effect":"emblem_round_heal","args":{"N":"15"}}]}
+{"key":"emblem:300530","name":"猛星","tips":"攻击技能未暴击使自身获得猛星","effects":[{"effect":"em_atk_skill_non_crit_self_attach_buff","args":{"N":"buff:11407"}}]}
+{"key":"emblem:300531","name":"界灵","tips":"无重生献祭时受到致死打击回满体力并获得重生献祭","effects":[{"effect":"em_no_buff_lethal_full_heal_attach","args":{"X":"buff:11436"}}]}
+{"key":"emblem:300532","name":"清芒","tips":"使清芒禅光回合数+2","effects":[{"args":{"N":"2","X":"buff:11412"},"effect":"emblem_self_buff_round_add"}]}
+{"key":"emblem:300533","name":"聚炎","tips":"受到伤害＞200点时使自身获得聚炎","effects":[{"effect":"em_dmg_taken_cmp_self_attach_buff","args":{"N":"buff:11428","A":"200"}}]}
+{"key":"emblem:300534","name":"瞬沙","tips":"体力＜1/5时先制+1","effects":[{"effect":"em_self_hp_lt_ratio_priority_add","args":{"N":"1","A":"1","B":"5"}}]}
+{"key":"emblem:300535","name":"界护","tips":"体力＜1/8时使自身获得水界庇护","effects":[{"effect":"em_self_hp_lt_ratio_self_no_buff_self_attach_buff","args":{"N":"buff:11431","A":"1","B":"8","X":"buff:11431"}},{"effect":"em_self_hp_lt_ratio_self_no_buff_self_attach_buff_2","args":{"N":"buff:11431","A":"1","B":"8","X":"buff:11431"}},{"effect":"em_pet_in_self_hp_lt_ratio_self_no_buff_self_attach_buff","args":{"N":"buff:11431","A":"1","B":"8","X":"buff:11431"}}]}
+{"key":"emblem:300536","name":"亡灵","tips":"每回合5%使自身获得亡灵替身 双方每只战败精灵概率增加5%","effects":[{"effect":"em_round_start_dead_bonus_chance_self_buff","args":{"N":"buff:04101","A":"5","B":"5"}}]}
+{"key":"emblem:300537","name":"间谍","tips":"攻击技能5%吸收对手强化1级","effects":[{"effect":"em_atk_chance_rand_steal_oppo_boost","args":{"N":"1","M":"1","R":"5"}}]}
+{"key":"emblem:300538","name":"初炎","tips":"纹章无法安装 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300539","name":"闪爆","tips":"具有引雷时20%反弹受到伤害的3/5 不超过250点","effects":[{"effect":"em_self_has_buff_chance_dmg_ratio_cap_oppo_reflect_hurt","args":{"X":"buff:04099","R":"20","A":"3","B":"5","C":"250"}}]}
+{"key":"emblem:300540","name":"守财","tips":"自身具有6枚金币时附加20~100点伤害 纹章无法安装 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300541","name":"逐阳","tips":"攻击技能30%使环境变为晴天","effects":[{"effect":"em_atk_skill_chance_set_weather","args":{"N":"weather:20001","R":"30"}}]}
+{"key":"emblem:300542","name":"狂袭","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300543","name":"夜灵","tips":"使环境变为夜幕","effects":[{"effect":"em_game_start_set_weather_2","args":{"N":"weather:20009"}},{"effect":"em_pet_in_set_weather","args":{"N":"weather:20009"}}]}
+{"key":"emblem:300544","name":"幻雨","tips":"攻击技能30%使环境变为雨天","effects":[{"effect":"em_atk_skill_chance_set_weather","args":{"N":"weather:20002","R":"30"}}]}
+{"key":"emblem:300545","name":"双星","tips":"直接触发【🪢连续效果】","effects":[{"effect":"em_skill_eq_not_consec_use_skill_crit_rate_add","args":{"N":"50","X":"skill:17155"}},{"effect":"em_se_skill_eq_not_consec_use_skill_oppo_attach_buff_value","args":{"N":"buff:03001","M":"0","X":"skill:17151"}},{"effect":"em_se_skill_eq_not_consec_use_skill_oppo_attach_buff","args":{"N":"buff:01001","X":"skill:17153"}}]}
+{"key":"emblem:300546","name":"梦焰","tips":"炎热时受到伤害降低15%","effects":[{"effect":"em_weather_eq_dmg_taken_attack_subPct","args":{"N":"15","X":"weather:20003"}}]}
+{"key":"emblem:300548","name":"雪灵","tips":"战败时使对手冰冻","effects":[{"effect":"em_pet_out_oppo_attach_buff","args":{"N":"buff:00009"}}]}
+{"key":"emblem:300563","name":"堕翼","tips":"攻击技能10%使对手中毒","effects":[{"effect":"em_atk_skill_chance_oppo_attach_buff","args":{"N":"buff:01003","R":"10"}}]}
+{"key":"emblem:300565","name":"激怒","tips":"体力＜1/4时每回合恢复10点怒气","effects":[{"effect":"em_self_hp_lt_ratio_round_self_anger_add","args":{"N":"10","A":"1","B":"4"}}]}
+{"key":"emblem:300568","name":"暴怒","tips":"每次获得狂暴之灵时恢复10点怒气","effects":[{"args":{"attr":"none","phase":"after","reason":"any","target":"self","when":"start"},"code":"if (eventBuff.id == buff:11512) {\n  self.vars.prevRageSpirit = eventBuff.count;\n  self.changeState(anger, add, 10);\n}","hook":"onBuffChange"},{"args":{"attr":"none","phase":"after","reason":"any","target":"self","when":"change"},"code":"if (eventBuff.id == buff:11512) {\n  if (eventBuff.count > self.vars.prevRageSpirit) {\n    self.changeState(anger, add, 10);\n  }\n  self.vars.prevRageSpirit = eventBuff.count;\n}","hook":"onBuffChange"},{"args":{"attr":"none","phase":"after","reason":"any","target":"self","when":"end"},"code":"if (eventBuff.id == buff:11512) {\n  self.vars.prevRageSpirit = 0;\n}","hook":"onBuffChange"}]}
+{"key":"emblem:300569","name":"续梦","tips":"击败对手时使自身获得1层梦影","effects":[{"effect":"em_oppo_pet_out_self_attach_buff_count_countOp_add","args":{"N":"buff:11522","M":"1"}}]}
+{"key":"emblem:300571","name":"星蚀","tips":"对手沉默时15%弱化对手物防1级","effects":[{"effect":"em_se_atk_skill_oppo_has_buff_chance_oppo_def_down","args":{"N":"1","X":"buff:00014","R":"15"}}]}
+{"key":"emblem:300572","name":"专注","tips":"疲劳补习50%不停滞","effects":[{"effect":"em_skill_eq_chance_immune_buff","args":{"N":"buff:00019","X":"skill:17433","R":"50"}}]}
+{"key":"emblem:300573","name":"圣舞","tips":"使用攻击技能恢复5点怒气 使用属性技能恢复35点体力","effects":[{"effect":"em_any_atk_skill_self_anger_add","args":{"N":"5"}},{"effect":"em_any_cat_4_self_hp_add","args":{"N":"35"}}]}
+{"key":"emblem:300575","name":"愤影","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300577","name":"盾破","tips":"具有护盾时反弹受到的伤害 最多800点","effects":[{"effect":"em_shield_taken_reflect_cap","args":{"A":"800"}}]}
+{"key":"emblem:300578","name":"重心","tips":"自身为主星且对手为伴星时双方属性技能必中","effects":[{"effect":"em_cat_4_self_has_buff_oppo_has_buff_sure_hit","args":{"X":"buff:11600","Y":"buff:11601"}}]}
+{"key":"emblem:300579","name":"圣洁","tips":"使灵化实封剑击败对手时使对手下只上场精灵继承2项弱化","effects":[{"args":{"channel":"any","direction":"dealt","stage":"after","target":"self"},"code":"if (currentAction.id == skill:17557 && oppo.hp <= 0 && self.vars.sjPending == 0) {\n  let n = 0;\n  if (oppo.atkStage < 0) { n = n + 1; }\n  if (oppo.defStage < 0) { n = n + 1; }\n  if (oppo.spkStage < 0) { n = n + 1; }\n  if (oppo.spfStage < 0) { n = n + 1; }\n  if (oppo.spdStage < 0) { n = n + 1; }\n  if (n > 0) {\n    let p1 = 1;\n    if (n > 1) {\n      p1 = randRange(1, n);\n    }\n    let idx = 0;\n    let s1 = 0;\n    let v1 = 0;\n    if (oppo.atkStage < 0) { idx = idx + 1; if (idx == p1) { s1 = 1; v1 = -oppo.atkStage; } }\n    if (oppo.defStage < 0) { idx = idx + 1; if (idx == p1) { s1 = 2; v1 = -oppo.defStage; } }\n    if (oppo.spkStage < 0) { idx = idx + 1; if (idx == p1) { s1 = 3; v1 = -oppo.spkStage; } }\n    if (oppo.spfStage < 0) { idx = idx + 1; if (idx == p1) { s1 = 4; v1 = -oppo.spfStage; } }\n    if (oppo.spdStage < 0) { idx = idx + 1; if (idx == p1) { s1 = 5; v1 = -oppo.spdStage; } }\n    let s2 = 0;\n    let v2 = 0;\n    if (n >= 2) {\n      let p2 = 1;\n      if (n > 2) {\n        p2 = randRange(1, n - 1);\n      }\n      let idx2 = 0;\n      if (s1 != 1 && oppo.atkStage < 0) { idx2 = idx2 + 1; if (idx2 == p2) { s2 = 1; v2 = -oppo.atkStage; } }\n      if (s1 != 2 && oppo.defStage < 0) { idx2 = idx2 + 1; if (idx2 == p2) { s2 = 2; v2 = -oppo.defStage; } }\n      if (s1 != 3 && oppo.spkStage < 0) { idx2 = idx2 + 1; if (idx2 == p2) { s2 = 3; v2 = -oppo.spkStage; } }\n      if (s1 != 4 && oppo.spfStage < 0) { idx2 = idx2 + 1; if (idx2 == p2) { s2 = 4; v2 = -oppo.spfStage; } }\n      if (s1 != 5 && oppo.spdStage < 0) { idx2 = idx2 + 1; if (idx2 == p2) { s2 = 5; v2 = -oppo.spdStage; } }\n    }\n    self.vars.sjPending = 1;\n    self.vars.sjStat1 = s1;\n    self.vars.sjVal1 = v1;\n    self.vars.sjStat2 = s2;\n    self.vars.sjVal2 = v2;\n  }\n}","hook":"onDamageAttr"},{"args":{"reason":"any","target":"oppo","when":"in"},"code":"if (self.vars.sjPending == 1) {\n  self.vars.sjPending = 0;\n  const nextPet = eventPetChange.next;\n  const s1 = self.vars.sjStat1;\n  const v1 = self.vars.sjVal1;\n  const s2 = self.vars.sjStat2;\n  const v2 = self.vars.sjVal2;\n  self.vars.sjStat1 = 0;\n  self.vars.sjVal1 = 0;\n  self.vars.sjStat2 = 0;\n  self.vars.sjVal2 = 0;\n  if (v1 > 0) {\n    if (s1 == 1) { nextPet.changeState(atk, sub, v1, transferred = 1); }\n    else if (s1 == 2) { nextPet.changeState(def, sub, v1, transferred = 1); }\n    else if (s1 == 3) { nextPet.changeState(spk, sub, v1, transferred = 1); }\n    else if (s1 == 4) { nextPet.changeState(spf, sub, v1, transferred = 1); }\n    else if (s1 == 5) { nextPet.changeState(spd, sub, v1, transferred = 1); }\n  }\n  if (v2 > 0) {\n    if (s2 == 1) { nextPet.changeState(atk, sub, v2, transferred = 1); }\n    else if (s2 == 2) { nextPet.changeState(def, sub, v2, transferred = 1); }\n    else if (s2 == 3) { nextPet.changeState(spk, sub, v2, transferred = 1); }\n    else if (s2 == 4) { nextPet.changeState(spf, sub, v2, transferred = 1); }\n    else if (s2 == 5) { nextPet.changeState(spd, sub, v2, transferred = 1); }\n  }\n}","hook":"onPetChange"}]}
+{"key":"emblem:300580","name":"传承","tips":"使远古传承使自身获得传承","effects":[{"args":{"N":"buff:11590","X":"skill:17573"},"effect":"emblem_skill_any_attach_buff"}]}
+{"key":"emblem:300581","name":"邪体","tips":"先出手时恢复5~10点怒气","effects":[{"effect":"em_any_first_act_rand_range_self_anger_add","args":{"A":"5","B":"10"}}]}
+{"key":"emblem:300583","name":"圣谕","tips":"纹章无法获得","effects":[{"args":{},"effect":"emblem_no_battle_effect"}]}
+{"key":"emblem:300585","name":"转怒","tips":"怒气＜1/2且＜对手时使自身怒气同步至对手怒气","effects":[{"effect":"em_oppo_alive_self_anger_cmp_self_anger_cmp_oppo_oppo_anger_round_self_anger_set","args":{"A":"50"}}]}
+{"key":"emblem:300586","name":"必杀","tips":"纹章无法安装 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300589","name":"罪怒","tips":"受到暴击恢复10点怒气","effects":[{"effect":"em_crit_self_anger_add_2","args":{"N":"10"}}]}
+{"key":"emblem:300590","name":"复仇","tips":"体力＜对手时使有仇必报必定生效","effects":[{"effect":"em_skill_eq_self_hp_lt_oppo_sure_hit","args":{"X":"skill:17750"}}]}
+{"key":"emblem:300591","name":"精准","tips":"特攻50%使对手获得首要目标","effects":[{"effect":"em_cat_2_oppo_alive_chance_oppo_attach_buff","args":{"N":"buff:11640","R":"50"}}]}
+{"key":"emblem:300594","name":"尊者","tips":"每回合恢复15点怒气","effects":[{"effect":"em_round_self_anger_add","args":{"N":"15"}}]}
+{"key":"emblem:300596","name":"魔界","tips":"使轮回反弹受到的伤害","effects":[{"args":{"channel":"any","direction":"taken","stage":"shield","target":"self"},"code":"if (self.hasBuff(buff:11639) || self.hasBuff(buff:11649)) {\n  changeAttr(sub, lazy = (cur) => {\n    self.vars.lunHuiPreDmg = cur;\n    self.vars.lunHuiHadBuff = 1;\n    return { ok: false };\n  }, preview = () => ({ ok: false }));\n}","hook":"onDamageAttr"},{"args":{"channel":"any","direction":"taken","stage":"after","target":"self"},"code":"const hadBuff = self.vars.lunHuiHadBuff;\nconst preDmg = self.vars.lunHuiPreDmg;\nself.vars.lunHuiHadBuff = 0;\nself.vars.lunHuiPreDmg = 0;\nif (hadBuff && !eventDamage.reflected) {\n  const absorbed = preDmg - eventDamage.shieldBlocked - eventDamage.actualDamage;\n  if (absorbed > 0) {\n    dealHurt(self, oppo, absorbed, reflect);\n  }\n}","hook":"onDamageAttr"}]}
+{"key":"emblem:300597","name":"连跳","tips":"受到攻击使自身获得1层登高","effects":[{"effect":"em_oppo_atk_skill_self_attach_buff_count_countOp_add","args":{"N":"buff:11650","M":"1"}}]}
+{"key":"emblem:300598","name":"威慑","tips":"使自身邪念获得量增至50%","effects":[{"effect":"em_self_has_buff_self_attach_buff_value_dmg_ratio_value_valueOp_add","args":{"N":"buff:11657","X":"buff:11657","A":"20","B":"100"}}]}
+{"key":"emblem:300599","name":"文笔","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300600","name":"灵速","tips":"具有附灵/散灵时强化自身速度1级","effects":[{"effect":"em_buff_start_any_2_event_buff_self_spd_up","args":{"N":"1","X":"buff:11668","Y":"buff:11669"}}]}
+{"key":"emblem:300602","name":"反伤","tips":"使光曜锁定为5回合且反弹超出部分1/2的伤害 最多200点","effects":[{"effect":"em_event_buff_buff_round_final","args":{"N":"5","X":"buff:11683"}},{"args":{"channel":"any","direction":"taken","stage":"after","target":"self"},"code":"const excess = self.vars.guangyaoReflectExcess;\nif (excess > 0) {\n  self.vars.guangyaoReflectExcess = 0;\n  const b = self.buff(buff:11683);\n  if (b && b.round > 0 && oppo.alive && !eventDamage.reflected) {\n    const dmg = min(excess / 2, 200);\n    if (dmg > 0) {\n      dealHurt(self, oppo, dmg, reflect);\n    }\n  }\n}","hook":"onDamageAttr"}]}
+{"key":"emblem:300603","name":"软塑","tips":"15%抵挡伤害","effects":[{"effect":"em_chance_lazy_dmg_nullify_attack","args":{"R":"15"}}]}
+{"key":"emblem:300604","name":"邪风","tips":"替换上场时使自身获得200点邪风护盾","effects":[{"effect":"em_pet_in_self_attach_buff_value_valueOp_add","args":{"N":"buff:04114","M":"200"}}]}
+{"key":"emblem:300605","name":"极夜","tips":"属性技能必中","effects":[{"effect":"em_cat_4_sure_hit","args":{}}]}
+{"key":"emblem:300606","name":"血轮","tips":"满体力时受到伤害减半","effects":[{"effect":"em_self_full_hp_dmg_taken_attack_subPct","args":{"N":"50"}}]}
+{"key":"emblem:300607","name":"大圣","tips":"习得古魂締契 自带法外分身","effects":[{"args":{"N":"buff:11738"},"effect":"emblem_game_start_attach_buff"},{"effect":"em_event_buff_buff_perm_3","args":{"X":"buff:11738"}},{"effect":"em_event_buff_buff_undispellable","args":{"X":"buff:11738"}}]}
+{"key":"emblem:300608","name":"怨望","tips":"先制+1 后出手时不消耗怒气","effects":[{"effect":"em_priority_add","args":{"N":"1"}},{"effect":"em_last_act_anger_free","args":{}}]}
+{"key":"emblem:300609","name":"禅心","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300610","name":"汤圆","tips":"每弱化对手1级恢复自身5点怒气 每次最多20点","effects":[{"args":{},"code":"self.vars.tyDebuffGain = 0;","hook":"onRoundStart"},{"args":{"target":"any"},"code":"self.vars.tyDebuffGain = 0;","hook":"onMoveStart"},{"args":{"attr":"anyStage","op":"sub","phase":"after","target":"oppo"},"code":"if (eventStateChange.sourcePid == self.pid) { const actual = eventStateChange.before - max(eventStateChange.before - abs(eventStateChange.amount), -6); if (actual > 0) { const rem = 20 - self.vars.tyDebuffGain; if (rem > 0) { const gain = min(actual * 5, rem); self.vars.tyDebuffGain = self.vars.tyDebuffGain + gain; self.changeState(anger, add, gain); } } }","hook":"onStateChange"}]}
+{"key":"emblem:300611","name":"灵佑","tips":"上场后恢复50点怒气","effects":[{"effect":"em_game_start_self_anger_add","args":{"N":"50"}},{"effect":"em_pet_in_self_anger_add","args":{"N":"50"}}]}
+{"key":"emblem:300612","name":"雷鸣","tips":"电系技能25%不消耗怒气","effects":[{"effect":"em_chance_skill_type_lazy_anger_free","args":{"R":"25","X":"petType:8"}}]}
+{"key":"emblem:300613","name":"幻瞳","tips":"超能系技能25%不消耗怒气","effects":[{"effect":"em_chance_skill_type_lazy_anger_free","args":{"R":"25","X":"petType:11"}}]}
+{"key":"emblem:300614","name":"狂战","tips":"战斗系技能25%不消耗怒气","effects":[{"effect":"em_chance_skill_type_lazy_anger_free","args":{"R":"25","X":"petType:14"}}]}
+{"key":"emblem:300615","name":"地裂","tips":"地面系技能25%不消耗怒气","effects":[{"effect":"em_chance_skill_type_lazy_anger_free","args":{"R":"25","X":"petType:9"}}]}
+{"key":"emblem:300616","name":"永夜","tips":"暗影系技能25%不消耗怒气","effects":[{"effect":"em_chance_skill_type_lazy_anger_free","args":{"R":"25","X":"petType:13"}}]}
+{"key":"emblem:300617","name":"戮瘾","tips":"对手每只战败精灵提高自身伤害10%","effects":[{"effect":"em_oppo_dead_pets_mul_dmg_dealt_attack_addPct","args":{"A":"10"}}]}
+{"key":"emblem:300618","name":"清羽","tips":"使自身获得清羽之怒","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:11801"}}]}
+{"key":"emblem:300619","name":"混元","tips":"邀请方时具有弱化恢复双方5点怒气 应战方时降低自身15点怒气 具有弱化时恢复对手5点怒气 纹章具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300620","name":"罗刹","tips":"对手被降低及消耗的怒气恢复自身","effects":[{"effect":"em_oppo_oppo_lost_anger_delta_self_anger_add","args":{}},{"effect":"em_oppo_oppo_lost_anger_delta_self_anger_add_2","args":{}}]}
+{"key":"emblem:300621","name":"赤火","tips":"物攻25%使对手烧伤","effects":[{"effect":"em_cat_1_chance_oppo_attach_buff","args":{"N":"buff:01001","R":"25"}}]}
+{"key":"emblem:300622","name":"光明","tips":"受到伤害＞200点时恢复20点怒气","effects":[{"effect":"em_dmg_taken_cmp_self_anger_add","args":{"N":"20","A":"200"}}]}
+{"key":"emblem:300623","name":"血疗","tips":"双方每只战败精灵使自身获得1层血疗","effects":[{"effect":"em_sync_dead_pets_self_buff_count","args":{"N":"buff:11795","A":"10"}}]}
+{"key":"emblem:300624","name":"帝龙","tips":"龙系技能恢复5点怒气 暗影系技能恢复50点体力","effects":[{"effect":"em_skill_type_self_anger_add","args":{"N":"5","X":"petType:15"}},{"effect":"em_skill_type_self_hp_add","args":{"N":"50","X":"petType:13"}}]}
+{"key":"emblem:300625","name":"寒流","tips":"对手消耗的怒气恢复自身","effects":[{"args":{"target":"oppo"},"code":"self.vars.e300625OppoInTurn = 1;","hook":"onTurnStart"},{"args":{"target":"oppo"},"code":"self.vars.e300625OppoInTurn = 0;","hook":"onTurnEnd"},{"args":{},"code":"self.vars.e300625OppoInTurn = 0;","hook":"onRoundStart"},{"args":{},"code":"self.vars.e300625OppoInTurn = 0;","hook":"onRoundEnd"},{"args":{"reason":"any","target":"self","when":"out"},"code":"self.vars.e300625OppoInTurn = 0;","hook":"onPetChange"},{"args":{"attr":"anger","op":"sub","phase":"after","target":"oppo"},"code":"if (self.vars.e300625OppoInTurn > 0 && eventStateChange.sourcePid != self.pid && self.hp > 0) {\n  const spent = min(eventStateChange.before, abs(eventStateChange.amount));\n  if (spent > 0) {\n    self.changeState(anger, add, spent);\n  }\n}","hook":"onStateChange"}]}
+{"key":"emblem:300626","name":"天玄","tips":"怒气＜50点时恢复20点怒气 怒气≥50点时怒气消耗增加15点 纹章具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300627","name":"瀚海","tips":"造成伤害＞120点则恢复20点怒气","effects":[{"effect":"em_dmg_cmp_self_anger_add","args":{"N":"20","A":"120"}}]}
+{"key":"emblem:300628","name":"地葬","tips":"怒气≤对手时所有技能必中","effects":[{"effect":"em_self_anger_cmp_oppo_sure_hit","args":{}}]}
+{"key":"emblem:300629","name":"混沌","tips":"自身强化＜对手时恢复30点怒气","effects":[{"effect":"em_round_self_boost_lt_oppo_anger_add","args":{"N":"30"}}]}
+{"key":"emblem:300630","name":"时空","tips":"体力＞对手时恢复10点怒气","effects":[{"effect":"em_oppo_alive_self_hp_gt_oppo_round_self_anger_add","args":{"N":"10"}}]}
+{"key":"emblem:300631","name":"幻境","tips":"受到伤害＞150点时恢复20点怒气","effects":[{"effect":"em_dmg_taken_cmp_self_anger_add","args":{"N":"20","A":"150"}}]}
+{"key":"emblem:300632","name":"莲娜","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300633","name":"执魂","tips":"对手回合类Buff≥2个则对手无法换场","effects":[{"effect":"em_oppo_oppo_round_buff_ge_lock_switch","args":{"A":"2"}}]}
+{"key":"emblem:300634","name":"禁忌","tips":"对手回合类Buff≥2个则自身威力翻倍","effects":[{"effect":"em_oppo_round_buff_ge_atk_skill_power_addPct","args":{"N":"100","A":"2"}}]}
+{"key":"emblem:300635","name":"魔皇","tips":"对手回合类Buff≥2个则自身造成伤害及恢复量增加25%","effects":[{"effect":"em_oppo_round_buff_ge_dmg_dealt_attack_addPct","args":{"N":"25","A":"2"}},{"effect":"em_oppo_round_buff_ge_heal_addPct","args":{"N":"25","A":"2"}}]}
+{"key":"emblem:300636","name":"女王","tips":"对手使用怒气≥40的攻击技能造成伤害减半","effects":[{"effect":"em_atk_skill_skill_anger_ge_dmg_taken_attack_subPct","args":{"N":"50","A":"40"}}]}
+{"key":"emblem:300637","name":"全音","tips":"首发时获得白键","effects":[{"args":{"N":"buff:11884"},"effect":"emblem_game_start_attach_buff"}]}
+{"key":"emblem:300638","name":"耀雷","tips":"每回合强化自身速度1级并恢复15点怒气","effects":[{"effect":"em_self_spd_up_2","args":{"N":"1"}},{"effect":"em_round_self_anger_add_2","args":{"N":"15"}}]}
+{"key":"emblem:300639","name":"煌炎","tips":"使环境变为炎热 炎热时技能必中","effects":[{"effect":"em_game_start_set_weather_2","args":{"N":"weather:20003"}},{"effect":"em_pet_in_set_weather","args":{"N":"weather:20003"}},{"effect":"em_weather_eq_sure_hit","args":{"X":"weather:20003"}}]}
+{"key":"emblem:300640","name":"冥王","tips":"怒气＜1/2时减受到伤害减半 怒气＞1/2时造成伤害增加25% 对手强化≤3项时恢复75点体力","effects":[{"effect":"em_self_anger_cmp_dmg_taken_attack_subPct","args":{"N":"50","A":"50"}},{"effect":"em_self_anger_cmp_dmg_dealt_attack_addPct","args":{"N":"25","A":"50"}},{"effect":"em_round_oppo_boost_cnt_le_hp_add","args":{"N":"75","A":"3"}}]}
+{"key":"emblem:300641","name":"密影","tips":"使自身获得极暗领域","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:11909"}}]}
+{"key":"emblem:300642","name":"星章","tips":"对手主动换场时使自身获得星章","effects":[{"effect":"em_oppo_pet_in_self_attach_buff","args":{"N":"buff:11934"}}]}
+{"key":"emblem:300643","name":"星徽","tips":"怒气不低于已损失体力百分比的50%","effects":[{"effect":"em_lost_hp_anger_sub_floor","args":{"A":"50"}},{"effect":"em_lost_hp_anger_set_floor","args":{"A":"50"}},{"effect":"em_lost_hp_anger_floor","args":{"A":"50"}},{"effect":"em_lost_hp_anger_floor_2","args":{"A":"50"}},{"effect":"em_pet_in_lost_hp_anger_floor","args":{"A":"50"}},{"effect":"em_lost_hp_anger_floor_3","args":{"A":"50"}}]}
+{"key":"emblem:300644","name":"星锁","tips":"出场时10%使自身获得重力场 纹章具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300645","name":"首魅","tips":"星移时受到伤害＞150点则使对手魅惑 ＜150点则弱化对手速度1级","effects":[{"effect":"em_any_4_weather_oppo_alive_dmg_taken_cmp_oppo_attach_buff","args":{"N":"buff:00001","X":"weather:20017","Y":"weather:20018","Z":"weather:20019","W":"weather:20020","A":"150"}},{"effect":"em_any_4_weather_oppo_alive_dmg_taken_cmp_oppo_spd_down","args":{"N":"1","X":"weather:20017","Y":"weather:20018","Z":"weather:20019","W":"weather:20020","A":"150"}}]}
+{"key":"emblem:300646","name":"星程","tips":"连续使用攻击技能使自身获得1层星程 Buff具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300647","name":"躯徽","tips":"星移时受到伤害＜150点则强化自身双防1级 ＞150点则反弹回合数5倍的伤害 不超过800点","effects":[{"effect":"em_weather4_dmg_taken_lt_self_both_def_up","args":{"N":"1","A":"150","X":"weather:20017","Y":"weather:20018","Z":"weather:20019","W":"weather:20020"}},{"effect":"em_weather4_dmg_taken_gt_reflect_round_mul_cap","args":{"A":"150","B":"5","C":"800","X":"weather:20017","Y":"weather:20018","Z":"weather:20019","W":"weather:20020"}}]}
+{"key":"emblem:300648","name":"星象","tips":"未出场＞6回合时使自身获得100点星辰幻盾","effects":[{"effect":"em_off_field_gt_rounds_in_self_attach_buff_val","args":{"N":"buff:04124","M":"100","A":"6"}}]}
+{"key":"emblem:300649","name":"星识","tips":"回合数为星核层数的整数倍时受到伤害降低35%","effects":[{"effect":"em_self_buff_count_g_round_div_self_buff_cnt_inline_dmg_taken_attack_subPct","args":{"N":"35","A":"0","X":"buff:12006"}}]}
+{"key":"emblem:300650","name":"臂骈","tips":"先出手时使对手冻伤 星移时自身速度强化＞2级则使对手无法换场","effects":[{"effect":"em_first_act_oppo_attach_buff","args":{"N":"buff:01002"}},{"effect":"em_oppo_any_4_weather_self_spd_ge_lock_switch","args":{"X":"weather:20017","Y":"weather:20018","Z":"weather:20019","W":"weather:20020","A":"2"}}]}
+{"key":"emblem:300651","name":"足躏","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300652","name":"背逆","tips":"具有不良时反弹自身怒气值的伤害 仅1次 星移时被弱化则同步弱化对手","effects":[{"effect":"em_has_neg_taken_atk_reflect_anger_once","args":{}},{"effect":"em_r22_weather4_sync_weaken","args":{"X":"weather:20017","Y":"weather:20018","Z":"weather:20019","W":"weather:20020"}}]}
+{"key":"emblem:300653","name":"心惘","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300654","name":"龙御","tips":"后出手时使自身获得龙御","effects":[{"effect":"em_any_last_act_self_attach_buff","args":{"N":"buff:11972"}}]}
+{"key":"emblem:300655","name":"龙塔","tips":"首次上场时获得龙塔 Buff无效 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300656","name":"龙启","tips":"具有速度强弱化时先制技能无视Miss使自身获得天启龙威","effects":[{"effect":"em_any_self_spd_changed_any_2_skill_self_attach_buff","args":{"N":"buff:11985","X":"skill:18627","Y":"skill:18640"}}]}
+{"key":"emblem:300657","name":"风骚","tips":"50%清除对手双攻强化","effects":[{"effect":"em_atk_skill_chance_clear_oppo_both_atk_boosts","args":{"R":"50"}}]}
+{"key":"emblem:300658","name":"邪魔","tips":"对手烧伤时自身造成伤害翻倍","effects":[{"effect":"em_oppo_has_buff_dmg_dealt_attack_addPct","args":{"N":"100","X":"buff:01001"}}]}
+{"key":"emblem:300659","name":"炼魔","tips":"受到伤害＞300时使自身获得久久","effects":[{"effect":"em_dmg_taken_cmp_self_attach_buff","args":{"N":"buff:11066","A":"300"}}]}
+{"key":"emblem:300660","name":"毁灭","tips":"攻击技能附加自身最大体力1/4的伤害","effects":[{"effect":"em_self_mhp_ratio_dmg_dealt_attack_add","args":{"A":"1","B":"4"}}]}
+{"key":"emblem:300663","name":"源力","tips":"造成伤害降低80% 纹章具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300664","name":"源力","tips":"造成伤害增加20%","effects":[{"effect":"em_dmg_dealt_attack_addPct","args":{"N":"20"}}]}
+{"key":"emblem:300665","name":"光热","tips":"依次使用特攻 物攻强化自身物攻物防1级","effects":[{"args":{"target":"self","when":"any"},"code":"if (currentAction.category == skillCategory:2) {\n  self.vars.seqSpec = 1;\n} else if (currentAction.category == skillCategory:1) {\n  if (self.vars.seqSpec == 1) {\n    self.changeState(atk, add, 1);\n    self.changeState(def, add, 1);\n  }\n  self.vars.seqSpec = 0;\n} else {\n  self.vars.seqSpec = 0;\n}","hook":"onSkillDefault"},{"args":{"reason":"any","target":"self","when":"out"},"code":"self.vars.seqSpec = 0;","hook":"onPetChange"}]}
+{"key":"emblem:300666","name":"囤积","tips":"受击怒气翻倍","effects":[{"args":{"N":"100"},"effect":"emblem_hurt_anger_up"}]}
+{"key":"emblem:300667","name":"金翅","tips":"转移自身弱化 天道时每回合使双方失去通天层数15倍的体力","effects":[{"effect":"em_r22_reflect_oppo_weaken","args":{}},{"args":{},"code":"if (self.alive && config.monster(self.monsterId).numbersId == 668 && self.hasBuff(buff:12073)) {\n    const dmg = self.buff(buff:12073).count * 15;\n    if (dmg > 0) {\n        if (oppo.alive) {\n            dealHurt(self, oppo, dmg, pure);\n        }\n        if (self.alive) {\n            dealHurt(self, self, dmg, pure);\n        }\n    }\n}","hook":"onRoundEnd"}]}
+{"key":"emblem:300669","name":"天灵","tips":"行动时恢复10点怒气并减少对手5点怒气","effects":[{"effect":"em_self_anger_add_2","args":{"N":"10"}},{"effect":"em_oppo_alive_oppo_anger_sub","args":{"N":"5"}}]}
+{"key":"emblem:300670","name":"草蘩","tips":"使自身获得草蘩","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:12100"}}]}
+{"key":"emblem:300671","name":"星刺魔能宝石","tips":"增加★星刺10点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"10","X":"skill:11880"}}]}
+{"key":"emblem:300672","name":"天星魔能宝石","tips":"增加★天星10%命中率","effects":[{"args":{"N":"10","X":"skill:11951"},"effect":"emblem_skill_accuracy_up"}]}
+{"key":"emblem:300673","name":"旋星魔能宝石","tips":"使★旋星附加10点伤害","effects":[{"effect":"em_skill_eq_dmg_dealt_attack_add","args":{"N":"10","X":"skill:12085"}}]}
+{"key":"emblem:300674","name":"繁星魔能宝石","tips":"使★繁星附加10点伤害","effects":[{"effect":"em_skill_eq_dmg_dealt_attack_add","args":{"N":"10","X":"skill:12196"}}]}
+{"key":"emblem:300675","name":"水星魔能宝石","tips":"魔能宝石无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300676","name":"辰星魔能宝石","tips":"使★辰星使自身获得10点辰星强化","effects":[{"effect":"em_skill_eq_self_attach_buff_value_valueOp_set","args":{"N":"buff:03615","M":"10","X":"skill:12389"}}]}
+{"key":"emblem:300677","name":"金星魔能宝石","tips":"使★金星使自身获得10点物防提升","effects":[{"effect":"em_skill_eq_self_attach_buff_value_valueOp_set","args":{"N":"buff:03568","M":"10","X":"skill:12581"}}]}
+{"key":"emblem:300678","name":"双星魔能宝石","tips":"增加★双星10点威力 使双星连击无效 魔能宝石具有负作用 请勿购买或谨慎购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300679","name":"巨蟹魔能宝石","tips":"增加★钳星10点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"10","X":"skill:12891"}}]}
+{"key":"emblem:300680","name":"狮子魔能宝石","tips":"增加★芒星10点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"10","X":"skill:13155"}}]}
+{"key":"emblem:300681","name":"处女魔能宝石","tips":"增加★仙星10点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"10","X":"skill:13342"}}]}
+{"key":"emblem:300682","name":"天秤魔能宝石","tips":"使★霸星附加15点伤害","effects":[{"effect":"em_skill_eq_dmg_dealt_attack_add","args":{"N":"15","X":"skill:13498"}}]}
+{"key":"emblem:300683","name":"斩灵魔能宝石","tips":"增加飞叶风暴5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:13698"}}]}
+{"key":"emblem:300684","name":"涟漪魔能宝石","tips":"使水逝效果增至155%","effects":[{"effect":"emblem_skill_fixed_damage_up","args":{"N":"55","X":"skill:13670"}}]}
+{"key":"emblem:300685","name":"百魁魔能宝石","tips":"使对手具有重心不稳时每回合失去5点体力","effects":[{"effect":"em_oppo_has_buff_round_oppo_fixed_hurt","args":{"N":"5","X":"buff:03795"}}]}
+{"key":"emblem:300686","name":"风姬魔能宝石","tips":"对手具有镰鼬之术时失去10点体力","effects":[{"effect":"em_oppo_has_buff_round_oppo_fixed_hurt","args":{"N":"10","X":"buff:11260"}}]}
+{"key":"emblem:300687","name":"震天魔能宝石","tips":"增加震天裂空拳5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:13667"}}]}
+{"key":"emblem:300688","name":"苍龙魔能宝石","tips":"增加苍龙怒涛波5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:13781"}}]}
+{"key":"emblem:300689","name":"赤焰魔能宝石","tips":"增加赤焰冥火冲5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:13998"}}]}
+{"key":"emblem:300690","name":"光轮魔能宝石","tips":"无法安装 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300691","name":"擎天魔能宝石","tips":"魔能宝石无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300692","name":"傲世魔能宝石","tips":"增加狂魔连斩5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:14899"}}]}
+{"key":"emblem:300693","name":"极光魔能宝石","tips":"增加极光幻化波5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:15204"}}]}
+{"key":"emblem:300694","name":"沙虎魔能宝石","tips":"增加沙虎绚光斩5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:15574"}}]}
+{"key":"emblem:300695","name":"暗流魔能宝石","tips":"增加瞬杀影丸斩5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:15727"}}]}
+{"key":"emblem:300696","name":"崛地魔能宝石","tips":"增加精钢毒龙钻5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:15985"}}]}
+{"key":"emblem:300697","name":"冰山魔能宝石","tips":"使盾之契约的恢复量增至30%","effects":[{"effect":"em_r22_skill_heal_set_self_mhp_ratio","args":{"A":"30","B":"100","X":"skill:16225"}}]}
+{"key":"emblem:300698","name":"机甲王魔能宝石","tips":"使浮游光束炮必中","effects":[{"args":{"X":"skill:16452"},"effect":"emblem_skill_sure_hit"}]}
+{"key":"emblem:300699","name":"王权","tips":"使自身获得王权","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:11474"}}]}
+{"key":"emblem:300700","name":"星王魔能宝石","tips":"增加星群守护5点威力","effects":[{"effect":"em_skill_eq_power_add","args":{"N":"5","X":"skill:15696"}}]}
+{"key":"emblem:300701","name":"圣翼","tips":"体力＜1/2时强化技能每项强化50%效果2倍","effects":[{"effect":"em_low_hp_status_skill_chance_boost_double","args":{"A":"1","B":"2","R":"50"}}]}
+{"key":"emblem:300702","name":"帝刃","tips":"使自身获得雷神帝刃","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:11151"}}]}
+{"key":"emblem:300703","name":"创世觉醒石","tips":"习得创世觉醒并获得【变身惩罚】：出战时整场战斗禁用复活药","effects":[{"effect":"emblem_ban_revive_items","args":{}}]}
+{"key":"emblem:300704","name":"开元觉醒石","tips":"习得开元觉醒并获得【变身惩罚】：出战时整场战斗禁用复活药","effects":[{"effect":"emblem_ban_revive_items","args":{}}]}
+{"key":"emblem:300705","name":"混沌觉醒石","tips":"习得混沌觉醒并获得【变身惩罚】：出战时整场战斗禁用复活药","effects":[{"effect":"emblem_ban_revive_items","args":{}}]}
+{"key":"emblem:300706","name":"超念魔能宝石","tips":"使圣妖灵连破附加1次必中连击","effects":[{"effect":"em_skill_eq_gcombo_add","args":{"N":"1","X":"skill:16575"}}]}
+{"key":"emblem:300707","name":"斗魂魔能宝石","tips":"使鬼灵乱斩附加1次必中连击","effects":[{"effect":"em_skill_eq_gcombo_add","args":{"N":"1","X":"skill:16712"}}]}
+{"key":"emblem:300708","name":"宇宙","tips":"纹章无效 请勿购买","effects":[{"effect":"emblem_no_battle_effect","args":{}}]}
+{"key":"emblem:300709","name":"圣灵变身","tips":"习得神圣觉醒并获得【变身惩罚】：出战时整场战斗禁用复活药","effects":[{"effect":"emblem_ban_revive_items","args":{}}]}
+{"key":"emblem:300710","name":"大圣","tips":"习得古魂締契 自带法外分身","effects":[{"args":{"N":"buff:11738"},"effect":"emblem_game_start_attach_buff"},{"effect":"em_event_buff_buff_perm_3","args":{"X":"buff:11738"}},{"effect":"em_event_buff_buff_undispellable","args":{"X":"buff:11738"}}]}
+{"key":"emblem:300711","name":"雷啸","tips":"怒气＞对手时使天柩雷啸斩无视对手双防强化","effects":[{"effect":"em_skill_eq_self_anger_cmp_oppo_oppo_def_boost_ignore_stage_boost","args":{"X":"skill:18422"}},{"effect":"em_skill_eq_self_anger_cmp_oppo_oppo_spf_boost_ignore_stage_boost","args":{"X":"skill:18422"}}]}
+{"key":"emblem:300712","name":"熔锻","tips":"换下场时使对手获得暗焱 使用熔岩躯体也会获得熔岩血脉","effects":[{"effect":"em_pet_out_se_oppo_attach_buff","args":{"N":"buff:11902"}},{"args":{"N":"buff:11895","X":"skill:18429"},"effect":"emblem_skill_any_attach_buff"}]}
+{"key":"emblem:300713","name":"破晓","tips":"对手具有烧伤时恢复自身造成伤害2/3的体力","effects":[{"effect":"em_oppo_has_buff_dmg_ratio_self_hp_add","args":{"X":"buff:01001","A":"2","B":"3"}}]}
+{"key":"emblem:300714","name":"北冥","tips":"上场时自带通天者并使通天上限+5","effects":[{"effect":"em_game_start_self_attach_buff","args":{"N":"buff:12072"}},{"effect":"em_pet_in_self_attach_buff","args":{"N":"buff:12072"}},{"args":{"N":"5","X":"buff:12073"},"effect":"emblem_self_buff_max_count_up"}]}
+{"key":"emblem:700191","name":"王权","tips":"使自身获得王权","effects":[{"effect":"emblem_game_start_attach_buff","args":{"N":"buff:11474"}}]}

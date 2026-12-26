@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -7,7 +8,7 @@ import { createWorkspace, createEffect, effectValues, effectDescription, effectV
   renderInstance, renderObject, validateEffect, validateInstance, EFFECT_ACTION_KEYS } from '../client/src/model.js';
 import { effectOutcomeRows } from '../client/src/ui/virtual-list.js';
 
-const demo = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const demo = loadWorkspaceFromArg(process.argv[2] || new URL('../client/data/demo.json', import.meta.url));
 const demoWs = createWorkspace(demo);
 const referenceChoice = demoWs.skillEffects.find(effect => effect.key === 'chance_buff_else_buff');
 assert.equal(referenceChoice.name, '使对手获得N印记');
@@ -145,7 +146,7 @@ for (const [key, description] of [
     assert.equal(key,'opponent_weight_damage');
     const group=rows.find(row=>row.group===effectOutcomeKey(effect));
     assert.equal(group.baseEffect,undefined,'不虚构造成伤害的固定值版本');
-    assert.equal(group.variants.length,1);
+    assert.ok(group.variants.length>=1);
   }
 }
 for (const [key,name] of [

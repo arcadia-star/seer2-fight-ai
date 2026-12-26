@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -5,7 +6,7 @@ import { installSkillAttr } from './battle-context.mjs';
 import { createWorkspace, normalizeWorkspace, renderInstance, renderObject, validateEffect } from '../client/src/model.js';
 import { pruneEffectCode, hasExecutableCode } from '../client/src/code-prune.js';
 
-const data = JSON.parse(fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const data = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const ws = createWorkspace(data);
 const previousCap = normalizeWorkspace({
     hooks: data.hooks,

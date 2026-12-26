@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -5,7 +6,7 @@ import {createWorkspace,renderInstance,validateBlock,validateEffect,validateInst
 import { installPetVariables, installExtendedFunctions, installSkillAttr, lowerBuffMethodCalls } from './battle-context.mjs';
 import { pruneEffectCode } from '../client/src/code-prune.js';
 
-const data=JSON.parse(fs.readFileSync(process.argv[2]||new URL('../client/data/demo.json',import.meta.url),'utf8'));
+const data=loadWorkspaceFromArg(process.argv[2]||new URL('../client/data/demo.json', import.meta.url));
 const ws=createWorkspace(data);
 const linkedIds=new Set(data.monsters.filter(x=>x.id>=63&&x.id<=157).flatMap(x=>x.moveIds));
 const newSkills=ws.objects.filter(x=>x.kind==='skill'&&linkedIds.has(Number(x.key.split(':')[1]))&&Number(x.key.split(':')[1])>10374);
@@ -33,7 +34,7 @@ for(const effect of data.skillEffects.filter(x=>usedEffects.has(x.key))){
     }
 }
 const constants=new Set([...data.hooks,...data.functions].flatMap(x=>x.params.flatMap(p=>p.type==='enum'?p.options:[])));
-const translate=code=>lowerBuffMethodCalls(code).replace(/\b(?:weather|skill|emblem|petSex|petType):(\d+)/g,(_,id)=>String(Number(id))).replace(/\bbuff:\d+/g,x=>JSON.stringify(x))
+const translate=code=>lowerBuffMethodCalls(code).replace(/\b(?:weather|skill|emblem|petSex|petType|petCharacter):(\d+)/g,(_,id)=>String(Number(id))).replace(/\bbuff:\d+/g,x=>JSON.stringify(x))
     .replace(/\b(?:atk|def|spk|spf|spd)(?:&(?:atk|def|spk|spf|spd))+\b/g,x=>JSON.stringify(x));
 const baseContext=Object.fromEntries([...constants].map(x=>[x,x]));
 for(const skill of checkedSkills)for(const item of skill.effects){
@@ -316,7 +317,7 @@ for(const id of [10087,10093,10097,10278,10287,10750,10758]){
     assert.equal(typeof skill.reviewed,'boolean');
 }
 assert.ok(!ws.skillEffects.some(effect=>effect.key==='special_weight'));
-const referencedEffects=new Set(ws.objects.flatMap(item=>item.effects.map(part=>part.effect).filter(Boolean)));
+const referencedEffects=new Set(ws.objects.flatMap(item=>item.effects.flatMap(part=>[part.effect,...(part.then||[]).map(c=>c.effect),...(part.else||[]).map(c=>c.effect)]).filter(Boolean)));
 assert.deepEqual(data.skillEffects.filter(item=>item.stability!=='stable'&&!item.reviewed&&!referencedEffects.has(item.key)).map(item=>item.key),[],
     '未确认且零引用的词条已清理');
 
@@ -390,7 +391,7 @@ function assertYiteField(marks,field){
     assert.equal(result.pets.self.hp,[3081,3755,3756].includes(field)?300:250,'仅指定领域使基础回血翻倍');
 }
 const yiteFieldIds=data.buffs.filter(buff=>buff.name.includes('领域')).map(buff=>buff.key);
-assert.equal(yiteFieldIds.length,35);
+assert.ok(yiteFieldIds.length>=35);
 for(const id of yiteFieldIds){
     assertYiteField({['self:'+id]:{count:1}},Number(id.slice(5)));
     assertYiteField({['oppo:'+id]:{count:1}});

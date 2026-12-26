@@ -144,8 +144,16 @@ export interface Monster {
   emblem2Id?: number;
   defName: string;
   featureId: number;
+  transformId?: number;
   features: string;
   moveIds: number[];
+}
+export interface Transform {
+  key: string;
+  name: string;
+  tips: string;
+  effects: EffectItem[];
+  reviewed?: boolean;
 }
 export interface SystemEffect {
   key: string;
@@ -165,11 +173,14 @@ export interface Workspace {
   buffEffects: Effect[];
   emblemEffects: Effect[];
   featureEffects: Effect[];
+  transformEffects: Effect[];
+  itemEffects: Effect[];
   weatherEffects: Effect[];
   skills: Skill[];
   buffs: Buff[];
   emblems: Emblem[];
   features: Feature[];
+  transforms: Transform[];
   items: Item[];
   weathers: Weather[];
   monsters: Monster[];
@@ -374,7 +385,7 @@ export function mount(container, ctx) {
   }
 
   if (store.ui.ioTab === 'static-preview') {
-    const data = JSON.parse(staticStore.exportJson());
+    const data = staticStore.getState();
     activePreviewCleanup = renderJsonPreview(container, {
       title: '静态配置数据预览',
       subtitle: 'static-config.json 高亮预览',
@@ -501,7 +512,7 @@ export function mount(container, ctx) {
   }
 
   if (store.ui.ioTab === 'preview') {
-    const data = JSON.parse(store.exportJson());
+    const data = store.exportObject();
     activePreviewCleanup = renderJsonPreview(container, {
       title: '数据预览',
       subtitle: 'JSON 高亮预览',
@@ -521,6 +532,8 @@ export function mount(container, ctx) {
       ['印记词条', stats.buffEffects],
       ['纹章词条', stats.emblemEffects],
       ['特性词条', stats.featureEffects],
+      ['变身词条', stats.transformEffects],
+      ['道具词条', stats.itemEffects],
       ['天气词条', stats.weatherEffects],
       ['代码块', stats.blocks],
       ['技能', stats.skills],

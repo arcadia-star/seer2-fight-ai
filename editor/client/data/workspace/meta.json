@@ -1,0 +1,2528 @@
+{
+  "fileType": "effect-workspace",
+  "version": 2,
+  "name": "demo1.json",
+  "hooks": [
+    {
+      "key": "onGameStart",
+      "params": []
+    },
+    {
+      "key": "onGameEnd",
+      "params": []
+    },
+    {
+      "key": "onRoundStart",
+      "params": []
+    },
+    {
+      "key": "onRoundEnd",
+      "params": []
+    },
+    {
+      "key": "onTurnSelect",
+      "params": []
+    },
+    {
+      "key": "onTurnStart",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "onMoveStart",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "onTurnEnd",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "onSkillDefault",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        },
+        {
+          "key": "when",
+          "type": "enum",
+          "options": [
+            "any",
+            "hit",
+            "miss",
+            "critical"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "onMoveEnd",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "onPetAttr",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        },
+        {
+          "key": "attr",
+          "type": "enum",
+          "options": [
+            "height",
+            "weight",
+            "level",
+            "atk",
+            "def",
+            "spk",
+            "spf",
+            "spd",
+            "evasionRate",
+            "immuneSideEffect",
+            "canSwitch",
+            "canChangeWeather",
+            "featureEnabled",
+            "type1",
+            "type2"
+          ]
+        },
+        {
+          "key": "phase",
+          "type": "enum",
+          "options": [
+            "init",
+            "modify",
+            "post",
+            "clamp"
+          ],
+          "required": false,
+          "defaultValue": "modify"
+        }
+      ]
+    },
+    {
+      "key": "onSkillAttr",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        },
+        {
+          "key": "attr",
+          "type": "enum",
+          "options": [
+            "enable",
+            "critical",
+            "criticalRate",
+            "combo",
+            "moveCount",
+            "power",
+            "accuracy",
+            "accuracyRate",
+            "priority",
+            "anger",
+            "ignoreShield",
+            "oppoDefStage",
+            "oppoSpfStage",
+            "typeRate",
+            "criticalDamageRate",
+            "category",
+            "type1",
+            "guaranteedCombo",
+            "oppoEvasionRate",
+            "selfAtkStage",
+            "selfSpkStage",
+            "attackMode"
+          ]
+        },
+        {
+          "key": "phase",
+          "type": "enum",
+          "options": [
+            "init",
+            "modify",
+            "clamp"
+          ],
+          "required": false,
+          "defaultValue": "modify"
+        }
+      ]
+    },
+    {
+      "key": "onDamageAttr",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        },
+        {
+          "key": "direction",
+          "type": "enum",
+          "options": [
+            "dealt",
+            "taken"
+          ],
+          "required": false,
+          "defaultValue": "dealt"
+        },
+        {
+          "key": "channel",
+          "type": "enum",
+          "options": [
+            "attack",
+            "fixed",
+            "percent",
+            "pure",
+            "buff",
+            "recoil",
+            "reflect",
+            "any"
+          ],
+          "required": false,
+          "defaultValue": "any"
+        },
+        {
+          "key": "stage",
+          "type": "enum",
+          "options": [
+            "calculate",
+            "split",
+            "immune",
+            "nullify",
+            "absorb",
+            "shield",
+            "survive",
+            "apply",
+            "after"
+          ],
+          "required": false,
+          "defaultValue": "calculate"
+        }
+      ]
+    },
+    {
+      "key": "onStateChange",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        },
+        {
+          "key": "attr",
+          "type": "enum",
+          "options": [
+            "hp",
+            "anger",
+            "mhp",
+            "alive",
+            "atk",
+            "def",
+            "spk",
+            "spf",
+            "spd",
+            "hit",
+            "eva",
+            "anyStage"
+          ]
+        },
+        {
+          "key": "op",
+          "type": "enum",
+          "options": [
+            "add",
+            "sub",
+            "set"
+          ]
+        },
+        {
+          "key": "phase",
+          "type": "enum",
+          "options": [
+            "before",
+            "clamp",
+            "after"
+          ],
+          "required": false,
+          "defaultValue": "before"
+        }
+      ]
+    },
+    {
+      "key": "onBuffChange",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        },
+        {
+          "key": "when",
+          "type": "enum",
+          "options": [
+            "attach",
+            "start",
+            "change",
+            "end"
+          ]
+        },
+        {
+          "key": "phase",
+          "type": "enum",
+          "options": [
+            "before",
+            "after"
+          ],
+          "required": false,
+          "defaultValue": "after"
+        },
+        {
+          "key": "attr",
+          "type": "enum",
+          "options": [
+            "none",
+            "blocked",
+            "round",
+            "count",
+            "maxCount",
+            "point",
+            "maxPoint",
+            "value",
+            "elapse",
+            "polarity",
+            "dispellable",
+            "copyable",
+            "shield"
+          ],
+          "required": false,
+          "defaultValue": "none"
+        },
+        {
+          "key": "reason",
+          "type": "enum",
+          "options": [
+            "round",
+            "count",
+            "point",
+            "remove",
+            "any"
+          ],
+          "required": false,
+          "defaultValue": "any"
+        }
+      ]
+    },
+    {
+      "key": "onPetChange",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        },
+        {
+          "key": "when",
+          "type": "enum",
+          "options": [
+            "in",
+            "out"
+          ]
+        },
+        {
+          "key": "reason",
+          "type": "enum",
+          "options": [
+            "switch",
+            "faint",
+            "transform",
+            "any"
+          ],
+          "required": false,
+          "defaultValue": "any"
+        }
+      ]
+    },
+    {
+      "key": "onItemAttr",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        },
+        {
+          "key": "attr",
+          "type": "enum",
+          "options": [
+            "enable"
+          ]
+        },
+        {
+          "key": "phase",
+          "type": "enum",
+          "options": [
+            "init",
+            "modify",
+            "clamp"
+          ],
+          "required": false,
+          "defaultValue": "modify"
+        }
+      ],
+      "reviewed": true
+    },
+    {
+      "key": "onItemUse",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "this",
+            "self",
+            "oppo",
+            "selfTeam",
+            "oppoTeam",
+            "any"
+          ]
+        }
+      ],
+      "reviewed": true
+    }
+  ],
+  "functions": [
+    {
+      "key": "changeAttr",
+      "params": [
+        {
+          "key": "operation",
+          "type": "enum",
+          "options": [
+            "add",
+            "sub",
+            "set",
+            "mul",
+            "nlt",
+            "ngt",
+            "final",
+            "addPct",
+            "subPct"
+          ]
+        },
+        {
+          "key": "value",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "lazy",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "preview",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "condition",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "description",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "allowed": [
+        "onPetAttr",
+        "onSkillAttr",
+        "onDamageAttr",
+        "onStateChange",
+        "onBuffChange",
+        "onItemAttr"
+      ]
+    },
+    {
+      "key": "dealHurt",
+      "params": [
+        {
+          "key": "source",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        },
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        },
+        {
+          "key": "amount",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "channel",
+          "type": "enum",
+          "options": [
+            "attack",
+            "buff",
+            "fixed",
+            "percent",
+            "pure",
+            "recoil",
+            "reflect"
+          ]
+        },
+        {
+          "key": "category",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "critical",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "ignoreShield",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "sideEffect",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "nonLethal",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "split",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "typeRate",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "allowed": [
+        "onRoundEnd",
+        "onSkillDefault",
+        "onDamageAttr"
+      ]
+    },
+    {
+      "key": "replaySkillEffects",
+      "params": [
+        {
+          "key": "skillId",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "allowed": [
+        "onSkillDefault"
+      ]
+    }
+  ],
+  "extendedFunctions": [
+    {
+      "key": "attachRandomAbnormalBuff",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        }
+      ],
+      "allowed": [
+        "onBuffChange",
+        "onSkillDefault"
+      ],
+      "implementation": "let count = 0;\nfor (const b of config.buffs) {\n    if (isAbnormalBuff(b.id) && !$target.hasBuff(b.id)) {\n        count += 1;\n    }\n}\nif (count > 0) {\n    const pick = randRange(0, count - 1);\n    let idx = 0;\n    for (const b of config.buffs) {\n        if (isAbnormalBuff(b.id) && !$target.hasBuff(b.id)) {\n            if (idx == pick) {\n                $target.attachBuff(b.id);\n                return;\n            }\n            idx += 1;\n        }\n    }\n}"
+    },
+    {
+      "key": "attachRandomNegativeBuff",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        }
+      ],
+      "allowed": [
+        "onBuffChange",
+        "onSkillDefault"
+      ],
+      "implementation": "let count = 0;\nfor (const b of config.buffs) {\n    if (isNegativeBuff(b.id) && !$target.hasBuff(b.id)) {\n        count += 1;\n    }\n}\nif (count > 0) {\n    const pick = randRange(0, count - 1);\n    let idx = 0;\n    for (const b of config.buffs) {\n        if (isNegativeBuff(b.id) && !$target.hasBuff(b.id)) {\n            if (idx == pick) {\n                $target.attachBuff(b.id);\n                return;\n            }\n            idx += 1;\n        }\n    }\n}"
+    },
+    {
+      "key": "clearAbnormalBuffs",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        }
+      ],
+      "allowed": [
+        "onSkillDefault"
+      ],
+      "implementation": "for (let i = $target.buffs.length - 1; i >= 0; i -= 1) {\n    const b = $target.buffs[i];\n    if (isAbnormalBuff(b.id)) {\n        $target.removeBuff(b.id);\n    }\n}"
+    },
+    {
+      "key": "countConsecutiveHits",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "let count = 0;\nlet expectedRound = arena.round - 1;\nfor (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid != $pid) {\n        continue;\n    }\n    if (record.round != expectedRound || record.skill != $skillId || record.hit <= 0) {\n        return count;\n    }\n    count += 1;\n    expectedRound -= 1;\n}\nreturn count;"
+    },
+    {
+      "key": "countConsecutiveUses",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "let count = 0;\nlet expectedRound = arena.round - 1;\nfor (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid != $pid) {\n        continue;\n    }\n    if (record.round != expectedRound || record.skill != $skillId || record.hit < 0) {\n        return count;\n    }\n    count += 1;\n    expectedRound -= 1;\n}\nreturn count;"
+    },
+    {
+      "key": "currentTurnCombo",
+      "params": [],
+      "implementation": "const mrec = arena.currentMoveRecord;\nif (mrec != null && mrec.combo >= 0) {\n    return mrec.combo;\n}\nconst record = arena.currentTurnRecord;\nif (record == null) {\n    return -1;\n}\nreturn record.combo;"
+    },
+    {
+      "key": "currentTurnDamage",
+      "params": [],
+      "implementation": "const mrec = arena.currentMoveRecord;\nif (mrec != null && mrec.damage >= 0) {\n    return mrec.damage;\n}\nconst record = arena.currentTurnRecord;\nif (record == null) {\n    return -1;\n}\nreturn record.damage;"
+    },
+    {
+      "key": "dealRecoil",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        },
+        {
+          "key": "amount",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "allowed": [
+        "onSkillDefault"
+      ],
+      "implementation": "dealHurt($target, $target, $amount, recoil);"
+    },
+    {
+      "key": "hasActedThisRound",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "for (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round < arena.round) {\n        return false;\n    }\n    if (record.round == arena.round && record.movePid == $pid) {\n        return true;\n    }\n}\nreturn false;"
+    },
+    {
+      "key": "isAbnormalBuff",
+      "params": [
+        {
+          "key": "buffId",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "implementation": "return $buffId >= 1 && $buffId <= 999;"
+    },
+    {
+      "key": "isAttackCategory",
+      "params": [
+        {
+          "key": "category",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "return $category == skillCategory:1 || $category == skillCategory:2 || $category == skillCategory:80 || $category == skillCategory:81;"
+    },
+    {
+      "key": "isFirstAppearanceRound",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "for (const record of arena.appearedRecords) {\n    if (record.pid == $pid) {\n        return record.round == arena.round;\n    }\n}\nreturn false;"
+    },
+    {
+      "key": "isFirstSkillUseAfterSwitch",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "skill",
+          "options": []
+        }
+      ],
+      "implementation": "for (let i = arena.appearedRecords.length - 1; i >= 0; i -= 1) {\n    const appeared = arena.appearedRecords[i];\n    if (appeared.pid != $pid) {\n        continue;\n    }\n    if (appeared.round == 1) {\n        return false;\n    }\n    for (let j = arena.turnRecords.length - 1; j >= 0; j -= 1) {\n        const record = arena.turnRecords[j];\n        if (record.round < appeared.round) {\n            return true;\n        }\n        if (record.round < arena.round && record.movePid == $pid && record.skill == $skillId) {\n            return false;\n        }\n    }\n    return true;\n}\nreturn false;"
+    },
+    {
+      "key": "isFromSystem",
+      "params": [
+        {
+          "key": "systemId",
+          "type": "system",
+          "options": []
+        }
+      ],
+      "implementation": "const n = arena.sourceStack.length;\nreturn n > 0 && arena.sourceStack[n - 1].system == $systemId;"
+    },
+    {
+      "key": "isNegativeBuff",
+      "params": [
+        {
+          "key": "buffId",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "implementation": "return $buffId >= 1000 && $buffId <= 1999;"
+    },
+    {
+      "key": "isShieldBuff",
+      "params": [
+        {
+          "key": "buffId",
+          "type": "buff",
+          "options": []
+        }
+      ],
+      "implementation": "const cfg = config.buff($buffId);\nif (cfg.shield != null) {\n    return cfg.shield > 0;\n}\nreturn $buffId >= 4000 && $buffId <= 4999;"
+    },
+    {
+      "key": "previousRoundDamage",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "let round = arena.round - 1;\nfor (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round < round) {\n        return -1;\n    }\n    if (record.round == round && record.movePid == $pid) {\n        return record.damage;\n    }\n}\nreturn -1;"
+    },
+    {
+      "key": "previousSkillId",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "excludedSkillId",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "for (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid == $pid) {\n        if ($excludedSkillId > 0 && (record.skill == $excludedSkillId || record.selectedSkill == $excludedSkillId)) {\n            return 0;\n        }\n        return record.skill;\n    }\n}\nreturn 0;"
+    },
+    {
+      "key": "randomPetSkill",
+      "params": [
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        },
+        {
+          "key": "excludedSkillId",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "allowed": [
+        "onTurnStart"
+      ],
+      "implementation": "let count = 0;\nfor (const s of $target.skills) {\n    if (s.id != $excludedSkillId && s.anger <= $target.anger) {\n        count += 1;\n    }\n}\nif (count > 0) {\n    const pick = randRange(1, count);\n    let idx = 0;\n    for (const s of $target.skills) {\n        if (s.id != $excludedSkillId && s.anger <= $target.anger) {\n            idx += 1;\n            if (idx == pick) {\n                return s.id;\n            }\n        }\n    }\n}\nreturn 0;"
+    },
+    {
+      "key": "skillLastMissed",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "skill",
+          "options": []
+        }
+      ],
+      "implementation": "for (let i = arena.turnRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid == $pid && record.skill == $skillId) {\n        return record.hit == 0;\n    }\n}\nreturn false;"
+    },
+    {
+      "key": "skillUseCount",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "skill",
+          "options": []
+        }
+      ],
+      "implementation": "let count = 0;\nfor (let i = 0; i < arena.turnRecords.length; i += 1) {\n    const record = arena.turnRecords[i];\n    if (record.round == arena.round && record.turn == arena.turn) {\n        continue;\n    }\n    if (record.movePid == $pid && record.skill == $skillId) {\n        count += 1;\n    }\n}\nreturn count;"
+    },
+    {
+      "key": "transferAbnormalBuffs",
+      "params": [
+        {
+          "key": "source",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        },
+        {
+          "key": "target",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        }
+      ],
+      "allowed": [
+        "onSkillDefault"
+      ],
+      "implementation": "for (let i = $source.buffs.length - 1; i >= 0; i -= 1) {\n    const b = $source.buffs[i];\n    if (isAbnormalBuff(b.id)) {\n        $target.attachBuff(b.id, round = b.round, count = b.count, point = b.point, value = b.value);\n        $source.removeBuff(b.id);\n    }\n}"
+    },
+    {
+      "key": "countConsecutiveMoves",
+      "params": [
+        {
+          "key": "pid",
+          "type": "default",
+          "options": []
+        },
+        {
+          "key": "skillId",
+          "type": "default",
+          "options": []
+        }
+      ],
+      "implementation": "let startRound = 1;\nfor (const a of arena.appearedRecords) {\n    if (a.pid == $pid) {\n        startRound = a.round;\n    }\n}\nlet count = 0;\nlet maxRound = arena.round;\nfor (let i = arena.moveRecords.length - 1; i >= 0; i -= 1) {\n    const record = arena.moveRecords[i];\n    if (record.movePid != $pid) {\n        continue;\n    }\n    if (record.round < startRound || record.round < maxRound - 1 || record.skill != $skillId || record.hit < 0) {\n        return count;\n    }\n    count += 1;\n    maxRound = record.round;\n}\nreturn count;"
+    },
+    {
+      "key": "totalIv",
+      "params": [
+        {
+          "key": "pet",
+          "type": "enum",
+          "options": [
+            "self",
+            "oppo"
+          ]
+        }
+      ],
+      "implementation": "return $pet.init.iv.hp + $pet.init.iv.atk + $pet.init.iv.def + $pet.init.iv.spk + $pet.init.iv.spf + $pet.init.iv.spd;"
+    }
+  ],
+  "weathers": [
+    {
+      "key": "weather:20001",
+      "name": "晴天",
+      "tips": "草系/光系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:2"
+          }
+        },
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:12"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20002",
+      "name": "雨天",
+      "tips": "水系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:3"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20003",
+      "name": "炎热",
+      "tips": "火系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:4"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20004",
+      "name": "暴风雪",
+      "tips": "冰系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:10"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20005",
+      "name": "沙尘暴",
+      "tips": "沙漠系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:16"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20006",
+      "name": "地震",
+      "tips": "地面系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:9"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20007",
+      "name": "雷暴天",
+      "tips": "电系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:8"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20008",
+      "name": "飓风",
+      "tips": "飞行系/风系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:7"
+          }
+        },
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:5"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20009",
+      "name": "夜幕",
+      "tips": "暗影系/特质系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:13"
+          }
+        },
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:18"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20010",
+      "name": "异空间",
+      "tips": "超能系/神秘系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:11"
+          }
+        },
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:17"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20011",
+      "name": "虫群",
+      "tips": "虫系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:6"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20012",
+      "name": "古战场",
+      "tips": "战斗系/龙系/上古系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:14"
+          }
+        },
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:15"
+          }
+        },
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:20"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20013",
+      "name": "龙栖之地",
+      "tips": "龙系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:15"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20014",
+      "name": "寰宇",
+      "tips": "特质系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:18"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20015",
+      "name": "远古遗迹",
+      "tips": "上古系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:20"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20016",
+      "name": "圣域",
+      "tips": "圣灵系/神迹系/神遁系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:21"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20017",
+      "name": "星移",
+      "tips": "降低双方50点全能力值",
+      "effects": [
+        {
+          "effect": "weather_all_stats_down",
+          "args": {
+            "N": "50"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20018",
+      "name": "2级星移",
+      "tips": "降低双方100点全能力值",
+      "effects": [
+        {
+          "effect": "weather_all_stats_down",
+          "args": {
+            "N": "100"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20019",
+      "name": "3级星移",
+      "tips": "降低双方200点全能力值",
+      "effects": [
+        {
+          "effect": "weather_all_stats_down",
+          "args": {
+            "N": "200"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20020",
+      "name": "MAX星移",
+      "tips": "降低双方333点全能力值",
+      "effects": [
+        {
+          "effect": "weather_all_stats_down",
+          "args": {
+            "N": "333"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20021",
+      "name": "星域",
+      "tips": "每回合特质系精灵恢复25点体力 非特质系精灵失去25点体力",
+      "effects": [
+        {
+          "effect": "weather_type_round_heal",
+          "args": {
+            "N": "25",
+            "X": "petType:18"
+          }
+        },
+        {
+          "effect": "weather_non_type_round_loss",
+          "args": {
+            "N": "25",
+            "X": "petType:18"
+          }
+        }
+      ]
+    },
+    {
+      "key": "weather:20022",
+      "name": "烈日",
+      "tips": "火系/光系精灵的本系技能伤害提高35%",
+      "effects": [
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:4"
+          }
+        },
+        {
+          "effect": "weather_type_damage_up",
+          "args": {
+            "N": "35",
+            "X": "petType:12"
+          }
+        }
+      ]
+    }
+  ],
+  "systemEffects": [
+    {
+      "key": "system:101",
+      "name": "游戏开始，初始体力",
+      "tips": "",
+      "effects": [
+        {
+          "hook": "onGameStart",
+          "args": {},
+          "code": "for (const pet of arena.pets) {\n    if (pet.init.mhp > 0) {\n        pet.mhp = pet.init.mhp;\n    } else {\n        const base = config.monster(pet.monsterId).hp;\n        const iv = pet.init.iv.hp;\n        const ev = pet.init.ev.hp;\n        const rate = config.character(pet.init.character).hp;\n        pet.mhp = (((base * 2 + ev / 4 + iv) * pet.level / 100) + 10) * rate / 100;\n    }\n    if (pet.init.hp > 0) {\n        pet.hp = min(pet.init.hp, pet.mhp);\n    } else {\n        pet.hp = pet.mhp;\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:102",
+      "name": "游戏开始，初始怒气",
+      "tips": "",
+      "effects": [
+        {
+          "hook": "onGameStart",
+          "args": {},
+          "code": "for (const pet of arena.fightingPets) {\n    if (pet.alive > 0) {\n        pet.anger = 20\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:111",
+      "name": "回合结束，恢复怒气",
+      "tips": "",
+      "effects": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "for (const pet of arena.fightingPets) {\n    if (pet.alive > 0) {\n        pet.anger += 15\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:112",
+      "name": "回合结束，流逝印记",
+      "tips": "",
+      "effects": [
+        {
+          "hook": "onRoundEnd",
+          "args": {},
+          "code": "for (const pet of arena.fightingPets) {\n    if (pet.alive > 0) {\n        for (const buff of pet.buffs) {\n            if (buff.elapse) {\n                buff.round -= 1\n            }\n        }\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:201",
+      "name": "精灵状态，约束",
+      "tips": "状态变化写入前对最终候选状态值执行合法区间约束（phase = clamp）",
+      "effects": [
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "alive",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "hp",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(ngt, value = () => self.mhp);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "mhp",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "anger",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 100);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "atk",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "def",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "spk",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "spf",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "spd",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "hit",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "eva",
+            "op": "set",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        }
+      ]
+    },
+    {
+      "key": "system:202",
+      "name": "精灵状态，hp、alive联动",
+      "tips": "体力变化后，若当前体力 <= 0 且仍存活，则将存活状态更新为 0",
+      "effects": [
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "hp",
+            "op": "sub",
+            "phase": "after"
+          },
+          "code": "if (self.hp <= 0 && self.alive > 0) {\n    self.alive = 0;\n}"
+        },
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "hp",
+            "op": "set",
+            "phase": "after"
+          },
+          "code": "if (self.hp <= 0 && self.alive > 0) {\n    self.alive = 0;\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:203",
+      "name": "精灵状态，alive、end联动",
+      "tips": "存活状态变化后检查双方存活状态，写入对局结果 arena.end（1 阵营1胜，2 阵营2胜，3 平局）",
+      "effects": [
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "alive",
+            "op": "set",
+            "phase": "after"
+          },
+          "code": "let team1Alive = 0;\nlet team2Alive = 0;\nfor (const pet of arena.pets) {\n    if (pet.alive > 0) {\n        if (pet.team == 1) {\n            team1Alive = 1;\n        } else if (pet.team == 2) {\n            team2Alive = 1;\n        }\n    }\n}\nif (team1Alive == 0 && team2Alive == 0) {\n    arena.end = 3;\n} else if (team1Alive == 0) {\n    arena.end = 2;\n} else if (team2Alive == 0) {\n    arena.end = 1;\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:204",
+      "name": "印记变更，默认上限与回合",
+      "tips": "印记施加或变更时先结算动态上限 maxCount / maxPoint，再约束 count 非负与上限、约束 point 上限，并在省略回合时补齐 defaultRound",
+      "effects": [
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "maxCount"
+          },
+          "code": "changeAttr(set, value = () => config.buff(eventBuff.id).maxCount);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "change",
+            "phase": "before",
+            "attr": "maxCount"
+          },
+          "code": "changeAttr(set, value = () => config.buff(eventBuff.id).maxCount);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "maxPoint"
+          },
+          "code": "changeAttr(set, value = () => config.buff(eventBuff.id).maxPoint);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "change",
+            "phase": "before",
+            "attr": "maxPoint"
+          },
+          "code": "changeAttr(set, value = () => config.buff(eventBuff.id).maxPoint);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "count"
+          },
+          "code": "changeAttr(nlt, 0);\nif (eventBuff.maxCount > 0) {\n    changeAttr(ngt, eventBuff.maxCount);\n}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "change",
+            "phase": "before",
+            "attr": "count"
+          },
+          "code": "changeAttr(nlt, 0);\nif (eventBuff.maxCount > 0) {\n    changeAttr(ngt, eventBuff.maxCount);\n}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "point"
+          },
+          "code": "if (eventBuff.maxPoint > 0) {\n    changeAttr(ngt, eventBuff.maxPoint);\n}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "change",
+            "phase": "before",
+            "attr": "point"
+          },
+          "code": "if (eventBuff.maxPoint > 0) {\n    changeAttr(ngt, eventBuff.maxPoint);\n}"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "round"
+          },
+          "code": "changeAttr(set, 1, condition = () => eventBuff.elapse == 0);\nchangeAttr(set, value = () => config.buff(eventBuff.id).defaultRound, condition = (cur) => eventBuff.elapse > 0 && cur <= 0);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "elapse"
+          },
+          "code": "changeAttr(set, value = () => config.buff(eventBuff.id).elapse);"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "polarity"
+          },
+          "code": "changeAttr(set, value = () => {\n    const cfg = config.buff(eventBuff.id);\n    if (cfg.polarity != null) {\n        return cfg.polarity;\n    }\n    return eventBuff.id >= 1 && eventBuff.id <= 1999 ? -1 : 0;\n});"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "dispellable"
+          },
+          "code": "changeAttr(set, value = () => {\n    const cfg = config.buff(eventBuff.id);\n    if (cfg.dispellable != null) {\n        return cfg.dispellable;\n    }\n    return eventBuff.elapse > 0 && eventBuff.id < 20000 ? 1 : 0;\n});"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "copyable"
+          },
+          "code": "changeAttr(set, value = () => {\n    const cfg = config.buff(eventBuff.id);\n    if (cfg.copyable != null) {\n        return cfg.copyable;\n    }\n    return eventBuff.elapse > 0 && eventBuff.id >= 2000 && eventBuff.id < 20000 ? 1 : 0;\n});"
+        },
+        {
+          "hook": "onBuffChange",
+          "args": {
+            "target": "self",
+            "when": "attach",
+            "phase": "before",
+            "attr": "shield"
+          },
+          "code": "changeAttr(set, value = () => {\n    const cfg = config.buff(eventBuff.id);\n    if (cfg.shield != null) {\n        return cfg.shield;\n    }\n    return eventBuff.id >= 4000 && eventBuff.id <= 4999 ? 1 : 0;\n});"
+        }
+      ]
+    },
+    {
+      "key": "system:301",
+      "name": "精灵伤害，扣减体力",
+      "tips": "受到伤害时扣减体力，允许扣为负数",
+      "effects": [
+        {
+          "hook": "onDamageAttr",
+          "args": {
+            "target": "self",
+            "direction": "taken",
+            "channel": "any",
+            "stage": "apply"
+          },
+          "code": "if (self.alive > 0 && eventDamage.damage > 0) {\n    self.hp -= eventDamage.damage;\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:302",
+      "name": "精灵伤害，受击怒气",
+      "tips": "伤害导致的体力扣减按实际非负体力损失 / 最大体力 * 49 回复怒气",
+      "effects": [
+        {
+          "hook": "onStateChange",
+          "args": {
+            "target": "self",
+            "attr": "hp",
+            "op": "sub",
+            "phase": "after"
+          },
+          "code": "if (isFromSystem(system:301)) {\n    const lost = max(eventStateChange.before, 0) - max(self.hp, 0);\n    if (lost > 0 && self.mhp > 0) {\n        self.anger += lost * 49 / self.mhp;\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:401",
+      "name": "精灵换场，继承怒气",
+      "tips": "换场时扣除20%怒气，由下一只上场精灵继承剩余80%怒气（持有换场保怒印记时不扣除），离场精灵怒气归零",
+      "effects": [
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "out",
+            "reason": "any"
+          },
+          "code": "if (self.anger > 0) {\n    self.anger -= self.anger * 20 / 100;\n}\nif (eventPetChange.next != null && self.anger > 0) {\n    eventPetChange.next.anger = eventPetChange.next.anger + self.anger;\n}\nif (self.anger > 0) {\n    self.anger = 0;\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:402",
+      "name": "精灵换场，移除异常与不良状态",
+      "tips": "换场离场时移除自身全部异常状态（1~999）与不良状态（1000~1999）",
+      "effects": [
+        {
+          "hook": "onPetChange",
+          "args": {
+            "target": "self",
+            "when": "out",
+            "reason": "any"
+          },
+          "code": "for (let i = self.buffs.length - 1; i >= 0; i -= 1) {\n    const b = self.buffs[i];\n    if (isAbnormalBuff(b.id) || isNegativeBuff(b.id)) {\n        self.removeBuff(b.id);\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:501",
+      "name": "精灵属性，初始值",
+      "tips": "按初始配置与实时属性计算 onPetAttr 各项属性的初始值（phase = init）",
+      "effects": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "level",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => self.init.level);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "height",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => self.init.height);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "weight",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => self.init.weight);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "atk",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    const base = config.monster(self.monsterId).atk;\n    const iv = self.init.iv.atk;\n    const ev = self.init.ev.atk;\n    const rate = config.character(self.init.character).atk;\n    const raw = (((base * 2 + ev / 4 + iv) * self.level / 100) + 10) * rate / 100;\n    const stage = self.atkStage;\n    return raw * (2 + max(stage, 0)) / (2 - min(stage, 0));\n});"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "def",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    const base = config.monster(self.monsterId).def;\n    const iv = self.init.iv.def;\n    const ev = self.init.ev.def;\n    const rate = config.character(self.init.character).def;\n    const raw = (((base * 2 + ev / 4 + iv) * self.level / 100) + 10) * rate / 100;\n    const stage = self.defStage;\n    return raw * (2 + max(stage, 0)) / (2 - min(stage, 0));\n});"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spk",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    const base = config.monster(self.monsterId).spk;\n    const iv = self.init.iv.spk;\n    const ev = self.init.ev.spk;\n    const rate = config.character(self.init.character).spk;\n    const raw = (((base * 2 + ev / 4 + iv) * self.level / 100) + 10) * rate / 100;\n    const stage = self.spkStage;\n    return raw * (2 + max(stage, 0)) / (2 - min(stage, 0));\n});"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spf",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    const base = config.monster(self.monsterId).spf;\n    const iv = self.init.iv.spf;\n    const ev = self.init.ev.spf;\n    const rate = config.character(self.init.character).spf;\n    const raw = (((base * 2 + ev / 4 + iv) * self.level / 100) + 10) * rate / 100;\n    const stage = self.spfStage;\n    return raw * (2 + max(stage, 0)) / (2 - min(stage, 0));\n});"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spd",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    const base = config.monster(self.monsterId).spd;\n    const iv = self.init.iv.spd;\n    const ev = self.init.ev.spd;\n    const rate = config.character(self.init.character).spd;\n    const raw = (((base * 2 + ev / 4 + iv) * self.level / 100) + 10) * rate / 100;\n    const stage = self.spdStage;\n    return raw * (2 + max(stage, 0)) / (2 - min(stage, 0));\n});"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "evasionRate",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "immuneSideEffect",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "canSwitch",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "canChangeWeather",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "featureEnabled",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "type1",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.monster(self.monsterId).type1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "type2",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.monster(self.monsterId).type2);"
+        }
+      ]
+    },
+    {
+      "key": "system:502",
+      "name": "精灵属性，约束",
+      "tips": "每次精灵属性修改后执行合法区间约束（phase = clamp）",
+      "effects": [
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "level",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "height",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "weight",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "atk",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "def",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spk",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spf",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "spd",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "evasionRate",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 100);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "immuneSideEffect",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "canSwitch",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "canChangeWeather",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "featureEnabled",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "type1",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onPetAttr",
+          "args": {
+            "target": "self",
+            "attr": "type2",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        }
+      ]
+    },
+    {
+      "key": "system:601",
+      "name": "技能属性，初始值",
+      "tips": "按技能静态配置与实时状态计算 onSkillAttr 各项属性的初始值（phase = init）",
+      "effects": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "enable",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => self.alive > 0 && self.anger >= self.skill(eventSkill.id).anger ? 1 : 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "power",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.skill(eventSkill.id).power);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "anger",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.skill(eventSkill.id).anger);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "combo",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.skill(eventSkill.id).combo);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "moveCount",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "priority",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.skill(eventSkill.id).priority);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "critical",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "criticalRate",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.skill(eventSkill.id).critical);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "criticalDamageRate",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 200);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "accuracy",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "accuracyRate",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.skill(eventSkill.id).accuracy);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "ignoreShield",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "oppoDefStage",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => oppo.defStage);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "oppoSpfStage",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => oppo.spfStage);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "typeRate",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    if (oppo == null) {\n        return 100;\n    }\n    const sType = self.skill(eventSkill.id).type1;\n    let rate = config.typeRate(sType, oppo.type1);\n    if (oppo.type2 > 0) {\n        rate = rate * config.typeRate(sType, oppo.type2) / 100;\n    }\n    return rate;\n});"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "category",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => config.skill(eventSkill.id).category);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "type1",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    if (self.type1 == petType:22) {\n        return petType:22;\n    }\n    if (self.type1 == petType:23) {\n        return petType:23;\n    }\n    return config.skill(eventSkill.id).type1;\n});"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "guaranteedCombo",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "oppoEvasionRate",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => oppo != null ? oppo.evasionRate : 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "selfAtkStage",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => self.atkStage);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "selfSpkStage",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => self.spkStage);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "attackMode",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, 0);"
+        }
+      ]
+    },
+    {
+      "key": "system:602",
+      "name": "技能属性，约束",
+      "tips": "每次技能属性修改后执行合法区间约束（phase = clamp）",
+      "effects": [
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "enable",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "power",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "anger",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "combo",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "moveCount",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 1);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "criticalRate",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 100);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "criticalDamageRate",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "accuracyRate",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 100);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "ignoreShield",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "oppoDefStage",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "oppoSpfStage",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "typeRate",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "guaranteedCombo",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "oppoEvasionRate",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 100);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "selfAtkStage",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "selfSpkStage",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, -6);\nchangeAttr(ngt, 6);"
+        },
+        {
+          "hook": "onSkillAttr",
+          "args": {
+            "target": "self",
+            "attr": "attackMode",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
+        }
+      ]
+    },
+    {
+      "key": "system:701",
+      "name": "行动判定，选出行动精灵",
+      "tips": "筛选本回合存活、未行动、已选招、目标存活且怒气充足的对战精灵，按先制优先级、速度、站位、阵营（左方优先）选出下一行动者写入 arena.nextMovePid",
+      "effects": [
+        {
+          "hook": "onTurnSelect",
+          "args": {},
+          "code": "let bestPid = 0;\nlet bestPriority = -9999;\nlet bestSpd = -9999;\nlet bestPos = 9999;\nlet bestTeam = 9999;\nfor (const pet of arena.fightingPets) {\n    if (pet.alive > 0 && !hasActedThisRound(pet.pid) && pet.selectedSkillId > 0) {\n        let targetAlive = 0;\n        for (const other of arena.fightingPets) {\n            if (other.alive > 0) {\n                if (pet.selectedTargetPid > 0) {\n                    if (other.pid == pet.selectedTargetPid) {\n                        targetAlive = 1;\n                    }\n                } else if (other.team != pet.team) {\n                    targetAlive = 1;\n                }\n            }\n        }\n        const s = pet.skill(pet.selectedSkillId);\n        if (targetAlive > 0 && s.enable > 0) {\n            const priority = s.priority;\n            const spd = pet.spd;\n            const pos = pet.position;\n            const team = pet.team;\n            if (bestPid == 0 || priority > bestPriority || (priority == bestPriority && spd > bestSpd) || (priority == bestPriority && spd == bestSpd && pos < bestPos) || (priority == bestPriority && spd == bestSpd && pos == bestPos && team < bestTeam)) {\n                bestPid = pet.pid;\n                bestPriority = priority;\n                bestSpd = spd;\n                bestPos = pos;\n                bestTeam = team;\n            }\n        }\n    }\n}\narena.nextMovePid = bestPid;"
+        }
+      ]
+    },
+    {
+      "key": "system:702",
+      "name": "行动开始，扣除技能怒气",
+      "tips": "行动者确定后按实际技能实时怒气消耗扣减怒气，不再阻止本次行动",
+      "effects": [
+        {
+          "hook": "onTurnStart",
+          "args": {
+            "target": "self"
+          },
+          "code": "if (actionEvent.blocked == 0 && actionEvent.skillId > 0) {\n    self.anger -= self.skill(actionEvent.skillId).anger;\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:703",
+      "name": "技能判定，命中判定",
+      "tips": "在 onSkillDefault(any) 判定本次技能是否命中并记录连击数，结合必中/必miss计数、命中与闪避等级（3/3 阶梯）及闪避率写入 arena.currentTurnRecord",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "any"
+          },
+          "code": "const mrec = arena.currentMoveRecord;\nconst trec = arena.currentTurnRecord;\nif (mrec != null && mrec.hit < 0) {\n    const s = self.skill(currentAction.id);\n    if (mrec.combo < 0) {\n        mrec.combo = s.combo;\n    }\n    const gCombo = s.guaranteedCombo;\n    const acc = s.accuracy;\n    let isHit = 0;\n    if (acc > 0) {\n        isHit = 1;\n    } else if (acc == 0) {\n        const netStage = max(-6, min(6, self.accuracyStage - oppo.evasionStage));\n        const stageAcc = s.accuracyRate * (3 + max(netStage, 0)) / (3 - min(netStage, 0));\n        const rate = stageAcc * (100 - s.oppoEvasionRate) / 100;\n        if (rand100(rate)) {\n            isHit = 1;\n        }\n    }\n    if (isHit > 0) {\n        mrec.hit = 1;\n        if (gCombo > 0) {\n            mrec.combo = mrec.combo + gCombo;\n        }\n    } else if (gCombo > 0) {\n        mrec.hit = 1;\n        mrec.combo = gCombo;\n    } else {\n        mrec.hit = 0;\n    }\n} else if (mrec == null && trec != null && trec.hit < 0) {\n    const s = self.skill(currentAction.id);\n    if (trec.combo < 0) {\n        trec.combo = s.combo;\n    }\n    const gCombo = s.guaranteedCombo;\n    const acc = s.accuracy;\n    let isHit = 0;\n    if (acc > 0) {\n        isHit = 1;\n    } else if (acc == 0) {\n        const netStage = max(-6, min(6, self.accuracyStage - oppo.evasionStage));\n        const stageAcc = s.accuracyRate * (3 + max(netStage, 0)) / (3 - min(netStage, 0));\n        const rate = stageAcc * (100 - s.oppoEvasionRate) / 100;\n        if (rand100(rate)) {\n            isHit = 1;\n        }\n    }\n    if (isHit > 0) {\n        trec.hit = 1;\n        if (gCombo > 0) {\n            trec.combo = trec.combo + gCombo;\n        }\n    } else if (gCombo > 0) {\n        trec.hit = 1;\n        trec.combo = gCombo;\n    } else {\n        trec.hit = 0;\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:704",
+      "name": "攻击命中，造成技能伤害",
+      "tips": "攻击技能命中时计算攻防（含无视双防强化）、等级、本系、单/双属性克制及连击逐段浮动与暴击，写入当前行动记录并发起 attack 通道伤害结算",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "hit"
+          },
+          "code": "if (isAttackCategory(currentAction.category)) {\n    const s = self.skill(currentAction.id);\n    let effAtk = self.atk;\n    if (s.selfAtkStage != self.atkStage) {\n        effAtk = max(1, effAtk * (2 - min(self.atkStage, 0)) * (2 + max(s.selfAtkStage, 0)) / (2 + max(self.atkStage, 0)) / (2 - min(s.selfAtkStage, 0)));\n    }\n    let effSpk = self.spk;\n    if (s.selfSpkStage != self.spkStage) {\n        effSpk = max(1, effSpk * (2 - min(self.spkStage, 0)) * (2 + max(s.selfSpkStage, 0)) / (2 + max(self.spkStage, 0)) / (2 - min(s.selfSpkStage, 0)));\n    }\n    let effDef = oppo.def;\n    if (s.oppoDefStage != oppo.defStage) {\n        effDef = max(1, effDef * (2 - min(oppo.defStage, 0)) * (2 + max(s.oppoDefStage, 0)) / (2 + max(oppo.defStage, 0)) / (2 - min(s.oppoDefStage, 0)));\n    }\n    let effSpf = oppo.spf;\n    if (s.oppoSpfStage != oppo.spfStage) {\n        effSpf = max(1, effSpf * (2 - min(oppo.spfStage, 0)) * (2 + max(s.oppoSpfStage, 0)) / (2 + max(oppo.spfStage, 0)) / (2 - min(s.oppoSpfStage, 0)));\n    }\n    let atkVal = effAtk;\n    let defVal = effDef;\n    if (s.attackMode == 1) {\n        atkVal = max(effAtk, effSpk);\n        defVal = min(effDef, effSpf);\n    } else if (currentAction.category == skillCategory:2) {\n        atkVal = effSpk;\n        defVal = effSpf;\n    } else if (currentAction.category != skillCategory:1) {\n        if (effSpk - effSpf > effAtk - effDef) {\n            atkVal = effSpk;\n            defVal = effSpf;\n        }\n    }\n    const typeRate = s.typeRate;\n    const stabRate = self.type1 == s.type1 || self.type2 == s.type1 ? 150 : 100;\n    const levelRate = self.level * 8 / 10 + 4;\n    const base = (atkVal * s.power / defVal + 2) * levelRate / 100 * stabRate / 100 * typeRate / 100;\n    const mrec = arena.currentMoveRecord;\n    const trec = arena.currentTurnRecord;\n    const combo = mrec != null && mrec.combo > 0 ? mrec.combo : (trec != null && trec.combo > 0 ? trec.combo : currentAction.combo);\n    const crit = s.critical;\n    const critRate = s.criticalRate;\n    const critDmgRate = s.criticalDamageRate;\n    let total = 0;\n    let critCount = 0;\n    for (let i = 0; i < combo; i += 1) {\n        let hit = base * randRange(217, 255) / 255;\n        if (crit > 0 || (crit == 0 && rand100(critRate))) {\n            hit = hit * critDmgRate / 100;\n            critCount += 1;\n        }\n        if (typeRate > 0) {\n            hit = max(1, hit);\n        }\n        total += hit;\n    }\n    if (mrec != null) {\n        mrec.typeRate = typeRate;\n        mrec.critical = critCount;\n    } else if (trec != null) {\n        trec.typeRate = typeRate;\n        trec.critical = critCount;\n    }\n    if (total > 0) {\n        dealHurt(self, oppo, total, attack, critical = critCount, ignoreShield = s.ignoreShield, typeRate = typeRate);\n    }\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:705",
+      "name": "攻击命中，奖励怒气",
+      "tips": "攻击技能命中时奖励行动者 15 点怒气",
+      "effects": [
+        {
+          "hook": "onSkillDefault",
+          "args": {
+            "target": "self",
+            "when": "hit"
+          },
+          "code": "if (isAttackCategory(currentAction.category) && (arena.currentTurnRecord == null || arena.currentTurnRecord.hit == 1)) {\n    self.anger += 15;\n}"
+        }
+      ]
+    },
+    {
+      "key": "system:801",
+      "name": "战斗道具，可用性判定",
+      "tips": "判定当前战斗与背包是否允许使用指定药剂（可被印记/纹章/特性通过 onItemAttr 改写，如觉醒形态禁用复活药）",
+      "effects": [
+        {
+          "hook": "onItemAttr",
+          "args": {
+            "target": "self",
+            "attr": "enable",
+            "phase": "init"
+          },
+          "code": "changeAttr(set, value = () => {\n    const cfg = config.item(eventItem.id);\n    if (arena.allowItems <= 0 || self.bagItemCount(eventItem.id) <= 0) {\n        return 0;\n    }\n    if (cfg.category == itemCategory:4) {\n        if (cfg.scope == 1) {\n            for (const p of arena.pets) {\n                if (p.team == self.team && p.alive == 0) {\n                    return 1;\n                }\n            }\n            return 0;\n        }\n        return eventItem.target != null && eventItem.target.team == self.team && eventItem.target.alive == 0 ? 1 : 0;\n    }\n    if (cfg.category == itemCategory:2 || cfg.category == itemCategory:3) {\n        return eventItem.target != null && eventItem.target.team == self.team && eventItem.target.alive > 0 ? 1 : 0;\n    }\n    return 0;\n});"
+        },
+        {
+          "hook": "onItemAttr",
+          "args": {
+            "target": "self",
+            "attr": "enable",
+            "phase": "clamp"
+          },
+          "code": "changeAttr(nlt, 0);\nchangeAttr(ngt, 1);"
+        }
+      ],
+      "reviewed": true
+    }
+  ]
+}

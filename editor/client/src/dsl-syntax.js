@@ -3,7 +3,7 @@ import { buffOptionLabelOffsets } from './buff-arguments.js';
 
 // Shared DSL subset for preview pruning and attribute callback analysis.
 // Callers preserve unsupported code and skip inconclusive diagnostics.
-const TOKEN = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|(?:skill|buff|item|weather|system|petSex|petType|skillCategory|hurtCategory|hurtType):\d+(?![\w:])|(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|[A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*|>>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|>>>|<<=|>>=|=>|==|!=|<=|>=|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|&&|\|\||\?\?|\+\+|--|\*\*|<<|>>|\?\.|\.\.\.|[^\s]/g;
+const TOKEN = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|(?:skill|buff|item|weather|system|petSex|petType|petCharacter|skillCategory|hurtCategory|itemCategory|hurtType):\d+(?![\w:])|(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|[A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*|>>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|>>>|<<=|>>=|=>|==|!=|<=|>=|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|&&|\|\||\?\?|\+\+|--|\*\*|<<|>>|\?\.|\.\.\.|[^\s]/g;
 export const IDENTIFIER = /^[A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*$/;
 const UNSUPPORTED = new Set(['var', 'function', 'class', 'for', 'while', 'do', 'switch', 'try', 'catch',
   'finally', 'with', 'eval', 'delete', 'await', 'yield', 'break', 'continue', 'throw', '=>']);
@@ -118,8 +118,8 @@ export function expression(program, [first, last]) {
       node = { type: 'group', child: read(), start: token.start };
       if (tokens[cursor++]?.text !== ')') throw Error('Invalid group');
     } else if (['!', '+', '-'].includes(token.text)) node = { type: 'unary', op: token.text, child: read(7), start: token.start };
-    else if (/^(?:\d|0[xX])/.test(token.text) || /^(?:skill|buff|item|weather|system|petSex|petType|skillCategory|hurtCategory|hurtType):\d+$/.test(token.text)) {
-      node = { type: 'literal', value: Number(token.text.replace(/^(?:skill|buff|item|weather|system|petSex|petType|skillCategory|hurtCategory|hurtType):/, '')), start: token.start };
+    else if (/^(?:\d|0[xX])/.test(token.text) || /^(?:skill|buff|item|weather|system|petSex|petType|petCharacter|skillCategory|hurtCategory|itemCategory|hurtType):\d+$/.test(token.text)) {
+      node = { type: 'literal', value: Number(token.text.replace(/^(?:skill|buff|item|weather|system|petSex|petType|petCharacter|skillCategory|hurtCategory|itemCategory|hurtType):/, '')), start: token.start };
     } else if (['true', 'false', 'null'].includes(token.text)) {
       node = { type: 'literal', value: { true: true, false: false, null: null }[token.text], start: token.start };
     } else if (/^(['"])[^\\]*\1$/.test(token.text)) node = { type: 'literal', value: token.text.slice(1, -1), start: token.start };

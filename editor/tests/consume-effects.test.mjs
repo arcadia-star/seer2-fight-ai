@@ -1,10 +1,11 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createWorkspace, renderInstance, validateEffect, validateBlock, createBlock } from '../client/src/model.js';
 import { installPetVariables, installSkillAttr, lowerBuffMethodCalls } from './battle-context.mjs';
 
-const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const data = loadWorkspaceFromArg(process.argv[2] || new URL('../client/data/demo.json', import.meta.url));
 const ws = createWorkspace(data);
 const markId = 'buff:01001', outputId = 'buff:01004';
 const clearArgs = { X: markId }, countArgs = { X: markId, A: '2' };

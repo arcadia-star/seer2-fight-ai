@@ -1,4 +1,4 @@
-import { PET_TYPES, PET_GENDERS } from '../pet-constants.js';
+import { PET_TYPES, PET_GENDERS, PET_CHARACTERS } from '../pet-constants.js';
 import { HURT_CATEGORIES } from '../hurt-constants.js';
 import { SKILL_CATEGORIES } from '../skill-constants.js';
 import { h, matchesSearch, textInput } from './dom.js';
@@ -14,6 +14,11 @@ const SECTIONS = {
     title: '精灵性别',
     items: PET_GENDERS,
     hint: '通过只读属性 self.sex、oppo.sex 读取精灵性别。petSex:1 表示数值 1（雌性），petSex:2 表示数值 2（雄性），例如 self.sex == petSex:1。',
+  },
+  'pet-characters': {
+    title: '精灵性格',
+    items: PET_CHARACTERS,
+    hint: '沿用 pet-character.xml 的性格编号（1..35 孤独~可爱，66 六冷，67 六热；21..25 为无修正中性性格）。通过 self.init.character 读取，例如 self.init.character == petCharacter:2（固执）。',
   },
   'skill-categories': {
     title: '技能类别',

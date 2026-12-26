@@ -3,8 +3,8 @@ use crate::config::{CharacterCfg, ConfigFallback, DslConfigStore, SourceKind};
 use crate::engine::{BattleEngine, PetSetupSpec};
 use crate::model::{
     ActiveSkillAction, ActionContextData, AttachBuffOpts, AttrModifierRecord, AttrOp, BattleAction,
-    BattlePhase, DamageItem, ItemInst, LogEntry, NumVal, PetState, StatBlock, TurnRecord, Value,
-    format_modifier_value, format_predicted_modifier_value, make_source_label,
+    BattlePhase, DamageItem, GatePreviewResult, ItemInst, LogEntry, NumVal, PetState, StatBlock,
+    TurnRecord, Value, format_modifier_value, format_predicted_modifier_value, make_source_label,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -85,6 +85,8 @@ pub struct PetSetupInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub feature_id: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transform_id: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emblems: Option<Vec<i32>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<ItemSetupInput>>,
@@ -135,7 +137,7 @@ impl PetSetupInput {
             monster_id: self.monster_id,
             name: self.name.clone(),
             level: self.level.unwrap_or(100),
-            character: self.character.unwrap_or(1),
+            character: self.character.unwrap_or(25),
             height: self.height.unwrap_or(0),
             weight: self.weight.unwrap_or(0),
             sex: self.sex.unwrap_or(2),
@@ -153,6 +155,7 @@ impl PetSetupInput {
                 .unwrap_or_else(|| StatBlock::filled(0)),
             skill_ids,
             feature_id: self.feature_id,
+            transform_id: self.transform_id,
             emblems: self.emblems.clone(),
             items: self
                 .items
@@ -175,10 +178,16 @@ impl PetSetupInput {
 pub struct SideSetupInput {
     #[serde(default)]
     pub pets: Vec<PetSetupInput>,
+    #[serde(default)]
+    pub bag_items: Vec<ItemSetupInput>,
 }
 
 fn default_seed() -> u32 {
     20260101
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -188,6 +197,8 @@ pub struct BattleSetup {
     pub seed: u32,
     #[serde(default)]
     pub weather_id: i32,
+    #[serde(default = "default_true")]
+    pub allow_items: bool,
     pub left_team: SideSetupInput,
     pub right_team: SideSetupInput,
     #[serde(default)]
@@ -218,6 +229,8 @@ pub struct ReplaySnapshot {
     pub seed: u32,
     #[serde(default)]
     pub weather_id: i32,
+    #[serde(default = "default_true")]
+    pub allow_items: bool,
     pub left_team: SideSetupInput,
     pub right_team: SideSetupInput,
     #[serde(default)]
@@ -382,6 +395,8 @@ pub struct PetViewState {
     pub anger: i32,
     pub stages: StagesView,
     pub feature: Option<SimpleMetaView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transform: Option<SimpleMetaView>,
     pub emblems: Vec<SimpleMetaView>,
     pub items: Vec<ItemInst>,
     pub buffs: Vec<BuffViewState>,
@@ -391,10 +406,24 @@ pub struct PetViewState {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BagItemViewState {
+    pub id: i32,
+    pub name: String,
+    pub tips: String,
+    pub category: i32,
+    pub value: i32,
+    pub scope: i32,
+    pub count: i32,
+    pub enabled_targets: Vec<i32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TeamViewState {
     pub team: i32,
     pub active: Option<PetViewState>,
     pub pets: Vec<PetViewState>,
+    pub bag_items: Vec<BagItemViewState>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -409,6 +438,7 @@ pub struct ViewState {
     pub rng_calls: u64,
     pub action_count: usize,
     pub debug_modified: bool,
+    pub allow_items: bool,
     pub weather: Option<SimpleMetaView>,
     pub teams: Vec<TeamViewState>,
     pub turn_records: Vec<TurnRecord>,
@@ -594,6 +624,21 @@ impl BattleEngine {
             &left_specs,
             &right_specs,
         );
+        eng.arena.allow_items = setup.allow_items;
+        let left_bag: Vec<(i32, i32)> = setup
+            .left_team
+            .bag_items
+            .iter()
+            .map(|it| (it.id, it.count))
+            .collect();
+        let right_bag: Vec<(i32, i32)> = setup
+            .right_team
+            .bag_items
+            .iter()
+            .map(|it| (it.id, it.count))
+            .collect();
+        eng.set_team_items(1, &left_bag);
+        eng.set_team_items(2, &right_bag);
         eng.record_ui_timeline = setup.record_timeline;
         eng.initial_setup = Some(BattleSetup {
             seed: eng.rng.initial_seed,
@@ -615,6 +660,7 @@ impl BattleEngine {
         let setup = BattleSetup {
             seed: if replay.seed == 0 { 1 } else { replay.seed },
             weather_id: replay.weather_id,
+            allow_items: replay.allow_items,
             left_team: replay.left_team,
             right_team: replay.right_team,
             record_timeline,
@@ -645,16 +691,18 @@ impl BattleEngine {
     }
 
     pub fn export_replay(&self) -> ReplaySnapshot {
-        let (seed, weather_id, left_team, right_team) = match &self.initial_setup {
+        let (seed, weather_id, allow_items, left_team, right_team) = match &self.initial_setup {
             Some(s) => (
                 s.seed,
                 s.weather_id,
+                s.allow_items,
                 s.left_team.clone(),
                 s.right_team.clone(),
             ),
             None => (
                 self.rng.initial_seed,
                 self.arena.weather_id,
+                self.arena.allow_items,
                 SideSetupInput::default(),
                 SideSetupInput::default(),
             ),
@@ -664,6 +712,7 @@ impl BattleEngine {
             version: 1,
             seed,
             weather_id,
+            allow_items,
             left_team,
             right_team,
             actions: self.action_history.clone(),
@@ -803,23 +852,112 @@ impl BattleEngine {
                 if !self.is_candidate_still_valid_pub(&cand) {
                     continue;
                 }
+                let mut gate_preview_chance: Option<i32> = None;
+                let mut gate_predicted = false;
                 let mut regs = Vec::new();
-                self.read_only_aborted = false;
-                self.run_candidate_pub(
-                    &cand,
-                    None,
-                    None,
-                    Some(ev_dmg.clone()),
-                    None,
-                    None,
-                    false,
-                    Some(&mut regs),
-                );
-                if self.read_only_aborted {
+                let mut regs_hi: Option<Vec<crate::model::AttrReg>> = None;
+                if let Some(guard) = cand.block.gate_guard.clone() {
+                    let source_label =
+                        make_source_label(cand.block.source_kind, &cand.block.source_name);
+                    match self.preview_gate(&guard, &cand) {
+                        GatePreviewResult::Known {
+                            ok,
+                            value_min,
+                            value_max,
+                            chance,
+                        } => {
+                            if chance.is_none() && ok != guard.expect_ok {
+                                continue;
+                            }
+                            gate_preview_chance =
+                                chance.map(|c| if guard.expect_ok { c } else { 100 - c });
+                            gate_predicted = true;
+                            let gv_lo = if guard.expect_ok { value_min } else { 0.0 };
+                            let gv_hi = if guard.expect_ok { value_max } else { 0.0 };
+                            self.read_only_aborted = false;
+                            self.run_candidate_with_gate_value(
+                                &cand,
+                                None,
+                                None,
+                                Some(ev_dmg.clone()),
+                                None,
+                                None,
+                                None,
+                                false,
+                                Some(&mut regs),
+                                Some(gv_lo),
+                            );
+                            if self.read_only_aborted {
+                                self.read_only_aborted = false;
+                                continue;
+                            }
+                            if (gv_hi - gv_lo).abs() > 1e-9 {
+                                let mut rh = Vec::new();
+                                self.read_only_aborted = false;
+                                self.run_candidate_with_gate_value(
+                                    &cand,
+                                    None,
+                                    None,
+                                    Some(ev_dmg.clone()),
+                                    None,
+                                    None,
+                                    None,
+                                    false,
+                                    Some(&mut rh),
+                                    Some(gv_hi),
+                                );
+                                if !self.read_only_aborted {
+                                    regs_hi = Some(rh);
+                                }
+                                self.read_only_aborted = false;
+                            }
+                        }
+                        GatePreviewResult::Aborted => {
+                            has_pending_lazy = true;
+                            modifiers.push(AttrModifierRecord {
+                                op: "set".to_string(),
+                                value: None,
+                                value_min: None,
+                                value_max: None,
+                                is_lazy: true,
+                                settled: false,
+                                predicted: None,
+                                chance: None,
+                                active: true,
+                                ok: None,
+                                reason: None,
+                                is_clamp: None,
+                                condition_passed: Some(true),
+                                changed: None,
+                                stage: Some(stage.to_string()),
+                                source_kind: cand.block.source_kind.as_str().to_string(),
+                                source_id: cand.block.source_id,
+                                source_name: cand.block.source_name.clone(),
+                                source_label,
+                                description: String::new(),
+                                formatted: "?".to_string(),
+                            });
+                            continue;
+                        }
+                    }
+                } else {
                     self.read_only_aborted = false;
-                    continue;
+                    self.run_candidate_pub(
+                        &cand,
+                        None,
+                        None,
+                        Some(ev_dmg.clone()),
+                        None,
+                        None,
+                        false,
+                        Some(&mut regs),
+                    );
+                    if self.read_only_aborted {
+                        self.read_only_aborted = false;
+                        continue;
+                    }
                 }
-                for reg in regs {
+                for (reg_idx, reg) in regs.into_iter().enumerate() {
                     let source_label =
                         make_source_label(cand.block.source_kind, &cand.block.source_name);
                     let cond_ok = match &reg.condition_fn {
@@ -949,7 +1087,7 @@ impl BattleEngine {
                         });
                         continue;
                     }
-                    let (n_min, n_max, op_lo, op_hi) = match &reg.value_fn {
+                    let (mut n_min, mut n_max, mut op_lo, mut op_hi) = match &reg.value_fn {
                         Some(vf) => {
                             self.read_only_aborted = false;
                             let v_lo = self.run_closure_with_source_pub(
@@ -1002,12 +1140,58 @@ impl BattleEngine {
                             (a.max(0.0), b.max(0.0), operand, operand)
                         }
                     };
+                    if let Some(r_hi) = regs_hi.as_ref().and_then(|v| v.get(reg_idx)) {
+                        let extra_op = if let Some(vf) = &r_hi.value_fn {
+                            self.read_only_aborted = false;
+                            let v = self
+                                .run_closure_with_source_pub(
+                                    &cand.source_obj,
+                                    vf,
+                                    vec![Value::Num(cur_max)],
+                                )
+                                .as_f64();
+                            let aborted = self.read_only_aborted;
+                            self.read_only_aborted = false;
+                            if !aborted && v.is_finite() { Some(v) } else { None }
+                        } else {
+                            r_hi.amount.filter(|v| v.is_finite())
+                        };
+                        if let Some(ev) = extra_op {
+                            op_lo = op_lo.min(ev);
+                            op_hi = op_hi.max(ev);
+                            let (a, b) = reg.op.apply_range(cur_min, cur_max, op_lo, op_hi);
+                            n_min = a.max(0.0);
+                            n_max = b.max(0.0);
+                        }
+                    }
+                    if gate_preview_chance.is_some() {
+                        n_min = cur_min.min(n_min);
+                        n_max = cur_max.max(n_max);
+                    }
                     let before_min = cur_min;
                     let before_max = cur_max;
                     cur_min = n_min;
                     cur_max = n_max.max(cur_min);
                     let is_range = (op_hi - op_lo).abs() > 1e-9;
-                    let (val_opt, vmin_opt, vmax_opt, formatted) = if is_range {
+                    let (val_opt, vmin_opt, vmax_opt, formatted) = if gate_predicted {
+                        let (vo, vlo, vhi) = if is_range {
+                            (
+                                None,
+                                Some(NumVal::display_operand(reg.op, op_lo)),
+                                Some(NumVal::display_operand(reg.op, op_hi)),
+                            )
+                        } else {
+                            (Some(NumVal::display_operand(reg.op, op_lo)), None, None)
+                        };
+                        let fmt = format_predicted_modifier_value(
+                            reg.op,
+                            vo,
+                            vlo,
+                            vhi,
+                            gate_preview_chance,
+                        );
+                        (vo, vlo, vhi, fmt)
+                    } else if is_range {
                         let lo_n = NumVal::display_operand(reg.op, op_lo);
                         let hi_n = NumVal::display_operand(reg.op, op_hi);
                         let suffix = if matches!(reg.op, AttrOp::AddPct | AttrOp::SubPct) {
@@ -1037,12 +1221,12 @@ impl BattleEngine {
                         value: val_opt,
                         value_min: vmin_opt,
                         value_max: vmax_opt,
-                        is_lazy: false,
-                        settled: true,
-                        predicted: None,
-                        chance: None,
+                        is_lazy: gate_predicted,
+                        settled: !gate_predicted,
+                        predicted: if gate_predicted { Some(true) } else { None },
+                        chance: gate_preview_chance,
                         active: true,
-                        ok: None,
+                        ok: if gate_predicted { Some(true) } else { None },
                         reason: None,
                         is_clamp: None,
                         condition_passed: Some(true),
@@ -1164,14 +1348,18 @@ impl BattleEngine {
             .map(|a| a.value)
             .unwrap_or_else(|| self.read_pet_attr(oppo_pid, "evasionRate").value);
 
-        let (pet_acc_stage, pet_atk_stage_cur, pet_spk_stage_cur, pet_type1, pet_type2) = self
+        let (pet_acc_stage, pet_atk_stage_cur, pet_spk_stage_cur) = self
             .pet(pid)
-            .map(|p| (p.accuracy_stage, p.atk_stage, p.spk_stage, p.type1, p.type2))
-            .unwrap_or((0, 0, 0, 1, 0));
-        let (oppo_eva_stage, oppo_def_stage_cur, oppo_spf_stage_cur, oppo_type1, oppo_type2) = self
+            .map(|p| (p.accuracy_stage, p.atk_stage, p.spk_stage))
+            .unwrap_or((0, 0, 0));
+        let pet_type1 = self.read_pet_attr(pid, "type1").value;
+        let pet_type2 = self.read_pet_attr(pid, "type2").value;
+        let (oppo_eva_stage, oppo_def_stage_cur, oppo_spf_stage_cur) = self
             .pet(oppo_pid)
-            .map(|p| (p.evasion_stage, p.def_stage, p.spf_stage, p.type1, p.type2))
-            .unwrap_or((0, 0, 0, 1, 0));
+            .map(|p| (p.evasion_stage, p.def_stage, p.spf_stage))
+            .unwrap_or((0, 0, 0));
+        let oppo_type1 = self.read_pet_attr(oppo_pid, "type1").value;
+        let oppo_type2 = self.read_pet_attr(oppo_pid, "type2").value;
 
         let (hit_rate, hit_mode) = if acc > 0 || (acc < 0 && g_combo_max > 0) {
             (NumVal::Int(100), "guaranteed".to_string())
@@ -1527,6 +1715,19 @@ impl BattleEngine {
         } else {
             None
         };
+        let transform = if p.transform_id > 0 {
+            self.config_store
+                .transforms_by_id
+                .get(&p.transform_id)
+                .map(|t| SimpleMetaView {
+                    id: t.id,
+                    name: t.name.clone(),
+                    flavor: t.flavor.clone(),
+                    tips: t.tips.clone(),
+                })
+        } else {
+            None
+        };
         let emblems: Vec<SimpleMetaView> = p
             .emblems
             .iter()
@@ -1634,6 +1835,15 @@ impl BattleEngine {
             });
         }
 
+        let (type1, type2) = if is_active {
+            (
+                self.read_pet_attr(pid, "type1").value.max(1),
+                self.read_pet_attr(pid, "type2").value.max(0),
+            )
+        } else {
+            (p.type1, p.type2)
+        };
+
         Some(PetViewState {
             pid: p.pid,
             team: p.team,
@@ -1641,8 +1851,8 @@ impl BattleEngine {
             monster_id: p.monster_id,
             name: p.name,
             sex: p.sex,
-            type1: p.type1,
-            type2: p.type2,
+            type1,
+            type2,
             level: p.init.level,
             character: self.character_cfg(p.init.character),
             alive: p.alive,
@@ -1660,6 +1870,7 @@ impl BattleEngine {
                 eva: p.evasion_stage,
             },
             feature,
+            transform,
             emblems,
             items: p.items,
             buffs,
@@ -1693,7 +1904,7 @@ impl BattleEngine {
                 .collect();
             let active_pid = self.active_pid(t);
             let mut pet_views = Vec::with_capacity(pids.len());
-            for pid in pids {
+            for &pid in &pids {
                 if let Some(v) = self.build_pet_view_state(pid) {
                     pet_views.push(v);
                 }
@@ -1701,10 +1912,51 @@ impl BattleEngine {
             let active = active_pid.and_then(|apid| {
                 pet_views.iter().find(|p| p.pid == apid).cloned()
             });
+            let raw_bag: Vec<ItemInst> = self.team_items.get(&t).cloned().unwrap_or_default();
+            let mut bag_items = Vec::with_capacity(raw_bag.len());
+            for item in raw_bag {
+                if item.count <= 0 {
+                    continue;
+                }
+                let cfg = self.config_store.item(item.id);
+                let mut enabled_targets = Vec::new();
+                if let Some(apid) = active_pid {
+                    if cfg.category == 4 && cfg.scope == 1 {
+                        if self.read_item_attr(apid, item.id, apid, "enable").value > 0 {
+                            enabled_targets.push(apid);
+                        }
+                    } else {
+                        for &cand_pid in &pids {
+                            if self
+                                .read_item_attr(apid, item.id, cand_pid, "enable")
+                                .value
+                                > 0
+                            {
+                                enabled_targets.push(cand_pid);
+                            }
+                        }
+                    }
+                }
+                bag_items.push(BagItemViewState {
+                    id: item.id,
+                    name: if cfg.name.is_empty() {
+                        item.name
+                    } else {
+                        cfg.name
+                    },
+                    tips: cfg.tips,
+                    category: cfg.category,
+                    value: cfg.value,
+                    scope: cfg.scope,
+                    count: item.count,
+                    enabled_targets,
+                });
+            }
             teams.push(TeamViewState {
                 team: t,
                 active,
                 pets: pet_views,
+                bag_items,
             });
         }
 
@@ -1718,6 +1970,7 @@ impl BattleEngine {
             rng_calls: self.rng.calls,
             action_count: self.action_history.len(),
             debug_modified: self.debug_modified,
+            allow_items: self.arena.allow_items,
             weather,
             teams,
             turn_records: self.arena.turn_records.clone(),

@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 /**
  * dom.test.mjs —— 在 jsdom 里跑真实的端到端流程
  * 运行：node tests/dom.test.mjs
@@ -15,13 +16,13 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const indexHtml = fs.readFileSync(path.join(root, 'client', 'index.html'), 'utf8');
-const demo = fs.readFileSync(path.join(root, 'client', 'data', 'demo.json'), 'utf8');
-const staticConfigJson = fs.readFileSync(path.join(root, 'client', 'data', 'static-config.json'), 'utf8');
+const demo = JSON.stringify(loadWorkspaceFromArg(path.join(root, 'client', 'data')));
+const staticConfigJson = JSON.stringify(loadStaticConfigFromArg(path.join(root, 'client', 'data')));
 
 /* ---------------- 搭 jsdom 环境 ---------------- */
 
 const shell = indexHtml.replace(/<script[\s\S]*?<\/script>/g, '');
-const dom = new JSDOM(shell, { url: 'http://127.0.0.1:5178/', pretendToBeVisual: true });
+const dom = new JSDOM(shell, { url: 'http://127.0.0.1:5178/', pretendToBeVisual: true, storageQuota: 50_000_000 });
 const { window } = dom;
 
 window.confirm = () => true;
@@ -751,14 +752,14 @@ await check('数据预览子页显示高亮 JSON 与数组逐行内容', () => {
 await check('数据结构分别定义 Skill、Buff、Emblem、Feature，并统一使用 tips', () => {
   click($('[data-io-tab="schema"]'));
   const schema = $('.ts-schema').textContent;
-  for (const name of ['Skill', 'Buff', 'Emblem', 'Feature', 'Item', 'Weather', 'SystemEffect']) assert.ok(schema.includes(`interface ${name} {`), name);
+  for (const name of ['Skill', 'Buff', 'Emblem', 'Feature', 'Transform', 'Item', 'Weather', 'SystemEffect']) assert.ok(schema.includes(`interface ${name} {`), name);
   assert.match(schema, /type ParamType = [^;]*'item'[^;]*'system'/);
   assert.ok(schema.includes('items: Item[];'));
   assert.ok(schema.includes('systemEffects: SystemEffect[];'));
   assert.ok(schema.includes('type EffectItem = Instance | Block;'));
   assert.ok(!schema.includes('interface CustomEffect'));
   assert.ok(!schema.includes('EffectObject'));
-  assert.equal((schema.match(/tips: string;/g) || []).length, 7);
+  assert.equal((schema.match(/tips: string;/g) || []).length, 8);
   const featureType = schema.match(/export interface Feature \{[\s\S]*?\n\}/)?.[0] || '';
   const emblemType = schema.match(/export interface Emblem \{[\s\S]*?\n\}/)?.[0] || '';
   assert.ok(!featureType.includes('features: string;'));
@@ -878,6 +879,43 @@ await check('待确认筛选按子页保存到浏览器，刷新恢复并选中�
   assert.equal(restored.loadReviewFilter(routes[0].key), false);
   for (const route of routes.slice(1)) assert.equal(restored.loadReviewFilter(route.key), true, '各子页独立');
   for (const route of routes) saveReviewFilter(route.key, false);
+});
+
+await check('含自定义筛选按子页过滤并保存到浏览器，各子页独立', async () => {
+  const { saveCustomFilter, loadCustomFilter } = await import('../client/src/ui/review-filter.js');
+  const kinds = ['skill', 'buff', 'emblem', 'feature'];
+  for (const kind of kinds) saveCustomFilter(`objects:${kind}`, false);
+  for (const kind of kinds) {
+    click($(`[data-kind="${kind}"]`));
+    type($('#view .search-input'), '');
+    const btn = $('#view .custom-filter');
+    assert.ok(btn, `${kind} 应显示含自定义筛选按钮`);
+    assert.equal(btn.getAttribute('aria-pressed'), 'false', kind);
+    const expectedCount = store.ws.objects.filter((o) => o.kind === kind && (o.effects || []).some((e) => e.effect === undefined)).length;
+    assert.equal(btn.querySelector('.custom-filter-count').textContent, String(expectedCount), `${kind} 含自定义计数`);
+
+    click(btn);
+    assert.equal(btn.getAttribute('aria-pressed'), 'true', kind);
+    assert.equal(localStorage.getItem(`seer2-effect-editor-custom-filter:objects:${kind}`), '1', kind);
+    const visibleKeys = $$('#view .list .list-item').map((el) => el.dataset.objectKey);
+    assert.ok(visibleKeys.length > 0, `${kind} 开启含自定义筛选后应有可见项`);
+    for (const key of visibleKeys) {
+      const obj = store.ws.objects.find((o) => o.key === key);
+      assert.ok((obj?.effects || []).some((e) => e.effect === undefined), `${key} 应包含自定义效果`);
+    }
+    const selected = store.ws.objects.find((o) => o.key === store.ui.selectedObjectId && o.kind === kind);
+    assert.ok(selected && (selected.effects || []).some((e) => e.effect === undefined), `${kind} 应自动选中含自定义项`);
+
+    click($('[data-io-tab="transfer"]'));
+    click($(`[data-kind="${kind}"]`));
+    assert.equal($('#view .custom-filter').getAttribute('aria-pressed'), 'true', `${kind} 切回后保留含自定义筛选`);
+    assert.equal(loadCustomFilter(`objects:${kind}`), true, kind);
+  }
+  click($('[data-kind="skill"]'));
+  click($('#view .custom-filter'));
+  assert.equal(loadCustomFilter('objects:skill'), false);
+  assert.equal(loadCustomFilter('objects:buff'), true, '各子页含自定义筛选独立');
+  for (const kind of kinds) saveCustomFilter(`objects:${kind}`, false);
 });
 
 await check('系统效果位于精灵下方，支持独立编辑、效果、确认和路由', () => {

@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import { allEffects } from '../client/src/model.js';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
@@ -345,7 +346,7 @@ for (const source of [
   assert.deepEqual(after, before, `格式化不改变运算结果：${source}`);
 }
 
-const demo = JSON.parse(readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const demo = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const blocks = [...allEffects(demo).flatMap(effect => effect.blocks || []),
   ...['skills', 'buffs', 'emblems', 'features', 'weathers', 'systemEffects'].flatMap(kind =>
     (demo[kind] || []).flatMap(object => (object.effects || []).filter(item => item.code !== undefined)))];

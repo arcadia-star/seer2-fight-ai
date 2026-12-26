@@ -28,7 +28,7 @@ impl HookArgs {
         };
 
         let default_phase = match hook {
-            "onPetAttr" | "onSkillAttr" => "modify",
+            "onPetAttr" | "onSkillAttr" | "onItemAttr" => "modify",
             "onStateChange" => "before",
             "onBuffChange" => "after",
             _ => "",
@@ -53,6 +53,32 @@ impl HookArgs {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GateScope {
+    Round,
+    Turn,
+    Move,
+}
+
+#[derive(Debug, Clone)]
+pub struct CompiledGate {
+    pub id: String,
+    pub source_kind: SourceKind,
+    pub source_id: i32,
+    pub source_name: String,
+    pub effect_key: String,
+    pub effect_name: String,
+    pub scope: GateScope,
+    pub lazy_program: Program,
+    pub preview_program: Option<Program>,
+}
+
+#[derive(Debug, Clone)]
+pub struct GateGuard {
+    pub gate_id: String,
+    pub expect_ok: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct CompiledBlock {
     pub id: String,
@@ -62,6 +88,7 @@ pub struct CompiledBlock {
     pub hook: String,
     pub args: HookArgs,
     pub program: Program,
+    pub gate_guard: Option<GateGuard>,
 }
 
 #[derive(Debug, Clone)]
@@ -82,10 +109,12 @@ pub struct CompiledExtFn {
 #[derive(Debug)]
 pub struct CompiledWorkspace {
     pub extended_functions: HashMap<String, Arc<CompiledExtFn>>,
+    pub gates: HashMap<String, Arc<CompiledGate>>,
     pub skills: HashMap<i32, Arc<CompiledSource>>,
     pub buffs: HashMap<i32, Arc<CompiledSource>>,
     pub emblems: HashMap<i32, Arc<CompiledSource>>,
     pub features: HashMap<i32, Arc<CompiledSource>>,
+    pub transforms: HashMap<i32, Arc<CompiledSource>>,
     pub items: HashMap<i32, Arc<CompiledSource>>,
     pub weathers: HashMap<i32, Arc<CompiledSource>>,
     pub systems: HashMap<i32, Arc<CompiledSource>>,
@@ -122,6 +151,9 @@ pub fn render_code_template(
             if let Some(v) = m.get(key) {
                 let s = json_val_to_str(v);
                 if !s.is_empty() {
+                    if s == "$gateValue" {
+                        return "gateValue".to_string();
+                    }
                     return s;
                 }
             }
@@ -130,6 +162,9 @@ pub fn render_code_template(
             if let Some(dv) = &def.default_value {
                 let s = json_val_to_str(dv);
                 if !s.is_empty() {
+                    if s == "$gateValue" {
+                        return "gateValue".to_string();
+                    }
                     return s;
                 }
             }
@@ -249,7 +284,9 @@ impl CompiledWorkspace {
             &demo.buff_effects,
             &demo.emblem_effects,
             &demo.feature_effects,
+            &demo.transform_effects,
             &demo.weather_effects,
+            &demo.item_effects,
         ] {
             for eff in col {
                 effect_catalog.insert(eff.key.as_str(), eff);
@@ -257,6 +294,7 @@ impl CompiledWorkspace {
         }
 
         let mut total_blocks = 0usize;
+        let mut gates: HashMap<String, Arc<CompiledGate>> = HashMap::new();
         let mut compile_collection = |kind: SourceKind,
                                       objs: &[RawEntityObj]|
          -> Result<HashMap<i32, Arc<CompiledSource>>, String> {
@@ -270,10 +308,133 @@ impl CompiledWorkspace {
                 };
                 let mut blocks = Vec::new();
                 let mut block_idx = 0usize;
+                let mut gate_idx = 0usize;
 
                 for item in &obj.effects {
                     if let Some(eff_key) = &item.effect {
                         if let Some(eff) = effect_catalog.get(eff_key.as_str()) {
+                            if eff.role.as_deref() == Some("gate") {
+                                if item.then.is_empty() && item.else_branch.is_empty() {
+                                    continue;
+                                }
+                                let Some(raw_gate) = &eff.gate else {
+                                    return Err(format!(
+                                        "Gate effect '{}' on {} is missing gate definition",
+                                        eff.key, obj.key
+                                    ));
+                                };
+                                let gate_id = format!("{}#gate{}", obj.key, gate_idx);
+                                gate_idx += 1;
+
+                                let lazy_rendered = render_code_template(
+                                    &raw_gate.lazy,
+                                    &eff.params,
+                                    item.args.as_ref(),
+                                );
+                                let lazy_program = parse_program(&lazy_rendered).map_err(|e| {
+                                    format!(
+                                        "Parse error in {} (gate '{}' lazy): {}\nCode:\n{}",
+                                        obj.key, eff.key, e, lazy_rendered
+                                    )
+                                })?;
+                                let preview_program = if raw_gate.preview.trim().is_empty() {
+                                    None
+                                } else {
+                                    let prev_rendered = render_code_template(
+                                        &raw_gate.preview,
+                                        &eff.params,
+                                        item.args.as_ref(),
+                                    );
+                                    Some(parse_program(&prev_rendered).map_err(|e| {
+                                        format!(
+                                            "Parse error in {} (gate '{}' preview): {}\nCode:\n{}",
+                                            obj.key, eff.key, e, prev_rendered
+                                        )
+                                    })?)
+                                };
+
+                                let mut inferred_scope = GateScope::Move;
+                                for (branch_items, expect_ok) in [
+                                    (&item.then, true),
+                                    (&item.else_branch, false),
+                                ] {
+                                    for child in branch_items {
+                                        let Some(child_key) = &child.effect else {
+                                            continue;
+                                        };
+                                        let Some(child_eff) = effect_catalog.get(child_key.as_str()) else {
+                                            continue;
+                                        };
+                                        for b in &child_eff.blocks {
+                                            let hook = match b.hook.as_deref().or(b.hook_code.as_deref()) {
+                                                Some(h) if !h.is_empty() => h,
+                                                _ => continue,
+                                            };
+                                            let raw_args = b.args.as_ref().or(b.hook_args.as_ref());
+                                            let args = HookArgs::from_raw(hook, raw_args);
+                                            if hook == "onSkillAttr"
+                                                && matches!(
+                                                    args.attr.as_str(),
+                                                    "priority" | "enable" | "anger"
+                                                )
+                                            {
+                                                inferred_scope = GateScope::Round;
+                                            } else if inferred_scope == GateScope::Move
+                                                && ((hook == "onSkillAttr"
+                                                    && args.attr == "moveCount")
+                                                    || matches!(hook, "onTurnStart" | "onTurnEnd"))
+                                            {
+                                                inferred_scope = GateScope::Turn;
+                                            }
+                                            let rendered = render_code_template(
+                                                &b.code,
+                                                &child_eff.params,
+                                                child.args.as_ref(),
+                                            );
+                                            let program = parse_program(&rendered).map_err(|e| {
+                                                format!(
+                                                    "Parse error in {} (gate '{}' child '{}'): {}\nCode:\n{}",
+                                                    obj.key, eff.key, child_eff.key, e, rendered
+                                                )
+                                            })?;
+                                            blocks.push(Arc::new(CompiledBlock {
+                                                id: format!("{}#{}", obj.key, block_idx),
+                                                source_kind: kind,
+                                                source_id,
+                                                source_name: source_name.clone(),
+                                                hook: hook.to_string(),
+                                                args,
+                                                program,
+                                                gate_guard: Some(GateGuard {
+                                                    gate_id: gate_id.clone(),
+                                                    expect_ok,
+                                                }),
+                                            }));
+                                            block_idx += 1;
+                                        }
+                                    }
+                                }
+
+                                gates.insert(
+                                    gate_id.clone(),
+                                    Arc::new(CompiledGate {
+                                        id: gate_id,
+                                        source_kind: kind,
+                                        source_id,
+                                        source_name: source_name.clone(),
+                                        effect_key: eff.key.clone(),
+                                        effect_name: if eff.name.is_empty() {
+                                            eff.key.clone()
+                                        } else {
+                                            eff.name.clone()
+                                        },
+                                        scope: inferred_scope,
+                                        lazy_program,
+                                        preview_program,
+                                    }),
+                                );
+                                continue;
+                            }
                             for b in &eff.blocks {
                                 let hook = match b.hook.as_deref().or(b.hook_code.as_deref()) {
                                     Some(h) if !h.is_empty() => h,
@@ -297,6 +458,7 @@ impl CompiledWorkspace {
                                     hook: hook.to_string(),
                                     args,
                                     program,
+                                    gate_guard: None,
                                 }));
                                 block_idx += 1;
                             }
@@ -322,6 +484,7 @@ impl CompiledWorkspace {
                             hook: hook.to_string(),
                             args,
                             program,
+                            gate_guard: None,
                         }));
                         block_idx += 1;
                     }
@@ -345,6 +508,8 @@ impl CompiledWorkspace {
         let buffs = compile_collection(SourceKind::Buff, &demo.buffs)?;
         let emblems = compile_collection(SourceKind::Emblem, &demo.emblems)?;
         let features = compile_collection(SourceKind::Feature, &demo.features)?;
+        let transforms = compile_collection(SourceKind::Transform, &demo.transforms)?;
+        let items = compile_collection(SourceKind::Item, &demo.items)?;
         let weathers = compile_collection(SourceKind::Weather, &demo.weathers)?;
         let systems = compile_collection(SourceKind::System, &demo.system_effects)?;
         let mut sorted_system_ids: Vec<i32> = systems.keys().copied().collect();
@@ -352,11 +517,13 @@ impl CompiledWorkspace {
 
         Ok(Self {
             extended_functions,
+            gates,
             skills,
             buffs,
             emblems,
             features,
-            items: HashMap::new(),
+            transforms,
+            items,
             weathers,
             systems,
             sorted_system_ids,
@@ -370,6 +537,7 @@ impl CompiledWorkspace {
             SourceKind::Buff => self.buffs.get(&id),
             SourceKind::Emblem => self.emblems.get(&id),
             SourceKind::Feature => self.features.get(&id),
+            SourceKind::Transform => self.transforms.get(&id),
             SourceKind::Item => self.items.get(&id),
             SourceKind::Weather => self.weathers.get(&id),
             SourceKind::System => self.systems.get(&id),

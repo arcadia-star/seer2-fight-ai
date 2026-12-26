@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -6,7 +7,7 @@ import { getCompletions } from '../client/src/completion.js';
 import { pruneEffectCode } from '../client/src/code-prune.js';
 import { installExtendedFunctions, installSkillAttr, lowerBuffMethodCalls } from './battle-context.mjs';
 
-const ws = createWorkspace(JSON.parse(fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8')));
+const ws = createWorkspace(loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url)));
 const anger = 'acting_first_chance_no_anger_cost';
 const combo = 'multi_hit_range';
 for (const [key, attr] of [[anger, 'anger'], [combo, 'combo']]) {

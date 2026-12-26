@@ -5,7 +5,11 @@
  * 本地存储键：seer2-static-config-v1
  */
 
+import { produce } from './produce.js';
+import { hasIndexedDb, idbDelete, idbGet, idbSet } from './idb-store.js';
+
 const STORAGE_KEY = 'seer2-static-config-v1';
+const IDB_STATIC_KEY = 'static-config';
 
 const int = (v, fallback = 0) => {
   const n = Number(v);
@@ -99,6 +103,9 @@ export interface StaticCharacter {
 export interface StaticItem {
   id: number;
   name: string;
+  category?: number; // 2 体力药剂，3 怒气药剂，4 复活药剂
+  value?: number; // 体力/怒气恢复量，或复活体力百分比（50/100）
+  scope?: number; // 0 单体目标，1 全队阵亡目标
 }
 
 export interface StaticTypeRate {
@@ -227,10 +234,19 @@ export function normalizeStaticConfig(raw = {}) {
     spd: int(c?.spd, 100),
   })).filter((c) => c.id > 0).sort(byId);
 
-  const items = (Array.isArray(src.items) ? src.items : []).map((it) => ({
-    id: int(it?.id, 0),
-    name: str(it?.name, ''),
-  })).filter((it) => it.id > 0).sort(byId);
+  const items = (Array.isArray(src.items) ? src.items : []).map((it) => {
+    const row = {
+      id: int(it?.id, 0),
+      name: str(it?.name, ''),
+    };
+    const category = int(it?.category, 0);
+    if (category > 0) row.category = category;
+    const value = int(it?.value, 0);
+    if (value > 0) row.value = value;
+    const scope = int(it?.scope, 0);
+    if (scope > 0) row.scope = scope;
+    return row;
+  }).filter((it) => it.id > 0).sort(byId);
 
   const seenRates = new Set();
   const typeRates = [];
@@ -258,6 +274,7 @@ const numericFields = {
 const optionalNumericFields = {
   monsters: ['evolveFrom', 'numbersId', 'starLv'],
   buffs: ['maxPoint'],
+  items: ['category', 'value', 'scope'],
 };
 const optionalMergeFields = {
   buffs: ['roundMerge', 'countMerge', 'pointMerge', 'valueMerge'],
@@ -332,6 +349,7 @@ const storage = (() => {
 
 export function createStaticStore(initial = createEmptyStaticConfig(), { isDeveloperMode = () => false } = {}) {
   let config = normalizeStaticConfig(initial);
+  let rev = 0;
   const listeners = new Set();
 
   const notify = () => {
@@ -339,8 +357,15 @@ export function createStaticStore(initial = createEmptyStaticConfig(), { isDevel
   };
 
   const replace = (next, save) => {
-    if (save && !isDeveloperMode()) storage.setItem(STORAGE_KEY, JSON.stringify(next));
+    if (save && !isDeveloperMode()) {
+      if (hasIndexedDb()) {
+        void idbSet(IDB_STATIC_KEY, next).catch(() => {});
+      } else {
+        storage.setItem(STORAGE_KEY, JSON.stringify(next));
+      }
+    }
     config = next;
+    rev += 1;
     notify();
     return config;
   };
@@ -348,6 +373,7 @@ export function createStaticStore(initial = createEmptyStaticConfig(), { isDevel
   return {
     get config() { return config; },
     getState() { return config; },
+    revision() { return rev; },
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -373,15 +399,27 @@ export function createStaticStore(initial = createEmptyStaticConfig(), { isDevel
         return false;
       }
     },
+    async loadFromIndexedDb() {
+      if (isDeveloperMode() || !hasIndexedDb()) return false;
+      try {
+        const saved = await idbGet(IDB_STATIC_KEY);
+        if (!saved || typeof saved !== 'object') return false;
+        replace(normalizeStaticConfig(saved), false);
+        return true;
+      } catch {
+        return false;
+      }
+    },
     clearLocalStorage() {
-      if (!isDeveloperMode()) storage.removeItem(STORAGE_KEY);
+      if (isDeveloperMode()) return;
+      storage.removeItem(STORAGE_KEY);
+      if (hasIndexedDb()) void idbDelete(IDB_STATIC_KEY).catch(() => {});
     },
     setConfig(next, { save = true } = {}) {
       return replace(normalizeStaticConfig(next), save);
     },
     update(mutator, { save = true } = {}) {
-      const draft = structuredClone(config);
-      mutator(draft);
+      const draft = produce(config, mutator);
       return replace(normalizeStaticConfig(draft), save);
     },
     exportJson() {

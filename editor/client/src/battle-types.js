@@ -1,5 +1,5 @@
-import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, MOVE_END_HOOK, MOVE_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
-import { BUFF_NAMED_OPTIONS, CHANGE_STATE_NAMED_OPTIONS } from './buff-arguments.js';
+import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, EXTRA_EVENT_TYPES, GAME_END_HOOK, GAME_START_HOOK, ITEM_USE_HOOK, MOVE_END_HOOK, MOVE_START_HOOK, PET_CHANGE_HOOK, ROUND_END_HOOK, ROUND_START_HOOK, SKILL_DEFAULT_HOOK, STATE_CHANGE_HOOK, TURN_END_HOOK, TURN_SELECT_HOOK, TURN_START_HOOK } from './event-types.js';
+import { BUFF_NAMED_OPTIONS, CHANGE_STATE_NAMED_OPTIONS, TRANSFORM_NAMED_OPTIONS } from './buff-arguments.js';
 import { HURT_CATEGORIES } from './hurt-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
 import { BUFF_CONFIG_FIELDS, CONFIG_TYPES, HAS_TAG_METHOD, ITEM_CONFIG_FIELDS, SKILL_CONFIG_FIELDS } from './config-types.js';
@@ -9,7 +9,7 @@ export const PET_STATE_FIELDS = Object.freeze({
   spf: 'spfStage', spd: 'spdStage', hit: 'accuracyStage', eva: 'evasionStage',
 });
 const writablePetFields = new Set([...Object.values(PET_STATE_FIELDS), 'mhp', 'alive']);
-const petWriteHooks = [GAME_START_HOOK, GAME_END_HOOK, ROUND_START_HOOK, ROUND_END_HOOK, TURN_START_HOOK, MOVE_START_HOOK, SKILL_DEFAULT_HOOK, MOVE_END_HOOK, TURN_END_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK];
+const petWriteHooks = [GAME_START_HOOK, GAME_END_HOOK, ROUND_START_HOOK, ROUND_END_HOOK, TURN_START_HOOK, MOVE_START_HOOK, SKILL_DEFAULT_HOOK, MOVE_END_HOOK, TURN_END_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, ITEM_USE_HOOK];
 
 export const PET_FIELDS = [
   ['pid', '对战精灵标识'],
@@ -24,8 +24,8 @@ export const PET_FIELDS = [
   ['height', '身高'], ['weight', '体重'],
   ['sex', '精灵性别；petSex:1 表示雌性（数值 1），petSex:2 表示雄性（数值 2）'],
   ['level', '等级'],
-  ['type1', '精灵主属性；petType:5 表示风系（数值 5），沿用配置中的属性数值'],
-  ['type2', '精灵副属性；与主属性共用 petType: 属性常量'],
+  ['type1', '精灵主属性；petType:5 表示风系（数值 5），读取时触发 onPetAttr(type1)'],
+  ['type2', '精灵副属性；与主属性共用 petType: 属性常量，读取时触发 onPetAttr(type2)'],
   ['monsterId', '当前精灵形态配置 ID'],
   ['selectedSkillId', '本回合玩家选择的技能 ID（0 表示未选招），使用 skill: 标记', 'number', 'skill'],
   ['selectedTargetPid', '本回合玩家选择的目标精灵 pid（0 表示未指定）'],
@@ -61,7 +61,7 @@ export const PET_INIT_FIELDS = [
   { key: 'level', description: '初始等级', type: 'i32' },
   { key: 'height', description: '初始身高', type: 'i32' },
   { key: 'weight', description: '初始体重', type: 'i32' },
-  { key: 'character', description: '性格配置 ID', type: 'i32' },
+  { key: 'character', description: '性格配置 ID；petCharacter:2 表示固执（数值 2），petCharacter:25 表示认真（中性）', type: 'i32', enumType: 'petCharacter' },
   { key: 'iv', description: '个体值（资质）', type: 'PetStat' },
   { key: 'ev', description: '学习力（努力值）', type: 'PetStat' },
 ];
@@ -81,6 +81,7 @@ export const PET_ENTRY_FIELDS = [
 export const ARENA_FIELDS = [
   { key: 'round', description: '当前回合', type: 'i32' },
   { key: 'turn', description: '当前轮次', type: 'i32' },
+  { key: 'allowItems', description: '本场战斗是否允许使用道具（1 允许，0 禁止）', type: 'i32' },
   { key: 'fightingPets', description: '对战区精灵', type: 'Pet[]' },
   { key: 'pets', description: '全部精灵', type: 'Pet[]' },
   { key: 'appearedRecords', description: '出场记录，按出场顺序保存', type: 'AppearedRecord[]' },
@@ -160,6 +161,10 @@ export const EFFECT_SOURCE_TYPES = {
   FeatureEffectSource: [
     { key: 'feature', type: 'i32', enumType: 'feature', description: '特性 ID' },
     { ...sourcePid, description: '特性持有者标识' },
+  ],
+  TransformEffectSource: [
+    { key: 'transform', type: 'i32', enumType: 'transform', description: '变身 ID' },
+    { ...sourcePid, description: '变身持有者标识' },
   ],
   EmblemEffectSource: [
     { key: 'emblem', type: 'i32', enumType: 'emblem', description: '纹章 ID' },
@@ -245,7 +250,7 @@ export const SKILL_METHOD = {
 };
 
 export const PET_BUFF_MUTATIONS = [
-  ['attachBuff', 'void', '施加印记'],
+  ['attachBuff', 'i32', '施加印记（count/point 叠加时返回实际增量，其余成功返回 1，被拦截返回 0）'],
   ['consumeBuff', 'i32', '消耗印记个数/层数或点数，返回实际消耗量'],
   ['removeBuff', 'void', '移除印记'],
 ].map(([key, type, description]) => {
@@ -290,6 +295,15 @@ export const CHANGE_STATE_METHOD = {
   ],
 };
 
+export const TRANSFORM_METHOD = {
+  key: 'transform', code: 'transform', type: 'void', mutates: true, blocked: ['onPetAttr'],
+  namedParams: TRANSFORM_NAMED_OPTIONS,
+  positionalCount: 1,
+  description: '战斗内变身/切换形态（更新形态 ID、属性、种族值、技能与特性，并触发 onPetChange(in, transform)）',
+  signature: 'transform(monsterId: i32, *, keepSkills: i32 = 0, keepFeature: i32 = 0, keepEmblems: i32 = 1, keepHpMode: i32 = 0, keepStages: i32 = 1, keepBuffs: i32 = 1, keepTransform: i32 = 1): void',
+  params: [{ key: 'monsterId', label: '目标形态 ID', type: 'default', options: [] }],
+};
+
 export const ITEM_FIELDS = [
   ...ITEM_CONFIG_FIELDS,
   { key: 'count', description: '道具数量', type: 'i32', operators: ['=', '+=', '-='], blocked: ['onPetAttr'] },
@@ -299,6 +313,13 @@ export const ITEM_METHOD = {
   key: 'item', code: 'item', type: 'Item',
   description: '读取携带道具状态；itemId 为数值，item: 前缀用于标识道具',
   signature: 'item(itemId: i32)',
+  params: [{ key: 'itemId', type: 'item', options: [] }],
+};
+
+export const BAG_ITEM_COUNT_METHOD = {
+  key: 'bagItemCount', code: 'bagItemCount', type: 'i32',
+  description: '查询所属队伍战斗背包中指定道具的剩余数量；itemId 为数值，item: 前缀用于标识道具',
+  signature: 'bagItemCount(itemId: i32): i32',
   params: [{ key: 'itemId', type: 'item', options: [] }],
 };
 
@@ -351,7 +372,7 @@ const skillContextFields = [
 ];
 
 export const VARIABLE_TYPES = {
-  Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, HAS_BUFF_METHOD, ITEM_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS, PetEntry: PET_ENTRY_FIELDS,
+  Pet: [...PET_FIELDS, SKILL_METHOD, BUFF_METHOD, HAS_BUFF_METHOD, ITEM_METHOD, BAG_ITEM_COUNT_METHOD, HAS_EMBLEM_METHOD, ...PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, TRANSFORM_METHOD], PetStat: PET_STAT_FIELDS, PetInit: PET_INIT_FIELDS, PetEntry: PET_ENTRY_FIELDS,
   Skill: SKILL_FIELDS, Buff: BUFF_FIELDS, Item: ITEM_FIELDS, Arena: ARENA_FIELDS,
   AppearedRecord: APPEARED_RECORD_FIELDS, TurnRecord: TURN_RECORD_FIELDS, CurrentTurnRecord: CURRENT_TURN_RECORD_FIELDS, MoveRecord: MOVE_RECORD_FIELDS, CurrentMoveRecord: CURRENT_MOVE_RECORD_FIELDS, EffectSource: EFFECT_SOURCE_FIELDS,
   ...EFFECT_SOURCE_TYPES,

@@ -4,7 +4,7 @@ import { CHANGE_ATTR_NAMED_OPTIONS, readBuffOption } from './buff-arguments.js';
 import { variableContext } from './code-variables.js';
 import { variableFunction } from './battle-variables.js';
 import { isBuiltinFunction, isRandomFunction } from './builtin-functions.js';
-import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK } from './event-types.js';
+import { BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK, ITEM_ATTR_HOOK, STATE_CHANGE_HOOK } from './event-types.js';
 
 export const SKILL_ATTR_HOOK = 'onSkillAttr';
 export const CHANGE_ATTR_FUNCTION = 'changeAttr';
@@ -18,7 +18,7 @@ export const LEGACY_ATTRIBUTE_REGISTRATIONS = {
   changeAttrLazyWith: { lazy: true, conditional: true },
 };
 export const isAttributeRegistrationHook = hook =>
-  [SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK].includes(hook);
+  [SKILL_ATTR_HOOK, ITEM_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK].includes(hook);
 
 const legacyQueries = new Set(['ctxReadAttr', 'readTurnValue', 'skillLastMissed', 'skillUseCount', 'isHurtAngerChange']);
 const lazyOnlyFunctions = new Set(['clearPetBuffCount', 'clearPetBuffValue', 'consumePetBuffCount', 'consumePetBuffValue', 'dealHurt']);

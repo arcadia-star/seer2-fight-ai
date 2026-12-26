@@ -1,6 +1,6 @@
 // The editor's JavaScript-like code includes enum literals and parameter placeholders.
 // Keep those tokens, strings and comments intact while arranging whitespace.
-const TOKEN = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\{\{\s*[\w$\u4e00-\u9fa5]+\s*\}\}|(?:skill|buff|item|weather|system|petSex|petType|skillCategory|hurtCategory|hurtType):[\w:]+|(?:atk|def|spk|spf|spd|hit|eva)(?:&(?:atk|def|spk|spf|spd|hit|eva))+\b|(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|[A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*|>>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|>>>|<<=|>>=|=>|==|!=|<=|>=|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|&&|\|\||\?\?|\+\+|--|\*\*|<<|>>|\?\.|\.\.\.|[^\s]/g;
+const TOKEN = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\{\{\s*[\w$\u4e00-\u9fa5]+\s*\}\}|(?:skill|buff|item|weather|system|petSex|petType|petCharacter|skillCategory|hurtCategory|itemCategory|hurtType):[\w:]+|(?:atk|def|spk|spf|spd|hit|eva)(?:&(?:atk|def|spk|spf|spd|hit|eva))+\b|(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|[A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*|>>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|>>>|<<=|>>=|=>|==|!=|<=|>=|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|&&|\|\||\?\?|\+\+|--|\*\*|<<|>>|\?\.|\.\.\.|[^\s]/g;
 const OPERATORS = /^(?:[+\-*/%=<>!~&|^?:]+|=>)$/;
 const CONTROL = new Set(['if', 'while', 'for', 'switch', 'catch', 'with', 'function']);
 const CONTINUATIONS = new Set(['else', 'catch', 'finally', 'while']);

@@ -3,7 +3,7 @@
  *   一个技能或印记 = 多个通用词条实例 + 多个自定义效果。
  *   自定义效果直接选择事件并写代码，右侧同时给出文本和生成的事件代码。
  */
-import { createObject, createInstance, createBlock, renderInstance, renderObject, validateInstance, validateBlock, validateEffect, previewEffect, OBJECT_KINDS, PARAM_TYPES, isEnumType, paramOptions, effectsForObject, EFFECT_KINDS, effectKindForObject, paramDisplayValue, effectDescription, findEffect } from '../model.js';
+import { createObject, createInstance, createBlock, renderInstance, renderObject, validateInstance, validateBlock, validateEffect, previewEffect, OBJECT_KINDS, PARAM_TYPES, isEnumType, paramOptions, effectsForObject, EFFECT_KINDS, effectKindForObject, paramDisplayValue, effectDescription, findEffect, promoteCustomBlockToEffect, isGateEffect, GATE_VALUE_TOKEN, GATE_VALUE_LABEL } from '../model.js';
 import { getCompletions, diagnosticsFor } from '../completion.js';
 import { h, field, button, empty, textInput, selectInput, searchableSelect, segmented, matchesSearch } from './dom.js';
 import { createCodeEditor } from './code-editor.js';
@@ -12,7 +12,7 @@ import { openInstanceEditor } from './instance-editor.js';
 import { openAiCompletion } from './ai-completion.js';
 import { openCustomEffectEditor } from './custom-effect-editor.js';
 import { openObjectEditor } from './object-editor.js';
-import { reviewFilterButton, setReviewFilterButtonState, loadReviewFilter, saveReviewFilter } from './review-filter.js';
+import { reviewFilterButton, setReviewFilterButtonState, loadReviewFilter, saveReviewFilter, customFilterButton, setCustomFilterButtonState, loadCustomFilter, saveCustomFilter } from './review-filter.js';
 import { createVirtualList } from './virtual-list.js';
 
 const searches = new Map();
@@ -35,6 +35,7 @@ export function mount(container, ctx) {
       h('td', { text: String(pet.numbersId ?? '') }),
       h('td', { text: pet.emblem2Id ? `${pet.emblemId} / ${pet.emblem2Id}` : String(pet.emblemId ?? '') }),
       h('td', { text: String(pet.featureId ?? '') }),
+      h('td', { text: pet.transformId ? String(pet.transformId) : '' }),
       h('td', { text: pet.defName || '' }),
       h('td', { text: pet.features || '' }),
       h('td', { class: 'mono', text: (pet.moveIds || []).join(', ') }),
@@ -43,7 +44,7 @@ export function mount(container, ctx) {
       h('div', { class: 'card' }, [
         h('div', { class: 'card-head' }, [h('h2', { text: '精灵' }), h('span', { class: 'faint', text: `${rows.length} 条` })]),
         h('div', { class: 'card-body table-scroll' }, [h('table', { class: 'data-table' }, [
-          h('thead', {}, [h('tr', {}, ['ID', 'NumbersID', 'emblemID', 'featureId', '名称', 'Features', '技能 Move ID'].map((x) => h('th', { text: x })))]),
+          h('thead', {}, [h('tr', {}, ['ID', 'NumbersID', 'emblemID', 'featureId', 'transformId', '名称', 'Features', '技能 Move ID'].map((x) => h('th', { text: x })))]),
           h('tbody', {}, rows),
         ])]),
       ]),
@@ -57,7 +58,10 @@ export function mount(container, ctx) {
   const kind = store.ui.objectKindFilter;
   let search = searches.get(kind) || '';
   let pendingOnly = loadReviewFilter(`objects:${kind}`);
+  let customOnly = loadCustomFilter(`objects:${kind}`);
   const kindLabel = kindLabels[kind] || '技能';
+  const hasCustomEffect = (obj) => (obj?.effects || []).some((item) => item.effect === undefined);
+  const customTotalCount = () => (store.ws.objects || []).filter((o) => o.kind === kind && hasCustomEffect(o)).length;
   const searchInput = textInput(search, (v) => {
     search = v;
     searches.set(kind, search);
@@ -68,10 +72,19 @@ export function mount(container, ctx) {
     pendingOnly = !pendingOnly;
     saveReviewFilter(`objects:${kind}`, pendingOnly);
     setReviewFilterButtonState(pendingButton, pendingOnly);
-    syncPendingSelection();
+    syncVisibleSelection();
     renderList(true);
     renderEditor();
   });
+
+  const customButton = customFilterButton(customOnly, () => {
+    customOnly = !customOnly;
+    saveCustomFilter(`objects:${kind}`, customOnly);
+    setCustomFilterButtonState(customButton, customOnly, customTotalCount());
+    syncVisibleSelection();
+    renderList(true);
+    renderEditor();
+  }, customTotalCount());
 
   const left = h('div', { class: 'panel object-list-panel' }, [
     h('div', { class: 'panel-head' }, [
@@ -96,8 +109,9 @@ export function mount(container, ctx) {
         store.setUi({ selectedObjectId: obj.key });
       }, { variant: 'primary', size: 'sm' }),
     ]),
-    h('div', { class: 'toolbar' }, [
+    h('div', { class: 'toolbar object-list-tools' }, [
       searchInput,
+      customButton,
     ]),
     h('div', { class: 'panel-body flush' }, [listWrap]),
   ]);
@@ -114,7 +128,7 @@ export function mount(container, ctx) {
   });
   disposeList = () => virtual.dispose();
 
-  if (pendingOnly) syncPendingSelection();
+  if (pendingOnly || customOnly) syncVisibleSelection();
   renderList();
   renderEditor();
 
@@ -145,7 +159,7 @@ export function mount(container, ctx) {
     listWrap.querySelector('.list-item.active')?.focus({ preventScroll: true });
   }
 
-  function syncPendingSelection() {
+  function syncVisibleSelection() {
     const visible = visibleObjects();
     if (visible.length && !visible.some((object) => object.key === store.ui.selectedObjectId)) {
       store.setUi({ selectedObjectId: visible[0].key }, { structural: false });
@@ -158,14 +172,25 @@ export function mount(container, ctx) {
     return (ws.objects || []).filter((o) => {
       if (o.kind !== filter) return false;
       if (pendingOnly && o.reviewed === true) return false;
+      if (customOnly && !hasCustomEffect(o)) return false;
       return matchesSearch(`${o.name} ${o.key || ''} ${o.flavor || ''} ${o.tips || ''}`, search);
     });
   }
 
   function renderList(resetScroll = false) {
+    setCustomFilterButtonState(customButton, customOnly, customTotalCount());
     const list = visibleObjects();
     virtual.setItems(list, { resetScroll });
-    if (!list.length) listWrap.querySelector('.virtual-list-window').append(empty(pendingOnly ? '没有待确认项' : '没有匹配项'));
+    if (!list.length) {
+      const msg = pendingOnly && customOnly
+        ? '没有待确认且含自定义的项'
+        : customOnly
+          ? '没有含自定义效果的项'
+          : pendingOnly
+            ? '没有待确认项'
+            : '没有匹配项';
+      listWrap.querySelector('.virtual-list-window').append(empty(msg));
+    }
   }
 
   function renderListItem(obj) {
@@ -197,7 +222,10 @@ export function mount(container, ctx) {
 
   function currentObject() {
     const object = (store.ws.objects || []).find((o) => o.key === store.ui.selectedObjectId) || null;
-    return pendingOnly && object?.reviewed ? null : object;
+    if (!object) return null;
+    if (pendingOnly && object.reviewed) return null;
+    if (customOnly && !hasCustomEffect(object)) return null;
+    return object;
   }
 
   function objMutate(fn, structural = false, label = '') {
@@ -222,6 +250,12 @@ export function mount(container, ctx) {
     out.push(...validateInstance(ws, inst, obj));
     if (effect) {
       out.push(...validateEffect(ws, effect));
+    }
+    for (const branch of ['then', 'else']) {
+      for (const child of inst[branch] || []) {
+        const childEff = child?.effect !== undefined ? findEffect(ws, child.effect) : null;
+        if (childEff) out.push(...validateEffect(ws, childEff));
+      }
     }
     return out;
   }
@@ -248,7 +282,14 @@ export function mount(container, ctx) {
     const uses = effectsForObject(store.ws, obj);
     const effectLabel = EFFECT_KINDS.find(item => item.value === effectKindForObject(obj)).label;
     if (!(obj.effects || []).length) {
-      effectsBox.append(h('div', { class: 'faint', text: uses.length ? '还没有效果。可以引用词条，或直接新建自定义效果。' : `还没有${effectLabel}，请先到「扩展定义 → ${effectLabel}」里创建；也可以直接新建自定义效果。` }));
+      effectsBox.append(h('div', {
+        class: 'faint',
+        text: kind === 'system'
+          ? '还没有效果。请添加自定义系统效果。'
+          : uses.length
+            ? `还没有效果。推荐优先「+ 引用词条」（词条作为规则防腐层），尽量避免直接写自定义代码。`
+            : `还没有${effectLabel}，推荐先到「扩展定义 → ${effectLabel}」中沉淀通用词条后再引用。`,
+      }));
     } else {
       obj.effects.forEach((item, idx) => effectsBox.append(item.effect !== undefined
         ? instanceCard(obj, item, idx, refreshOutput)
@@ -313,7 +354,10 @@ export function mount(container, ctx) {
             h('span', { class: 'grow' }),
             button('AI 补全', () => openAiCompletion(store, obj.key), { size: 'sm' }),
             button('+ 引用词条', () => openInstanceEditor(store, obj.key), { variant: 'primary', size: 'sm' }),
-            button('+ 自定义效果', () => addCustomEffect(), { size: 'sm' }),
+            button('+ 自定义效果', () => addCustomEffect(), {
+              size: 'sm',
+              title: kind === 'system' ? '添加系统自定义效果' : '不推荐自定义代码，建议优先复用词条或抽离为词条',
+            }),
           ]),
           h('div', { class: 'card-body' }, [effectsBox]),
         ]),
@@ -326,11 +370,7 @@ export function mount(container, ctx) {
     refreshOutput();
   }
 
-  function instanceCard(obj, inst, idx, refreshOutput) {
-    const ws = store.ws;
-    const effect = findEffect(ws, inst.effect) || null;
-    const diags = instanceDiagnostics(inst, obj);
-
+  function renderInstanceLabel(ws, effect, inst) {
     const paramKeys = (effect?.params || []).map((p) => p.key).filter(Boolean).sort((a, b) => b.length - a.length);
     const namePattern = paramKeys.length ? new RegExp(paramKeys.map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null;
     const instanceName = h('span', { class: 'instance-name' });
@@ -341,20 +381,31 @@ export function mount(container, ctx) {
         instanceName.append(document.createTextNode(name.slice(offset, match.index)));
         const key = match[0];
         const param = effect.params.find((p) => p.key === key);
-        const rawValue = String(inst.args[key] ?? param.defaultValue ?? key);
+        const rawValue = String(inst.args?.[key] ?? param.defaultValue ?? key);
+        const isGateVal = rawValue === GATE_VALUE_TOKEN;
         instanceName.append(h('span', {
-          class: 'instance-param',
-          text: paramDisplayValue(ws, param, rawValue),
-          title: `参数 ${key}`,
+          class: `instance-param${isGateVal ? ' instance-param-gate-value' : ''}`,
+          text: isGateVal ? GATE_VALUE_LABEL : paramDisplayValue(ws, param, rawValue),
+          title: isGateVal ? `参数 ${key} = ${GATE_VALUE_TOKEN}（引用前置条件产出值）` : `参数 ${key}`,
         }));
         offset = match.index + key.length;
       }
     }
     instanceName.append(document.createTextNode(name.slice(offset)));
+    return instanceName;
+  }
 
-    const card = h('div', { class: 'card instance-card', style: { background: 'var(--bg-raise)' } }, [
+  function instanceCard(obj, inst, idx, refreshOutput) {
+    const ws = store.ws;
+    const effect = findEffect(ws, inst.effect) || null;
+    const diags = instanceDiagnostics(inst, obj);
+    const gate = isGateEffect(effect);
+    const instanceName = renderInstanceLabel(ws, effect, inst);
+
+    const children = [
       h('div', { class: 'card-head' }, [
         h('span', { class: 'badge', text: `#${idx + 1}` }),
+        gate ? h('span', { class: 'badge badge-gate', text: effect.timing === 'hit' ? '前置 Gate · 命中' : '前置 Gate' }) : null,
         instanceName,
         h('span', { class: 'grow' }),
         diags.filter((d) => d.severity === 'error').length ? h('span', { class: 'badge badge-err', text: `${diags.filter((d) => d.severity === 'error').length} 错误` }) : null,
@@ -362,8 +413,48 @@ export function mount(container, ctx) {
         button('编辑', () => openInstanceEditor(store, obj.key, idx), { size: 'sm' }),
         button('✕', () => objMutate((o) => { o.effects.splice(idx, 1); }, true, '删除词条引用'), { size: 'sm', variant: 'danger' }),
       ]),
-    ]);
-    return card;
+    ];
+
+    if (gate || inst.then?.length || inst.else?.length) {
+      const renderBranch = (branchKey, label) => {
+        const list = inst[branchKey] || [];
+        return h('div', { class: `gate-branch gate-branch-${branchKey}` }, [
+          h('div', { class: 'gate-branch-head' }, [
+            h('span', { class: `badge ${branchKey === 'then' ? 'badge-ok' : 'badge-custom'}`, text: label }),
+            h('span', { class: 'grow' }),
+            button(`+ ${label}效果`, () => openInstanceEditor(store, obj.key, idx, { branch: branchKey, childIndex: null }), { size: 'sm' }),
+          ]),
+          list.length
+            ? h('div', { class: 'stack gate-branch-list' }, list.map((child, cIdx) => {
+              const childEff = child?.effect !== undefined ? findEffect(ws, child.effect) : null;
+              const childDiags = validateInstance(ws, child, obj, { inGate: true, gateTiming: effect?.timing || 'any' });
+              const cErr = childDiags.filter((d) => d.severity === 'error').length;
+              const cWarn = childDiags.filter((d) => d.severity === 'warning').length;
+              return h('div', { class: 'gate-child-row' }, [
+                h('span', { class: 'badge', text: `${cIdx + 1}` }),
+                renderInstanceLabel(ws, childEff, child),
+                h('span', { class: 'grow' }),
+                cErr ? h('span', { class: 'badge badge-err', text: `${cErr} 错误` }) : null,
+                cWarn ? h('span', { class: 'badge badge-warn', text: `${cWarn} 警告` }) : null,
+                button('编辑', () => openInstanceEditor(store, obj.key, idx, { branch: branchKey, childIndex: cIdx }), { size: 'sm' }),
+                button('✕', () => objMutate((o) => {
+                  const parent = o.effects[idx];
+                  if (!parent || !Array.isArray(parent[branchKey])) return;
+                  parent[branchKey].splice(cIdx, 1);
+                  if (!parent[branchKey].length) delete parent[branchKey];
+                }, true, `删除${label}子效果`), { size: 'sm', variant: 'danger' }),
+              ]);
+            }))
+            : h('div', { class: 'faint gate-branch-empty', text: `暂无${label}子效果` }),
+        ]);
+      };
+      children.push(h('div', { class: 'card-body gate-branches' }, [
+        renderBranch('then', '成功时'),
+        renderBranch('else', '失败时'),
+      ]));
+    }
+
+    return h('div', { class: `card instance-card${gate ? ' instance-card-gate' : ''}`, style: { background: 'var(--bg-raise)' } }, children);
   }
 
   function addCustomEffect() {
@@ -371,12 +462,25 @@ export function mount(container, ctx) {
     if (obj) openCustomEffectEditor(store, obj.key, null, { objectMode: true });
   }
 
+  function promoteCustomEffect(obj, idx) {
+    let created = null;
+    store.update((ws) => {
+      created = promoteCustomBlockToEffect(ws, obj.key, idx);
+    }, { label: '抽离为词条' });
+    if (created) {
+      store.setMessage(`已抽离为词条「${created.name}」(${created.key})，可到词条库中继续参数化复用`, 'ok', false);
+    }
+  }
+
   function customEffectCard(obj, effect, idx) {
+    const canPromote = obj.kind !== 'system';
     return h('div', { class: 'card custom-effect-card' }, [
       h('div', { class: 'card-head' }, [
         h('span', { class: 'badge', text: '自定义 #' + (idx + 1) }),
+        canPromote ? h('span', { class: 'badge badge-warn', text: '不推荐自定义 · 建议抽离为词条', title: '词条是规则防腐层，建议优先选用词条或点击右侧按钮抽离为词条' }) : null,
         h('span', { class: 'mono', text: '#' + (effect.hookCode || '未选事件') }),
         h('span', { class: 'grow' }),
+        canPromote ? button('抽离为词条', () => promoteCustomEffect(obj, idx), { size: 'sm', variant: 'primary' }) : null,
         button('编辑', () => openCustomEffectEditor(store, obj.key, idx, { objectMode: true }), { size: 'sm' }),
         button('✕', () => objMutate((o) => { o.effects.splice(idx, 1); }, true, '删除自定义效果'), { size: 'sm', variant: 'danger' }),
       ]),

@@ -14,6 +14,8 @@ export const TURN_END_HOOK = 'onTurnEnd';
 export const PET_ATTR_HOOK = 'onPetAttr';
 export const SKILL_ATTR_HOOK = 'onSkillAttr';
 export const DAMAGE_ATTR_HOOK = 'onDamageAttr';
+export const ITEM_ATTR_HOOK = 'onItemAttr';
+export const ITEM_USE_HOOK = 'onItemUse';
 
 export const STATE_CHANGE_HOOK = 'onStateChange';
 export const BUFF_CHANGE_HOOK = 'onBuffChange';
@@ -165,13 +167,27 @@ export const PET_CHANGE_OPTIONS = {
   reason: [
     { key: 'switch', label: '换场' },
     { key: 'faint', label: '阵亡' },
+    { key: 'transform', label: '变身' },
     { key: 'any', label: '任意原因' },
   ],
+};
+
+export const ITEM_ATTR_OPTIONS = {
+  target: ['this', 'self', 'oppo', 'selfTeam', 'oppoTeam', 'any'],
+  attr: [
+    { key: 'enable', label: '是否可用' },
+  ],
+  phase: ATTR_PHASE_OPTIONS,
+};
+
+export const ITEM_USE_OPTIONS = {
+  target: ['this', 'self', 'oppo', 'selfTeam', 'oppoTeam', 'any'],
 };
 
 export const HOOK_PARAM_DEFAULTS = Object.freeze({
   [PET_ATTR_HOOK]: ATTR_PHASE_DEFAULTS,
   [SKILL_ATTR_HOOK]: ATTR_PHASE_DEFAULTS,
+  [ITEM_ATTR_HOOK]: ATTR_PHASE_DEFAULTS,
   [DAMAGE_ATTR_HOOK]: DAMAGE_ATTR_DEFAULTS,
   [STATE_CHANGE_HOOK]: STATE_CHANGE_DEFAULTS,
   [BUFF_CHANGE_HOOK]: BUFF_CHANGE_DEFAULTS,
@@ -185,6 +201,8 @@ export const HOOK_OPTIONS = Object.freeze({
   [PET_CHANGE_HOOK]: PET_CHANGE_OPTIONS,
   [PET_ATTR_HOOK]: { phase: PET_ATTR_PHASE_OPTIONS },
   [SKILL_ATTR_HOOK]: { phase: ATTR_PHASE_OPTIONS },
+  [ITEM_ATTR_HOOK]: ITEM_ATTR_OPTIONS,
+  [ITEM_USE_HOOK]: ITEM_USE_OPTIONS,
 });
 
 // Use the configured signature everywhere. Legacy signatures with no explicit
@@ -206,7 +224,7 @@ export function buffChangeOptions(phase, key) {
 }
 
 export const isAttrPipelineBlock = (hookCode, hookArgs = {}) => {
-  if ([PET_ATTR_HOOK, SKILL_ATTR_HOOK].includes(hookCode)) return true;
+  if ([PET_ATTR_HOOK, SKILL_ATTR_HOOK, ITEM_ATTR_HOOK].includes(hookCode)) return true;
   if (hookCode === DAMAGE_ATTR_HOOK) return !['apply', 'after'].includes(hookArgs.stage || DAMAGE_ATTR_DEFAULTS.stage);
   if (hookCode === STATE_CHANGE_HOOK) return (hookArgs.phase || STATE_CHANGE_DEFAULTS.phase) !== 'after';
   if (hookCode === BUFF_CHANGE_HOOK) return (hookArgs.phase || BUFF_CHANGE_DEFAULTS.phase) === 'before';
@@ -220,7 +238,7 @@ export function attributePolicy(hookCode, args, hook) {
   return {
     active,
     registrationBlocked: !active && [STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, DAMAGE_ATTR_HOOK].includes(hookCode),
-    allowLazy: active && hookCode !== PET_ATTR_HOOK,
+    allowLazy: active && hookCode !== PET_ATTR_HOOK && hookCode !== ITEM_ATTR_HOOK,
     addOnly: hookCode === SKILL_ATTR_HOOK && (phase || ATTR_PHASE_DEFAULTS.phase) === 'modify'
       && ['critical', 'accuracy'].includes(attr) && attrOptions.some(o => (o.key || o) === attr + 'Rate'),
     allowedOps: hookCode === DAMAGE_ATTR_HOOK ? DAMAGE_STAGE_ALLOWED_OPS[stage] : undefined,
@@ -232,9 +250,16 @@ export function skillEventTargets(kind, hook) {
   if (hook === PET_ATTR_HOOK || hook === STATE_CHANGE_HOOK || hook === PET_CHANGE_HOOK || hook === TURN_END_HOOK) {
     return kind === 'weather' ? ['self', 'oppo', 'any'] : ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any'];
   }
+  if (hook === ITEM_ATTR_HOOK || hook === ITEM_USE_HOOK) {
+    if (kind === 'item') return ['this'];
+    if (kind === 'weather') return ['self', 'oppo', 'any'];
+    return ['buff', 'emblem', 'feature', 'transform', 'skill'].includes(kind)
+      ? ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any']
+      : ['this', 'self', 'oppo', 'selfTeam', 'oppoTeam', 'any'];
+  }
   if (kind === 'skill') return ['this'];
   if (kind === 'weather') return ['self', 'oppo', 'any'];
-  return ['buff', 'emblem', 'feature', 'item'].includes(kind)
+  return ['buff', 'emblem', 'feature', 'transform', 'item'].includes(kind)
     ? ['self', 'oppo', 'selfTeam', 'oppoTeam', 'any']
     : ['this', 'self', 'oppo', 'selfTeam', 'oppoTeam', 'any'];
 }
@@ -316,7 +341,14 @@ export const ACTION_EVENT_FIELDS = [
 export const EVENT_PET_CHANGE_FIELDS = [
   { key: 'prev', type: 'Pet', nullable: true, description: '刚被替换下场的上一只精灵（仅换入上场且存在原主战精灵时非 null，否则为 null）' },
   { key: 'next', type: 'Pet', nullable: true, description: '即将上场的下一只精灵（无替补或上场事件时为 null）' },
-  { key: 'reason', type: 'PetChangeReason', description: '换场原因：switch / faint' },
+  { key: 'reason', type: 'PetChangeReason', description: '换场原因：switch / faint / transform' },
+];
+
+export const EVENT_ITEM_FIELDS = [
+  { key: 'id', type: 'i32', enumType: 'item', description: '当前使用的战斗道具 ID，使用 item: 标记' },
+  { key: 'category', type: 'i32', enumType: 'itemCategory', description: '当前战斗道具类别（itemCategory:2 体力 / 3 怒气 / 4 复活）' },
+  { key: 'targetPid', type: 'i32', description: '道具目标精灵 pid' },
+  { key: 'target', type: 'Pet', description: '道具目标精灵对象（如被加血或复活的队友）' },
 ];
 
 export const EXTRA_EVENT_TYPES = {
@@ -324,18 +356,20 @@ export const EXTRA_EVENT_TYPES = {
   EventStateChangeContext: EVENT_STATE_CHANGE_FIELDS,
   EventBuffContext: EVENT_BUFF_FIELDS,
   EventPetChangeContext: EVENT_PET_CHANGE_FIELDS,
+  EventItemContext: EVENT_ITEM_FIELDS,
   ActionContext: ACTION_FIELDS,
   ActionEvent: ACTION_EVENT_FIELDS,
 };
 
 const actionHooks = [TURN_START_HOOK, MOVE_START_HOOK, SKILL_DEFAULT_HOOK, MOVE_END_HOOK, TURN_END_HOOK, PET_ATTR_HOOK, SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK];
 
-const targetedEventHooks = [PET_ATTR_HOOK, SKILL_ATTR_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, SKILL_DEFAULT_HOOK, TURN_START_HOOK, MOVE_START_HOOK, MOVE_END_HOOK, TURN_END_HOOK];
+const targetedEventHooks = [PET_ATTR_HOOK, SKILL_ATTR_HOOK, ITEM_ATTR_HOOK, ITEM_USE_HOOK, DAMAGE_ATTR_HOOK, STATE_CHANGE_HOOK, BUFF_CHANGE_HOOK, PET_CHANGE_HOOK, SKILL_DEFAULT_HOOK, TURN_START_HOOK, MOVE_START_HOOK, MOVE_END_HOOK, TURN_END_HOOK];
 
 export const EVENT_GLOBALS = [
   { key: 'buff', type: 'BuffContext', description: '当前效果的印记来源；印记消失时读取移除前快照', buffOnly: true },
   { key: 'eventTarget', type: 'Pet', description: '当前事件被作用的目标精灵（在 selfTeam / oppoTeam / any 阵营光环中指向受影响的队友或对手）', hooks: targetedEventHooks },
   { key: 'eventSkill', type: 'EventSkillContext', description: '正在查询属性的技能；仅 onSkillAttr 可用', hooks: [SKILL_ATTR_HOOK] },
+  { key: 'eventItem', type: 'EventItemContext', description: '正在判定或使用的战斗道具上下文；仅 onItemAttr / onItemUse 可用', hooks: [ITEM_ATTR_HOOK, ITEM_USE_HOOK] },
   { key: 'eventBuff', type: 'EventBuffContext', description: '印记变更上下文；用于 onBuffChange', hooks: [BUFF_CHANGE_HOOK] },
   { key: 'eventPetChange', type: 'EventPetChangeContext', description: '精灵换场上下文；仅 onPetChange 可用', hooks: [PET_CHANGE_HOOK] },
   { key: 'eventDamage', type: 'EventDamageContext', description: '正在结算的伤害只读上下文；仅 onDamageAttr 可用', hooks: [DAMAGE_ATTR_HOOK] },

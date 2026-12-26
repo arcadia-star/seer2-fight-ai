@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
@@ -13,7 +14,7 @@ import { formatCode } from '../client/src/code-format.js';
 import { pruneEffectCode } from '../client/src/code-prune.js';
 import { buildAiPrompt } from '../client/src/ai.js';
 
-const data = JSON.parse(fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const data = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const ws = createWorkspace(data);
 const complete = (code, hookCode = 'onDamageAttr') => getCompletions(ws, { hookCode, code, cursor: code.length }).items;
 const labels = (code, hook) => complete(code, hook).map(item => item.label);

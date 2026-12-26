@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getCachedDataPayload, sendCompressedBuffer } from '../../editor/shared/data-loader.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_ROOT = path.resolve(__dirname, '..');
@@ -30,7 +31,7 @@ const MIME = {
 const s2ResCache = new Map();
 const S2_CACHE_MAX = 256;
 
-function sendFile(res, filePath) {
+function sendFile(req, res, filePath) {
   fs.readFile(filePath, (err, content) => {
     if (err) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -38,11 +39,7 @@ function sendFile(res, filePath) {
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
-    });
-    res.end(content);
+    sendCompressedBuffer(req, res, MIME[ext] || 'application/octet-stream', content, 'no-cache');
   });
 }
 
@@ -106,10 +103,12 @@ const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(url.pathname);
 
   if (pathname === '/data/demo.json') {
-    return sendFile(res, path.join(EDITOR_DATA, 'demo.json'));
+    const payload = getCachedDataPayload(EDITOR_DATA, 'workspace');
+    return sendCompressedBuffer(req, res, 'application/json; charset=utf-8', payload.jsonBuf, 'no-cache', payload.gzipBuf);
   }
   if (pathname === '/data/static-config.json') {
-    return sendFile(res, path.join(EDITOR_DATA, 'static-config.json'));
+    const payload = getCachedDataPayload(EDITOR_DATA, 'static-config');
+    return sendCompressedBuffer(req, res, 'application/json; charset=utf-8', payload.jsonBuf, 'no-cache', payload.gzipBuf);
   }
 
   if (pathname.startsWith('/fight-ui/')) {
@@ -120,7 +119,7 @@ const server = http.createServer((req, res) => {
       res.end('Forbidden');
       return;
     }
-    return sendFile(res, fullPath);
+    return sendFile(req, res, fullPath);
   }
 
   if (pathname.startsWith('/s2res/')) {
@@ -138,7 +137,7 @@ const server = http.createServer((req, res) => {
     res.end('Forbidden');
     return;
   }
-  sendFile(res, fullPath);
+  sendFile(req, res, fullPath);
 });
 
 server.listen(PORT, '127.0.0.1', () => {

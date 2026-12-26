@@ -11,7 +11,7 @@ export function buildAiPrompt(settings, ws, object) {
   const promptParam = (param) => ({
     ...(param.key !== undefined ? { key: param.key } : {}),
     type: param.type,
-    options: param.type === 'petGender' || param.type === 'petType' ? paramOptions(ws, param) : param.options || [],
+    options: param.type === 'petGender' || param.type === 'petType' || param.type === 'petCharacter' ? paramOptions(ws, param) : param.options || [],
     ...(param.required === false ? { required: false } : {}),
     ...(param.defaultValue ? { defaultValue: param.defaultValue } : {}),
   });

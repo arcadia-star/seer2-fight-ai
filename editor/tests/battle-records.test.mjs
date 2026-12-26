@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { allEffects, createWorkspace, createBlock, validateBlock, validateEffect, renderCodePreview } from '../client/src/model.js';
@@ -9,7 +10,7 @@ import { getCompletions } from '../client/src/completion.js';
 import { HURT_CATEGORIES } from '../client/src/hurt-constants.js';
 import { installExtendedFunctions } from './battle-context.mjs';
 
-const data=JSON.parse(fs.readFileSync(process.argv[2]||new URL('../client/data/demo.json',import.meta.url),'utf8'));
+const data=loadWorkspaceFromArg(process.argv[2]||new URL('../client/data/demo.json', import.meta.url));
 const ws=createWorkspace(data);
 const complete=(code,hookCode='onSkillDefault')=>getCompletions(ws,{code,cursor:code.length,hookCode}).items;
 const labels=(code,hookCode)=>complete(code,hookCode).map(item=>item.label);
@@ -39,7 +40,7 @@ assert.match(VARIABLES_TS,/readonly appearedRecords: AppearedRecord\[\];/);
 assert.match(VARIABLES_TS,/export interface AppearedRecord \{\n    readonly round: i32;[^\n]*\n    readonly pid: i32;/);
 assert.match(VARIABLES_TS,/readonly eventRecords: \(HurtEvent \| any\)\[\];/);
 assert.match(VARIABLES_TS,/readonly sourceStack: EffectSource\[\];/);
-assert.deepEqual(ARENA_FIELDS.slice(0, 3).map(field => field.key), ['round', 'turn', 'fightingPets']);
+assert.deepEqual(ARENA_FIELDS.slice(0, 4).map(field => field.key), ['round', 'turn', 'allowItems', 'fightingPets']);
 assert.match(VARIABLES_TS,/export interface Arena \{\n    readonly round: i32;[^\n]*\n    readonly turn: i32;[^\n]*\n[\s\S]*?readonly sourceStack: EffectSource\[\];[^\n]*\n\n    #\[op\(set\)\]\n    weatherId: i32;[^\n]*\n    #\[op\(set\)\]\n    end: i32;[^\n]*\n    #\[op\(set\)\]\n    nextMovePid: i32;/);
 for (const field of ['round', 'turn']) assert.ok(check(`arena.${field} = 2;`).some(item => item.message.includes('只读')));
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onTurnSelect', args: {}, code: 'arena.nextMovePid = 1;' })), []);
@@ -59,7 +60,8 @@ assert.match(VARIABLES_TS,/export interface EmblemEffectSource \{\n    readonly 
 assert.match(VARIABLES_TS,/export interface ItemEffectSource \{\n    readonly item: i32;[^\n]*\n    readonly pid: i32;/);
 assert.match(VARIABLES_TS,/export interface WeatherEffectSource \{\n    readonly weather: i32;[^\n]*\n\}/);
 assert.match(VARIABLES_TS,/export interface SystemEffectSource \{\n    readonly system: i32;[^\n]*\n\}/);
-assert.match(VARIABLES_TS,/export type EffectSource = SkillEffectSource \| BuffEffectSource \| FeatureEffectSource \| EmblemEffectSource \| ItemEffectSource \| WeatherEffectSource \| SystemEffectSource;/);
+assert.match(VARIABLES_TS,/export interface TransformEffectSource \{\n    readonly transform: i32;[^\n]*\n    readonly pid: i32;/);
+assert.match(VARIABLES_TS,/export type EffectSource = SkillEffectSource \| BuffEffectSource \| FeatureEffectSource \| TransformEffectSource \| EmblemEffectSource \| ItemEffectSource \| WeatherEffectSource \| SystemEffectSource;/);
 assert.equal(variableContext('arena.turnRecords').expressionType('arena.turnRecords'),'TurnRecord[]');
 assert.equal(variableContext('arena.turnRecords[0]').expressionType('arena.turnRecords[0]'),'TurnRecord');
 assert.equal(variableContext('arena.turnRecords[0].round').expressionType('arena.turnRecords[0].round'),'number');
@@ -77,8 +79,8 @@ assert.ok(check('arena.appearedRecords = [];').some(item=>item.message.includes(
 assert.ok(check('arena.appearedRecords[0].pid = 2;').some(item=>item.message.includes('只读')));
 assert.deepEqual(new Set(labels('for (const record of arena.turnRecords) { record.')),new Set(recordKeys));
 assert.deepEqual(labels('arena.eventRecords[0].'),[],'待定的事件类型不假装具有确定字段');
-assert.deepEqual(new Set(labels('arena.sourceStack[0].')),new Set(['skill','buff','feature','emblem','item','weather','system','pid']));
-assert.deepEqual(new Set(labels('for (const source of arena.sourceStack) { source.')),new Set(['skill','buff','feature','emblem','item','weather','system','pid']));
+assert.deepEqual(new Set(labels('arena.sourceStack[0].')),new Set(['skill','buff','feature','transform','emblem','item','weather','system','pid']));
+assert.deepEqual(new Set(labels('for (const source of arena.sourceStack) { source.')),new Set(['skill','buff','feature','transform','emblem','item','weather','system','pid']));
 assert.deepEqual(check('for (const record of arena.turnRecords) { let critical = record.critical; }'),[]);
 for(const field of ['turnRecords','eventRecords','sourceStack'])assert.ok(check(`arena.${field} = [];`).some(item=>item.severity==='error'),field);
 assert.ok(check('arena.currentTurnRecord.critical += 1;').some(item=>item.message.includes('只支持')));
@@ -232,6 +234,7 @@ const sysContext = {
   self: { pid: 1, team: 1, alive: 1, hp: 100, mhp: 200, anger: 0 },
   eventDamage: { damage: 150 },
   eventStateChange: { before: 100, sideEffect: 0 },
+  eventPetChange: { prev: null, next: { pid: 2, team: 1, alive: 1, anger: 0 }, reason: 'switch' },
   max: Math.max, min: Math.min,
 };
 installExtendedFunctions(sysContext, ws);
@@ -269,10 +272,12 @@ assert.deepEqual(new Set(labels('eventBuff.', 'onBuffChange')), new Set(['id', '
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetAttr', args: { target: 'selfTeam', attr: 'atk', phase: 'modify' }, code: 'if (eventTarget.pid != self.pid) { changeAttr(add, 40); }' })), [], 'selfTeam + eventTarget valid in onPetAttr');
 assert.deepEqual(validateBlock(ws, null, createBlock({ hook: 'onPetChange', args: { target: 'oppoTeam', when: 'out', reason: 'faint' }, code: 'self.attachBuff(buff:03001, count = 1);' })), [], 'oppoTeam valid in onPetChange');
 assert.ok(validateBlock(ws, null, createBlock({ hook: 'onGameStart', args: {}, code: 'const p = eventTarget.pid;' })).some(i => i.severity === 'error'), 'eventTarget blocked in non-targeted onGameStart');
-// system:401 deducts anger on switch out
+// system:401 deducts 20% anger, inherits remaining 80% to next pet, and zeros leaving pet
 sysContext.self.anger = 35;
+sysContext.eventPetChange.next.anger = 0;
 runSystem('system:401');
-assert.equal(sysContext.self.anger, 0, 'system:401 deducts anger on switch out');
+assert.equal(sysContext.self.anger, 0, 'system:401 zeros anger on switch out');
+assert.equal(sysContext.eventPetChange.next.anger, 28, 'system:401 inherits 80% anger to next pet');
 // system:302 ignores non-damage HP loss, grants floor-compatible ratio for damage HP loss, and clamps overkill negative HP to 0
 sysContext.self.hp = 50; sysContext.eventStateChange.before = 100; sysContext.self.anger = 0;
 runSystem('system:302');

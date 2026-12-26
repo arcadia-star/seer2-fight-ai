@@ -1,5 +1,5 @@
 use crate::ast::ArrowBody;
-use crate::compiler::CompiledBlock;
+use crate::compiler::{CompiledBlock, GateGuard};
 use crate::config::{BuffCfg, CharacterCfg, ItemCfg, MonsterCfg, SkillCfg, SourceKind};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -40,6 +40,12 @@ pub enum BattleAction {
     Switch {
         #[serde(rename = "toPid", default)]
         to_pid: i32,
+    },
+    UseItem {
+        #[serde(rename = "itemId", default)]
+        item_id: i32,
+        #[serde(rename = "targetPid", default)]
+        target_pid: i32,
     },
     Pass,
 }
@@ -129,6 +135,30 @@ pub struct ConsumeBuffOpts {
     pub point: Option<i32>,
 }
 
+fn default_one_i32() -> i32 {
+    1
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransformOpts {
+    pub monster_id: i32,
+    #[serde(default)]
+    pub keep_skills: i32,
+    #[serde(default)]
+    pub keep_feature: i32,
+    #[serde(default = "default_one_i32")]
+    pub keep_emblems: i32,
+    #[serde(default)]
+    pub keep_hp_mode: i32,
+    #[serde(default = "default_one_i32")]
+    pub keep_stages: i32,
+    #[serde(default = "default_one_i32")]
+    pub keep_buffs: i32,
+    #[serde(default = "default_one_i32")]
+    pub keep_transform: i32,
+}
+
 #[derive(Debug, Clone)]
 pub struct BuffInst {
     pub instance_id: u64,
@@ -187,6 +217,7 @@ pub struct PetState {
     pub type1: i32,
     pub type2: i32,
     pub feature_id: i32,
+    pub transform_id: i32,
     pub emblems: Vec<i32>,
     pub items: Vec<ItemInst>,
     pub skill_ids: Vec<i32>,
@@ -297,6 +328,7 @@ pub struct EffectSource {
 pub struct ArenaState {
     pub round: i32,
     pub turn: i32,
+    pub allow_items: bool,
     pub weather_id: i32,
     pub end: i32,
     pub next_move_pid: i32,
@@ -424,6 +456,13 @@ pub struct EventPetChangeData {
     pub prev_pid: Option<i32>,
     pub next_pid: Option<i32>,
     pub reason: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct EventItemData {
+    pub id: i32,
+    pub category: i32,
+    pub target_pid: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -680,8 +719,10 @@ pub struct BlockEnv {
     pub event_damage: Option<EventDamageData>,
     pub event_state_change: Option<EventStateChangeData>,
     pub event_pet_change: Option<EventPetChangeData>,
+    pub event_item: Option<EventItemData>,
     pub has_action_event: bool,
     pub source_obj: EffectSource,
+    pub gate_value: Option<f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -706,11 +747,30 @@ pub struct AttrReg {
 }
 
 #[derive(Debug, Clone)]
+pub struct SettledGateRecord {
+    pub ok: bool,
+    pub value: f64,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum GatePreviewResult {
+    Aborted,
+    Known {
+        ok: bool,
+        value_min: f64,
+        value_max: f64,
+        chance: Option<i32>,
+    },
+}
+
+#[derive(Debug, Clone)]
 pub struct PendingLazyEntry {
     pub entry_key: String,
     pub scope_key: String,
     pub cand: Candidate,
-    pub reg: AttrReg,
+    pub reg: Option<AttrReg>,
+    pub gate_guard: Option<GateGuard>,
     pub cur_before: f64,
     pub source_label: String,
     pub event_skill: EventSkillData,
@@ -818,6 +878,8 @@ pub const SYNC_REASON_TURN_END: u8 = 1;
 pub const SYNC_REASON_ROUND_END: u8 = 2;
 pub const SYNC_REASON_ROUND_START: u8 = 3;
 pub const SYNC_REASON_SWITCH: u8 = 4;
+pub const SYNC_REASON_ITEM: u8 = 5;
+pub const SYNC_REASON_TRANSFORM: u8 = 6;
 
 #[derive(Debug, Clone)]
 pub struct ExtraHpRecord {
@@ -877,6 +939,7 @@ pub enum Value {
     EventDamage(EventDamageData),
     EventStateChange(EventStateChangeData),
     EventPetChange(EventPetChangeData),
+    EventItem(EventItemData),
     CurrentAction,
     ActionEvent,
     Arena,

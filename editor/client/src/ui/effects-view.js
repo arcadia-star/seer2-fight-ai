@@ -6,12 +6,12 @@
 import {
   createEffect, validateEffect, makeId, paramValueUsage, paramOptions, EFFECT_KINDS, EFFECT_ACTION_KEYS,
   effectGroups, effectGroup, effectGroupIssue, effectDescription, effectConditions, effectValues, formatHookArgs, renderCodePreview,
-  allEffects, effectsOfKind, findEffect,
+  allEffects, effectsOfKind, findEffect, isGateEffect, GATE_TIMINGS, gateGroupForKind,
 } from '../model.js';
 import { resolveHookArgs } from '../event-types.js';
 import { suggestEffectKey } from '../ai.js';
 import { loadAiSettings } from '../ai-settings.js';
-import { h, field, button, empty, textInput, selectInput, matchesSearch } from './dom.js';
+import { h, field, button, empty, textInput, textareaInput, selectInput, matchesSearch } from './dom.js';
 import { paramTable, addParamButton } from './param-table.js';
 import { openCustomEffectEditor } from './custom-effect-editor.js';
 import { openModal } from './modal.js';
@@ -293,6 +293,7 @@ export function mount(container, ctx) {
       h('div', { class: 'stack' }, [
         h('div', { class: 'card' }, [
           h('div', { class: 'card-head' }, [
+            isGateEffect(effect) ? h('span', { class: 'badge badge-gate', text: '前置 Gate' }) : null,
             h('h3', { text: `词条：${effectDescription(effect) || '(未命名)'}` }),
             h('button', {
               type: 'button',
@@ -328,6 +329,7 @@ export function mount(container, ctx) {
             h('div', { class: 'field-grid' }, [
               field('词条名', h('span', { text: effect.key || '—' })),
               field('词条描述', h('span', { text: effect.name || '—' })),
+              isGateEffect(effect) ? field('词条角色', h('span', { text: `前置条件（Gate · ${effect.timing === 'hit' ? '仅命中后 hit' : '任意时机 any'}）` })) : null,
               effectGroup(effect, store.ui.effectKindFilter) ? field('分组', h('span', { text: effectGroup(effect, store.ui.effectKindFilter).label })) : null,
               Object.keys(effectValues(effect)).length ? field('取值说明', h('div', { class: 'effect-conditions' },
                 Object.entries(effectValues(effect)).map(([key, value]) => h('span', { class: 'badge', text: key + '＝' + value })))) : null,
@@ -351,15 +353,17 @@ export function mount(container, ctx) {
               }),
             ]),
         ]),
-        h('div', { class: 'card' }, [
-          h('div', { class: 'card-head' }, [
-            h('h3', { text: '实现：事件 + 代码' }),
-            h('span', { class: 'grow' }),
-            h('span', { class: 'faint', text: '代码里用 $参数键 引用上面的参数' }),
-            button('+ 添加事件代码块', () => addBlock(effect.key), { size: 'sm' }),
+        isGateEffect(effect)
+          ? gateCodeCard(effect)
+          : h('div', { class: 'card' }, [
+            h('div', { class: 'card-head' }, [
+              h('h3', { text: '实现：事件 + 代码' }),
+              h('span', { class: 'grow' }),
+              h('span', { class: 'faint', text: '代码里用 $参数键 引用上面的参数' }),
+              button('+ 添加事件代码块', () => addBlock(effect.key), { size: 'sm' }),
+            ]),
+            h('div', { class: 'card-body' }, [blocksEditor(effect)]),
           ]),
-          h('div', { class: 'card-body' }, [blocksEditor(effect)]),
-        ]),
       ]),
     );
   }
@@ -367,6 +371,8 @@ export function mount(container, ctx) {
   function openEffectInfoEditor(effect) {
     const kind = store.ui.effectKindFilter;
     const draft = { key: effect.key || '', name: effect.name || '',
+      role: effect.role === 'gate' ? 'gate' : 'effect',
+      timing: effect.timing === 'hit' ? 'hit' : 'any',
       group: effect.group || '', conditions: [...effectConditions(effect)], values: { ...effectValues(effect) } };
     let namingController = null;
     let suggestedKey = '';
@@ -433,9 +439,24 @@ export function mount(container, ctx) {
     }
     renderValues();
     const groups = effectGroups(kind);
-    const groupField = groups.length ? field('分组', selectInput(draft.group, [
+    const groupSelect = groups.length ? selectInput(draft.group, [
       { value: '', label: '（未分组）' }, ...groups,
-    ], value => { draft.group = value; })) : null;
+    ], value => { draft.group = value; }) : null;
+    const groupField = groupSelect ? field('分组', groupSelect) : null;
+    const timingSelect = selectInput(draft.timing, GATE_TIMINGS, value => { draft.timing = value; });
+    const timingField = field('前置时机（timing）', timingSelect, '仅命中后（hit）限制子词条只能挂接 #onSkillDefault');
+    timingField.hidden = draft.role !== 'gate';
+    const roleField = field('词条角色', selectInput(draft.role, [
+      { value: 'effect', label: '普通词条（绑定事件代码块）' },
+      { value: 'gate', label: '前置条件（Gate · 共享结算 + then/else）' },
+    ], value => {
+      draft.role = value;
+      timingField.hidden = value !== 'gate';
+      if (value === 'gate' && groupSelect && !draft.group) {
+        draft.group = gateGroupForKind(kind);
+        groupSelect.value = draft.group;
+      }
+    }));
     suggestionRow.append(h('span', { class: 'mono' }), applySuggestion);
     modal.body.append(
       namingField,
@@ -444,6 +465,8 @@ export function mount(container, ctx) {
         renderValues();
         resetNaming();
       })),
+      roleField,
+      timingField,
       groupField,
       conditionsField,
       valuesField,
@@ -463,7 +486,16 @@ export function mount(container, ctx) {
         return;
       }
       const oldKey = effect.key;
-      const definitionErrors = validateEffect(store.ws, createEffect({ ...effect, ...draft, text: '' }, kind), kind)
+      const candidate = createEffect({
+        ...effect,
+        ...draft,
+        role: draft.role === 'gate' ? 'gate' : undefined,
+        timing: draft.role === 'gate' && draft.timing === 'hit' ? 'hit' : undefined,
+        gate: draft.role === 'gate' ? (effect.gate || { lazy: 'return { ok: true, value: 1 };', preview: 'return { ok: true, value: 1 };' }) : undefined,
+        blocks: draft.role === 'gate' ? [] : effect.blocks,
+        text: '',
+      }, kind);
+      const definitionErrors = validateEffect(store.ws, candidate, kind)
         .filter(item => ['values', 'group'].includes(item.scope) && item.severity === 'error');
       if (definitionErrors.length) {
         keyError.textContent = definitionErrors.map(item => item.message).join('；');
@@ -473,7 +505,18 @@ export function mount(container, ctx) {
       store.update((ws) => {
         const target = findEffect(ws, oldKey);
         if (!target) return;
-        Object.assign(target, { ...draft, key });
+        Object.assign(target, { key, name: draft.name, group: draft.group });
+        if (draft.role === 'gate') {
+          target.role = 'gate';
+          if (draft.timing === 'hit') target.timing = 'hit';
+          else delete target.timing;
+          target.gate = target.gate || { lazy: 'return { ok: true, value: 1 };', preview: 'return { ok: true, value: 1 };' };
+          target.blocks = [];
+        } else {
+          delete target.role;
+          delete target.timing;
+          delete target.gate;
+        }
         if (!effectGroup(target, kind)) delete target.group;
         const conditions = effectConditions(draft);
         if (conditions.length) target.conditions = conditions;
@@ -486,6 +529,11 @@ export function mount(container, ctx) {
           for (const object of ws.objects || []) {
             for (const instance of object.effects || []) {
               if (instance.effect === oldKey) instance.effect = key;
+              for (const branch of ['then', 'else']) {
+                for (const child of instance[branch] || []) {
+                  if (child.effect === oldKey) child.effect = key;
+                }
+              }
             }
           }
         }
@@ -542,6 +590,79 @@ export function mount(container, ctx) {
         }
       }
     }
+  }
+
+  function gateCodeCard(effect) {
+    const diags = validateEffect(store.ws, effect, store.ui.effectKindFilter)
+      .filter((d) => String(d.scope || '').startsWith('gate'));
+    const errCount = diags.filter((d) => d.severity === 'error').length;
+    const warnCount = diags.filter((d) => d.severity === 'warning').length;
+    return h('div', { class: 'card' }, [
+      h('div', { class: 'card-head' }, [
+        h('h3', { text: '前置条件实现（Gate：lazy / preview）' }),
+        h('span', { class: 'grow' }),
+        errCount ? h('span', { class: 'badge badge-err', text: `${errCount} 错误` }) : null,
+        warnCount ? h('span', { class: 'badge badge-warn', text: `${warnCount} 警告` }) : null,
+        button('编辑判定代码', () => openGateCodeEditor(effect), { size: 'sm', variant: 'primary' }),
+      ]),
+      h('div', { class: 'card-body stack' }, [
+        h('div', { class: 'faint', text: '不绑定事件时机；由首个触发的子词条在对应作用域内一次性结算，结果缓存并透传 gateValue 给全部 then/else 子词条。' }),
+        h('div', {}, [
+          h('div', { class: 'faint mono', text: 'lazy（结算，可写状态 / 随机，须返回 { ok, value? }）' }),
+          h('pre', { class: 'preview' }, highlightedCode(renderCodePreview(store.ws, effect.gate?.lazy || '// 空实现'))),
+        ]),
+        h('div', {}, [
+          h('div', { class: 'faint mono', text: 'preview（可选，纯只读预览，须返回 { ok, value?, min?, max?, chance? }）' }),
+          h('pre', { class: 'preview' }, highlightedCode(renderCodePreview(store.ws, effect.gate?.preview || '// 未配置只读预览'))),
+        ]),
+        diags.length ? h('div', { class: 'stack' }, diags.map((d) => h('div', {
+          class: `hint ${d.severity === 'error' ? 'text-error' : ''}`,
+          text: `[${d.scope}] ${d.message}`,
+        }))) : null,
+      ]),
+    ]);
+  }
+
+  function openGateCodeEditor(effect) {
+    const kind = store.ui.effectKindFilter;
+    const draft = {
+      lazy: effect.gate?.lazy || '',
+      preview: effect.gate?.preview || '',
+    };
+    const modal = openModal({ title: `编辑前置条件代码：${effectDescription(effect)}`, width: 760 });
+    const diagBox = h('div', { class: 'stack' });
+    const refreshDiags = () => {
+      const candidate = createEffect({ ...effect, role: 'gate', gate: { ...draft } }, kind);
+      const diags = validateEffect(store.ws, candidate, kind).filter((d) => String(d.scope || '').startsWith('gate'));
+      diagBox.replaceChildren(...diags.map((d) => h('div', {
+        class: `hint ${d.severity === 'error' ? 'text-error' : ''}`,
+        text: `[${d.scope}] ${d.message}`,
+      })));
+      saveBtn.disabled = diags.some((d) => d.severity === 'error');
+    };
+    const saveBtn = button('保存', () => {
+      effectMutate((target) => {
+        target.role = 'gate';
+        target.gate = { lazy: draft.lazy, preview: draft.preview };
+        target.blocks = [];
+      }, true, '编辑前置条件代码');
+      modal.close();
+    }, { variant: 'primary' });
+    modal.body.append(
+      h('div', { class: 'stack' }, [
+        field('结算代码（lazy，返回 { ok: true, value? } 或 { ok: false }）', textareaInput(draft.lazy, (v) => {
+          draft.lazy = v;
+          refreshDiags();
+        }, { rows: 6, class: 'textarea mono' })),
+        field('只读预览代码（preview，可选，禁止写状态与随机）', textareaInput(draft.preview, (v) => {
+          draft.preview = v;
+          refreshDiags();
+        }, { rows: 4, class: 'textarea mono' })),
+        diagBox,
+      ]),
+    );
+    modal.foot.append(button('取消', () => modal.close()), saveBtn);
+    refreshDiags();
   }
 
   function blocksEditor(effect) {
@@ -618,10 +739,16 @@ export function mount(container, ctx) {
   }
 
   function removeEffect(effect) {
-    const used = (store.ws.objects || []).reduce(
-      (n, o) => n + (o.effects || []).filter((i) => i.effect === effect.key).length,
-      0,
-    );
+    const used = (store.ws.objects || []).reduce((n, o) => {
+      let c = 0;
+      for (const i of o.effects || []) {
+        if (i.effect === effect.key) c += 1;
+        for (const branch of ['then', 'else']) {
+          for (const child of i[branch] || []) if (child.effect === effect.key) c += 1;
+        }
+      }
+      return n + c;
+    }, 0);
     const tip = used ? `\n注意：有 ${used} 处效果应用引用，删除后会变成错误引用。` : '';
     if (!window.confirm(`确定删除词条「${effectDescription(effect)}」？${tip}\n可以用 Ctrl+Z 撤销。`)) return;
     store.update((ws) => {

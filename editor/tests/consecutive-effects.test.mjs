@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -5,7 +6,7 @@ import { createWorkspace, renderInstance, renderObject, validateEffect, validate
 import { pruneEffectCode } from '../client/src/code-prune.js';
 import { installPetVariables, installExtendedFunctions, installSkillAttr, lowerBuffMethodCalls } from './battle-context.mjs';
 
-const data = JSON.parse(fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const data = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const ws = createWorkspace(data), starPower = 'buff:03036';
 assert.doesNotMatch(JSON.stringify(data), /special_consecutive_hit|special_consecutive_use|skillHitStreak|skillUseStreak/);
 const history = { arena: { round: 5, turn: 2, turnRecords: [] } };

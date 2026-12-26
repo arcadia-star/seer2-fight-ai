@@ -37,7 +37,7 @@ export function variableContext(code, mask = maskNonCode(code), sharedCode = '')
   const identifier = /^[A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*/;
   const expressionType = (source, index = code.length) => {
     source = source.trim();
-    if (/^-?\d+(?:\.\d+)?$/.test(source) || /^(?:skill|buff|emblem|item|weather|system|petSex|petType|skillCategory|hurtCategory|hurtType):\d+$/.test(source)) return 'number';
+    if (/^-?\d+(?:\.\d+)?$/.test(source) || /^(?:skill|buff|emblem|item|weather|system|petSex|petType|petCharacter|skillCategory|hurtCategory|itemCategory|hurtType):\d+$/.test(source)) return 'number';
     if (/^(?:true|false)$/.test(source)) return 'boolean';
     let offset = 0, type;
     if (source[0] === '(') {

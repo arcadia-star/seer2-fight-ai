@@ -63,6 +63,7 @@ pub struct CompileStats {
     pub buff_count: usize,
     pub emblem_count: usize,
     pub feature_count: usize,
+    pub transform_count: usize,
     pub weather_count: usize,
     pub system_count: usize,
 }
@@ -77,6 +78,7 @@ pub struct WorkspaceMeta {
     pub items: Vec<ItemCfg>,
     pub emblems: Vec<MetaCfg>,
     pub features: Vec<MetaCfg>,
+    pub transforms: Vec<MetaCfg>,
     pub weathers: Vec<MetaCfg>,
     pub type_rates: Vec<RawTypeRate>,
     pub compile_stats: CompileStats,
@@ -265,6 +267,7 @@ fn workspace_meta(ws: &WorkspaceHandle) -> ApiResp<WorkspaceMeta> {
                 items: inner.store.items.clone(),
                 emblems: inner.store.emblems.clone(),
                 features: inner.store.features.clone(),
+                transforms: inner.store.transforms.clone(),
                 weathers: inner.store.weathers.clone(),
                 type_rates: inner.store.type_rates_list.clone(),
                 compile_stats: CompileStats {
@@ -274,6 +277,7 @@ fn workspace_meta(ws: &WorkspaceHandle) -> ApiResp<WorkspaceMeta> {
                     buff_count: inner.compiled.buffs.len(),
                     emblem_count: inner.compiled.emblems.len(),
                     feature_count: inner.compiled.features.len(),
+                    transform_count: inner.compiled.transforms.len(),
                     weather_count: inner.compiled.weathers.len(),
                     system_count: inner.compiled.systems.len(),
                 },

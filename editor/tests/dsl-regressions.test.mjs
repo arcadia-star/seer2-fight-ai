@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -6,7 +7,7 @@ import { getCompletions } from '../client/src/completion.js';
 import store from '../client/src/store.js';
 import { installExtendedFunctions, installSkillAttr, lowerBuffMethodCalls } from './battle-context.mjs';
 
-const demo = JSON.parse(fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const demo = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const ws = createWorkspace(demo);
 const legacy = {
   version: 1, hooks: [{ key: 'onSkillDefault', params: [] }, { key: 'onBuffDisappear', params: [] }],

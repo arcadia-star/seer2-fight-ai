@@ -1,4 +1,4 @@
-use crate::compiler::{CompiledBlock, CompiledSource, CompiledWorkspace};
+use crate::compiler::{CompiledBlock, CompiledGate, CompiledSource, CompiledWorkspace, GateGuard, GateScope};
 use crate::config::{
     BuffCfg, CharacterCfg, ConfigFallback, DslConfigStore, MonsterCfg, SkillCfg, SourceKind,
 };
@@ -8,15 +8,17 @@ use crate::model::{
     AttrCacheEntry, AttrCalcResult, AttrModifierRecord, AttrOp, AttrReg, BattleAction, BattlePhase,
     BattleTimelineEvent, BlockEnv, BuffCtxData, BuffInst, BuffProtocolSnapshot, Candidate,
     ClosureData, ConsumeBuffOpts, DamageItem, EffectSource, EventBuffData, EventDamageData,
-    EventPetChangeData, EventSkillData, EventStateChangeData, ExtraHpRecord, HurtRecord, ItemInst,
-    LogEntry, MoveRecord, NumVal, PendingLazyEntry, PetInit, PetProtocolSnapshot, PetState,
-    PreviewEvalResult, SettledLazyRecord, StatBlock, StateSyncSnapshot, TurnRecord, TurnSnapshot,
-    Value,
+    EventItemData, EventPetChangeData, EventSkillData, EventStateChangeData, ExtraHpRecord,
+    GatePreviewResult, HurtRecord, ItemInst, LogEntry, MoveRecord, NumVal, PendingLazyEntry,
+    PetInit, PetProtocolSnapshot, PetState, PreviewEvalResult, SettledGateRecord,
+    SettledLazyRecord, StatBlock,
+    StateSyncSnapshot, TransformOpts, TurnRecord, TurnSnapshot, Value,
     EXTRA_HP_KIND_BUFF, EXTRA_HP_KIND_DIRECT_LOSS, EXTRA_HP_KIND_FIXED, EXTRA_HP_KIND_HEAL,
     EXTRA_HP_KIND_PERCENT, EXTRA_HP_KIND_PURE, EXTRA_HP_KIND_RECOIL, EXTRA_HP_KIND_REFLECT,
-    EXTRA_HP_KIND_SPLIT, SYNC_REASON_ROUND_END, SYNC_REASON_ROUND_START, SYNC_REASON_SWITCH,
-    SYNC_REASON_TURN_END, TIMELINE_PHASE_ROUND_END, TIMELINE_PHASE_ROUND_START,
-    TIMELINE_PHASE_TURN, format_modifier_value, format_predicted_modifier_value, make_source_label,
+    EXTRA_HP_KIND_SPLIT, SYNC_REASON_ITEM, SYNC_REASON_ROUND_END, SYNC_REASON_ROUND_START,
+    SYNC_REASON_SWITCH, SYNC_REASON_TRANSFORM, SYNC_REASON_TURN_END, TIMELINE_PHASE_ROUND_END,
+    TIMELINE_PHASE_ROUND_START, TIMELINE_PHASE_TURN, format_modifier_value,
+    format_predicted_modifier_value, make_source_label,
 };
 use crate::rng::DeterministicRng;
 use crate::view::{BattleSetup, ReplayActionRecord, UiMoveHpChange, UiTimelineEvent};
@@ -151,6 +153,7 @@ pub struct PetSetupSpec {
     pub ev: StatBlock,
     pub skill_ids: Vec<i32>,
     pub feature_id: Option<i32>,
+    pub transform_id: Option<i32>,
     pub emblems: Option<Vec<i32>>,
     pub items: Vec<(i32, i32)>,
     pub specific_atk: Option<i32>,
@@ -204,6 +207,8 @@ pub struct BattleEngine {
 
     pub arena: crate::model::ArenaState,
     pub pets: Vec<PetState>,
+    pub team_items: HashMap<i32, Vec<ItemInst>>,
+    pub consumed_bag_items: Vec<(i32, i32)>,
     pub phase: BattlePhase,
     pub pending_faint_teams: Vec<i32>,
     pub initialized: bool,
@@ -234,6 +239,8 @@ pub struct BattleEngine {
     read_only_depth: usize,
     settled_lazy: HashMap<String, SettledLazyRecord>,
     settled_by_scope: HashMap<String, Vec<String>>,
+    settled_gates: HashMap<String, SettledGateRecord>,
+    settled_gates_by_scope: HashMap<String, Vec<String>>,
 
     // Protocol timeline (for seer2-next-server)
     pub round_turn_snapshots: Vec<TurnSnapshot>,
@@ -268,6 +275,7 @@ impl BattleEngine {
             arena: crate::model::ArenaState {
                 round: 0,
                 turn: 0,
+                allow_items: true,
                 weather_id,
                 end: 0,
                 next_move_pid: 0,
@@ -280,6 +288,8 @@ impl BattleEngine {
                 source_stack: Vec::new(),
             },
             pets: Vec::new(),
+            team_items: HashMap::new(),
+            consumed_bag_items: Vec::new(),
             phase: BattlePhase::Init,
             pending_faint_teams: Vec::new(),
             initialized: false,
@@ -305,6 +315,8 @@ impl BattleEngine {
             read_only_depth: 0,
             settled_lazy: HashMap::new(),
             settled_by_scope: HashMap::new(),
+            settled_gates: HashMap::new(),
+            settled_gates_by_scope: HashMap::new(),
             round_turn_snapshots: Vec::new(),
             timeline: Vec::new(),
             timeline_phase: TIMELINE_PHASE_ROUND_START,
@@ -366,6 +378,7 @@ impl BattleEngine {
                 SourceKind::Skill => self.active_skill_log_name(src.id),
                 SourceKind::Emblem => self.source_name(SourceKind::Emblem, src.id),
                 SourceKind::Feature => self.source_name(SourceKind::Feature, src.id),
+                SourceKind::Transform => self.source_name(SourceKind::Transform, src.id),
                 SourceKind::Item => self.source_name(SourceKind::Item, src.id),
                 SourceKind::Weather => self.source_name(SourceKind::Weather, src.id),
                 SourceKind::System => continue,
@@ -390,6 +403,7 @@ impl BattleEngine {
             SourceKind::Skill => self.active_skill_log_name(src.id),
             SourceKind::Emblem => self.source_name(SourceKind::Emblem, src.id),
             SourceKind::Feature => self.source_name(SourceKind::Feature, src.id),
+            SourceKind::Transform => self.source_name(SourceKind::Transform, src.id),
             SourceKind::Item => self.source_name(SourceKind::Item, src.id),
             SourceKind::Weather => self.source_name(SourceKind::Weather, src.id),
             SourceKind::System => self
@@ -532,6 +546,7 @@ impl BattleEngine {
             let clamp_ev = |v: i32| v.clamp(0, 255);
 
             let feature_id = spec.feature_id.unwrap_or(monster.feature_id);
+            let transform_id = spec.transform_id.unwrap_or(monster.transform_id);
             let emblems = match &spec.emblems {
                 Some(list) => list.iter().copied().filter(|&x| x > 0).collect(),
                 None => {
@@ -588,6 +603,7 @@ impl BattleEngine {
                 type1: monster.type1.max(1),
                 type2: monster.type2,
                 feature_id,
+                transform_id,
                 emblems,
                 items,
                 skill_ids,
@@ -787,18 +803,38 @@ impl BattleEngine {
         }
         let actions = [(1, left_action), (2, right_action)];
 
-        // Pre-validate voluntary switches against `canSwitch` before recording history
+        // Pre-validate voluntary switches and item uses before recording history
         for (team, act) in &actions {
-            if let BattleAction::Switch { .. } = act {
-                if let Some(opid) = self.active_pid(*team) {
-                    let (alive, name) = self
-                        .pet(opid)
-                        .map(|p| (p.alive > 0, p.name.clone()))
-                        .unwrap_or((false, String::new()));
-                    if alive && self.read_pet_attr(opid, "canSwitch").value <= 0 {
-                        return Err(format!("{} 当前无法主动换场", name));
+            match act {
+                BattleAction::Switch { .. } => {
+                    if let Some(opid) = self.active_pid(*team) {
+                        let (alive, name) = self
+                            .pet(opid)
+                            .map(|p| (p.alive > 0, p.name.clone()))
+                            .unwrap_or((false, String::new()));
+                        if alive && self.read_pet_attr(opid, "canSwitch").value <= 0 {
+                            return Err(format!("{} 当前无法主动换场", name));
+                        }
                     }
                 }
+                BattleAction::UseItem {
+                    item_id,
+                    target_pid,
+                } => {
+                    let Some(actor_pid) = self.active_pid(*team) else {
+                        return Err("当前队伍没有在场精灵，无法使用道具".to_string());
+                    };
+                    let resolved_target = self.resolve_item_target_pid(*team, *item_id, *target_pid);
+                    if self
+                        .read_item_attr(actor_pid, *item_id, resolved_target, "enable")
+                        .value
+                        <= 0
+                    {
+                        let item_name = self.source_name(SourceKind::Item, *item_id);
+                        return Err(format!("当前无法使用道具「{}」", item_name));
+                    }
+                }
+                _ => {}
             }
         }
 
@@ -809,11 +845,24 @@ impl BattleEngine {
         self.round_turn_snapshots.clear();
         self.timeline.clear();
 
-        // 1. Voluntary switches first (left then right)
+        // 1. Voluntary switches first (left then right), then battle medicines (left then right)
         self.timeline_phase = TIMELINE_PHASE_ROUND_START;
         for (team, act) in &actions {
             if let BattleAction::Switch { to_pid } = act {
                 self.execute_switch(*team, *to_pid, "switch")?;
+                if self.is_game_ended() {
+                    self.finish_game();
+                    return Ok(());
+                }
+            }
+        }
+        for (team, act) in &actions {
+            if let BattleAction::UseItem {
+                item_id,
+                target_pid,
+            } = act
+            {
+                self.execute_use_item(*team, *item_id, *target_pid)?;
                 if self.is_game_ended() {
                     self.finish_game();
                     return Ok(());
@@ -1079,6 +1128,265 @@ impl BattleEngine {
             }
         }
         Ok(())
+    }
+
+    pub fn transform_pet(&mut self, pid: i32, opts: TransformOpts) {
+        if opts.monster_id <= 0 || self.is_read_only() {
+            return;
+        }
+        let Some((
+            old_monster_id,
+            old_name,
+            team,
+            alive,
+            old_hp,
+            old_mhp,
+            old_skill_ids,
+            old_feature_id,
+            old_transform_id,
+            old_emblems,
+            level,
+            iv_hp,
+            ev_hp,
+            character,
+            init_mhp,
+        )) = self.pet(pid).map(|p| {
+            (
+                p.monster_id,
+                p.name.clone(),
+                p.team,
+                p.alive,
+                p.hp,
+                p.mhp,
+                p.skill_ids.clone(),
+                p.feature_id,
+                p.transform_id,
+                p.emblems.clone(),
+                p.init.level,
+                p.init.iv.hp,
+                p.init.ev.hp,
+                p.init.character,
+                p.init.mhp,
+            )
+        })
+        else {
+            return;
+        };
+        if old_monster_id == opts.monster_id {
+            return;
+        }
+        let old_cfg = self.monster_cfg(old_monster_id);
+        let target_cfg = self.monster_cfg(opts.monster_id);
+
+        let new_mhp = if init_mhp == 0 && old_cfg.hp != target_cfg.hp && target_cfg.hp > 0 {
+            let char_hp = self.character_cfg(character).hp as f64;
+            let calc_mhp = |base: i32| -> i32 {
+                ((((base as f64 * 2.0 + (ev_hp as f64) / 4.0 + (iv_hp as f64))
+                    * (level as f64)
+                    / 100.0)
+                    + 10.0)
+                    * char_hp
+                    / 100.0)
+                    .floor() as i32
+            };
+            let delta = calc_mhp(target_cfg.hp) - calc_mhp(old_cfg.hp);
+            (old_mhp + delta).max(1)
+        } else {
+            old_mhp.max(1)
+        };
+
+        let new_hp = if alive <= 0 {
+            0
+        } else {
+            match opts.keep_hp_mode {
+                2 => new_mhp,
+                1 => old_hp.min(new_mhp),
+                _ => {
+                    if new_mhp != old_mhp && old_mhp > 0 {
+                        ((old_hp as i64 * new_mhp as i64) / old_mhp as i64).clamp(1, new_mhp as i64)
+                            as i32
+                    } else {
+                        old_hp.min(new_mhp)
+                    }
+                }
+            }
+        };
+
+        let is_ult = |sid: i32| {
+            let cat = self.skill_cfg(sid).category;
+            cat == 80 || cat == 81
+        };
+        let pick_default_moves = |move_ids: &[i32]| -> Vec<i32> {
+            let mut normals: Vec<i32> = move_ids
+                .iter()
+                .copied()
+                .filter(|&sid| sid > 0 && !is_ult(sid))
+                .collect();
+            if normals.len() > 4 {
+                normals = normals[normals.len() - 4..].to_vec();
+            }
+            let ult = move_ids
+                .iter()
+                .copied()
+                .find(|&sid| sid > 0 && self.skill_cfg(sid).category == 80)
+                .or_else(|| move_ids.iter().copied().find(|&sid| sid > 0 && is_ult(sid)));
+            if let Some(u) = ult {
+                normals.push(u);
+            }
+            normals
+        };
+
+        let new_skills = if opts.keep_skills == 1 {
+            old_skill_ids
+        } else if opts.keep_skills == 2 {
+            let picked = pick_default_moves(&target_cfg.move_ids);
+            if picked.is_empty() {
+                old_skill_ids
+            } else {
+                picked
+            }
+        } else {
+            let mut mapped = Vec::with_capacity(old_skill_ids.len());
+            let mut seen = HashSet::new();
+            let mut matched_target = 0usize;
+            for &sid in &old_skill_ids {
+                if target_cfg.move_ids.contains(&sid) {
+                    if seen.insert(sid) {
+                        mapped.push(sid);
+                        matched_target += 1;
+                    }
+                    continue;
+                }
+                let old_sk = self.skill_cfg(sid);
+                if let Some(&same_name_sid) = target_cfg.move_ids.iter().find(|&&tid| {
+                    tid > 0 && !seen.contains(&tid) && self.skill_cfg(tid).name == old_sk.name
+                }) {
+                    seen.insert(same_name_sid);
+                    mapped.push(same_name_sid);
+                    matched_target += 1;
+                    continue;
+                }
+                if is_ult(sid) {
+                    let ult = target_cfg
+                        .move_ids
+                        .iter()
+                        .copied()
+                        .find(|&tid| {
+                            tid > 0 && !seen.contains(&tid) && self.skill_cfg(tid).category == 80
+                        })
+                        .or_else(|| {
+                            target_cfg
+                                .move_ids
+                                .iter()
+                                .copied()
+                                .find(|&tid| tid > 0 && !seen.contains(&tid) && is_ult(tid))
+                        });
+                    if let Some(u) = ult {
+                        seen.insert(u);
+                        mapped.push(u);
+                        matched_target += 1;
+                        continue;
+                    }
+                }
+                if seen.insert(sid) {
+                    mapped.push(sid);
+                }
+            }
+            if matched_target == 0 && !target_cfg.move_ids.is_empty() {
+                let picked = pick_default_moves(&target_cfg.move_ids);
+                if picked.is_empty() {
+                    mapped
+                } else {
+                    picked
+                }
+            } else {
+                mapped
+            }
+        };
+
+        let new_feature = if opts.keep_feature == 0 && target_cfg.feature_id > 0 {
+            target_cfg.feature_id
+        } else {
+            old_feature_id
+        };
+
+        let new_transform = if opts.keep_transform == 0 && target_cfg.transform_id > 0 {
+            target_cfg.transform_id
+        } else {
+            old_transform_id
+        };
+
+        let new_emblems = if opts.keep_emblems == 0 {
+            let mut list = Vec::new();
+            if target_cfg.emblem_id > 0 {
+                list.push(target_cfg.emblem_id);
+            }
+            if target_cfg.emblem2_id > 0 && !list.contains(&target_cfg.emblem2_id) {
+                list.push(target_cfg.emblem2_id);
+            }
+            list
+        } else {
+            old_emblems
+        };
+
+        if let Some(p) = self.pet_mut(pid) {
+            p.monster_id = opts.monster_id;
+            p.name = target_cfg.name.clone();
+            p.type1 = target_cfg.type1.max(1);
+            p.type2 = target_cfg.type2;
+            if target_cfg.height > 0 {
+                p.init.height = target_cfg.height;
+            }
+            if target_cfg.weight > 0 {
+                p.init.weight = target_cfg.weight;
+            }
+            p.mhp = new_mhp;
+            p.hp = new_hp;
+            p.skill_ids = new_skills;
+            p.feature_id = new_feature;
+            p.transform_id = new_transform;
+            p.emblems = new_emblems;
+            if opts.keep_stages == 0 {
+                p.atk_stage = 0;
+                p.def_stage = 0;
+                p.spk_stage = 0;
+                p.spf_stage = 0;
+                p.spd_stage = 0;
+                p.accuracy_stage = 0;
+                p.evasion_stage = 0;
+            }
+            if opts.keep_buffs == 0 {
+                for b in &mut p.buffs {
+                    b.removed = true;
+                }
+            }
+        }
+
+        self.invalidate_attr_cache();
+        let side_label = if team == 1 { "左方" } else { "右方" };
+        self.push_log(
+            "switch",
+            format!("[{}] {} 变身为「{}」", side_label, old_name, target_cfg.name),
+        );
+        self.fire_pet_change_hook(pid, "in", "transform", None, None);
+        self.invalidate_attr_cache();
+        self.push_state_sync(SYNC_REASON_TRANSFORM);
+
+        let inside_pending_move = self
+            .pending_move_emit
+            .as_ref()
+            .map(|pm| !pm.emitted)
+            .unwrap_or(false);
+        if self.record_ui_timeline && !inside_pending_move {
+            let engine_logs = self.drain_timeline_logs_internal();
+            let state = self.get_view_state();
+            self.ui_timeline.push(UiTimelineEvent::StateSync {
+                reason: "transform".to_string(),
+                round: self.arena.round,
+                engine_logs,
+                state,
+            });
+        }
     }
 
     fn has_acted_this_round(&self, pid: i32) -> bool {
@@ -1714,6 +2022,19 @@ impl BattleEngine {
                 }
             }
         }
+        let move_gate_scopes: Vec<String> = self
+            .settled_gates_by_scope
+            .keys()
+            .filter(|k| k.starts_with("move:"))
+            .cloned()
+            .collect();
+        for scope in move_gate_scopes {
+            if let Some(entries) = self.settled_gates_by_scope.remove(&scope) {
+                for gk in entries {
+                    self.settled_gates.remove(&gk);
+                }
+            }
+        }
         self.invalidate_attr_cache();
     }
 
@@ -1731,13 +2052,258 @@ impl BattleEngine {
                 }
             }
         }
+        let turn_gate_scopes: Vec<String> = self
+            .settled_gates_by_scope
+            .keys()
+            .filter(|k| k.starts_with("turn:") || k.starts_with("move:"))
+            .cloned()
+            .collect();
+        for scope in turn_gate_scopes {
+            if let Some(entries) = self.settled_gates_by_scope.remove(&scope) {
+                for gk in entries {
+                    self.settled_gates.remove(&gk);
+                }
+            }
+        }
         self.invalidate_attr_cache();
     }
 
     pub fn clear_round_lazy(&mut self) {
         self.settled_lazy.clear();
         self.settled_by_scope.clear();
+        self.settled_gates.clear();
+        self.settled_gates_by_scope.clear();
         self.invalidate_attr_cache();
+    }
+
+    fn gate_cache_key(&self, gate: &CompiledGate, cand: &Candidate) -> (String, String) {
+        let owner_pid = cand.owner_pid.or(cand.self_pid).unwrap_or(0);
+        let buff_inst = cand.buff_ctx.as_ref().map(|b| b.instance_id).unwrap_or(0);
+        let replay_tag = if cand.instance_key.starts_with("replay:") {
+            ":replay"
+        } else {
+            ""
+        };
+        let bucket = match gate.scope {
+            GateScope::Round => format!("round:{}", self.arena.round),
+            GateScope::Turn => format!("turn:{}:{}", self.arena.round, self.arena.turn),
+            GateScope::Move => {
+                let move_idx = self
+                    .arena
+                    .current_move_record
+                    .as_ref()
+                    .map(|m| m.move_index)
+                    .unwrap_or(0);
+                format!("move:{}:{}:{}", self.arena.round, self.arena.turn, move_idx)
+            }
+        };
+        let full_key = format!(
+            "{}|pet:{}:src:{}:{}:inst:{}{}|{}",
+            bucket,
+            owner_pid,
+            gate.source_kind.as_str(),
+            gate.source_id,
+            buff_inst,
+            replay_tag,
+            gate.id
+        );
+        (bucket, full_key)
+    }
+
+    fn settled_gate_for(&self, guard: &GateGuard, cand: &Candidate) -> Option<SettledGateRecord> {
+        let gate = self.compiled.gates.get(&guard.gate_id)?;
+        let (_, full_key) = self.gate_cache_key(gate, cand);
+        self.settled_gates.get(&full_key).cloned()
+    }
+
+    fn settle_gate(&mut self, guard: &GateGuard, cand: &Candidate) -> SettledGateRecord {
+        let Some(gate) = self.compiled.gates.get(&guard.gate_id).cloned() else {
+            return SettledGateRecord {
+                ok: false,
+                value: 0.0,
+                reason: String::new(),
+            };
+        };
+        let (bucket, full_key) = self.gate_cache_key(&gate, cand);
+        if let Some(cached) = self.settled_gates.get(&full_key) {
+            return cached.clone();
+        }
+        let prev_source = self.current_executing_source.replace(cand.source_obj.clone());
+        let block_env = Arc::new(BlockEnv {
+            self_pid: cand.self_pid,
+            oppo_pid: cand.oppo_pid,
+            owner_pid: cand.owner_pid,
+            event_target_pid: cand.event_target_pid,
+            skill_id: cand.skill_id,
+            buff_ctx: cand.buff_ctx.clone(),
+            event_skill: cand.skill_id.map(|sid| self.make_event_skill_context(sid)),
+            event_buff: None,
+            event_damage: None,
+            event_state_change: None,
+            event_pet_change: None,
+            event_item: None,
+            has_action_event: false,
+            source_obj: cand.source_obj.clone(),
+            gate_value: None,
+        });
+        let mut frame = EvalFrame::new(block_env, None);
+        let program = Arc::clone(&gate.lazy_program);
+        let res = eval_program(self, &program, &mut frame);
+        self.current_executing_source = prev_source;
+
+        let (ok, value, reason) = match res {
+            Value::Obj(map) => {
+                let ok = map.get("ok").map(|v| v.is_truthy()).unwrap_or(false);
+                let value = if ok {
+                    map.get("value").map(|v| v.as_f64()).unwrap_or(1.0)
+                } else {
+                    0.0
+                };
+                let reason = match map.get("reason") {
+                    Some(Value::Str(s)) => s.clone(),
+                    _ => String::new(),
+                };
+                (ok, value, reason)
+            }
+            _ => (false, 0.0, String::new()),
+        };
+
+        let source_label = make_source_label(gate.source_kind, &gate.source_name);
+        if ok {
+            self.push_log(
+                "lazy",
+                format!(
+                    "[Gate结算] {} → {}: 通过（{}）",
+                    source_label,
+                    gate.effect_name,
+                    value.floor() as i32
+                ),
+            );
+        } else {
+            let tail = if reason.is_empty() {
+                String::new()
+            } else {
+                format!("（{}）", reason)
+            };
+            self.push_log(
+                "lazy",
+                format!("[Gate结算] {} → {}: 未通过{}", source_label, gate.effect_name, tail),
+            );
+        }
+
+        let rec = SettledGateRecord { ok, value, reason };
+        self.settled_gates.insert(full_key.clone(), rec.clone());
+        self.settled_gates_by_scope
+            .entry(bucket)
+            .or_default()
+            .push(full_key);
+        rec
+    }
+
+    pub(crate) fn preview_gate(&mut self, guard: &GateGuard, cand: &Candidate) -> GatePreviewResult {
+        let Some(gate) = self.compiled.gates.get(&guard.gate_id).cloned() else {
+            return GatePreviewResult::Aborted;
+        };
+        let (_, full_key) = self.gate_cache_key(&gate, cand);
+        if let Some(cached) = self.settled_gates.get(&full_key) {
+            return GatePreviewResult::Known {
+                ok: cached.ok,
+                value_min: cached.value,
+                value_max: cached.value,
+                chance: None,
+            };
+        }
+        let Some(preview_prog) = gate.preview_program.as_ref().map(Arc::clone) else {
+            return GatePreviewResult::Aborted;
+        };
+        let prev_aborted = self.read_only_aborted;
+        self.read_only_aborted = false;
+        self.read_only_depth += 1;
+        let prev_source = self.current_executing_source.replace(cand.source_obj.clone());
+        let block_env = Arc::new(BlockEnv {
+            self_pid: cand.self_pid,
+            oppo_pid: cand.oppo_pid,
+            owner_pid: cand.owner_pid,
+            event_target_pid: cand.event_target_pid,
+            skill_id: cand.skill_id,
+            buff_ctx: cand.buff_ctx.clone(),
+            event_skill: cand.skill_id.map(|sid| self.make_event_skill_context(sid)),
+            event_buff: None,
+            event_damage: None,
+            event_state_change: None,
+            event_pet_change: None,
+            event_item: None,
+            has_action_event: false,
+            source_obj: cand.source_obj.clone(),
+            gate_value: None,
+        });
+        let mut frame = EvalFrame::new(block_env, None);
+        let res = eval_program(self, &preview_prog, &mut frame);
+        self.current_executing_source = prev_source;
+        self.read_only_depth -= 1;
+        let aborted = self.read_only_aborted;
+        self.read_only_aborted = prev_aborted;
+        if aborted {
+            return GatePreviewResult::Aborted;
+        }
+        match res {
+            Value::Obj(map) => {
+                let ok = map.get("ok").map(|v| v.is_truthy()).unwrap_or(false);
+                if !ok {
+                    return GatePreviewResult::Known {
+                        ok: false,
+                        value_min: 0.0,
+                        value_max: 0.0,
+                        chance: None,
+                    };
+                }
+                let chance = if let Some(ch_v) = map.get("chance") {
+                    let c = ch_v.as_f64();
+                    if !c.is_finite() {
+                        return GatePreviewResult::Aborted;
+                    }
+                    let ci = c.floor() as i32;
+                    if ci <= 0 {
+                        return GatePreviewResult::Known {
+                            ok: false,
+                            value_min: 0.0,
+                            value_max: 0.0,
+                            chance: None,
+                        };
+                    } else if ci >= 100 {
+                        None
+                    } else {
+                        Some(ci)
+                    }
+                } else {
+                    None
+                };
+                let (value_min, value_max) =
+                    if let (Some(min_v), Some(max_v)) = (map.get("min"), map.get("max")) {
+                        let a = min_v.as_f64();
+                        let b = max_v.as_f64();
+                        if !a.is_finite() || !b.is_finite() {
+                            return GatePreviewResult::Aborted;
+                        }
+                        if a <= b { (a, b) } else { (b, a) }
+                    } else if let Some(val_v) = map.get("value") {
+                        let v = val_v.as_f64();
+                        if !v.is_finite() {
+                            return GatePreviewResult::Aborted;
+                        }
+                        (v, v)
+                    } else {
+                        (1.0, 1.0)
+                    };
+                GatePreviewResult::Known {
+                    ok: true,
+                    value_min,
+                    value_max,
+                    chance,
+                }
+            }
+            _ => GatePreviewResult::Aborted,
+        }
     }
 
     fn scope_key_for(&self, pid: i32, skill_id: i32, attr: &str) -> String {
@@ -2378,16 +2944,393 @@ impl BattleEngine {
         let mut matched_settled_keys = HashSet::new();
 
         for cand in &modify_cands {
+            let mut gate_value_for_cand: Option<f64> = None;
+            if let Some(guard) = cand.block.gate_guard.clone() {
+                if let Some(settled_gate) = self.settled_gate_for(&guard, cand) {
+                    if settled_gate.ok != guard.expect_ok {
+                        continue;
+                    }
+                    gate_value_for_cand = Some(settled_gate.value);
+                } else if eval_preview {
+                    let source_label =
+                        make_source_label(cand.block.source_kind, &cand.block.source_name);
+                    match self.preview_gate(&guard, cand) {
+                        GatePreviewResult::Known {
+                            ok,
+                            value_min,
+                            value_max,
+                            chance,
+                        } => {
+                            if chance.is_none() && ok != guard.expect_ok {
+                                continue;
+                            }
+                            let eff_chance =
+                                chance.map(|c| if guard.expect_ok { c } else { 100 - c });
+                            let gv_lo = if guard.expect_ok { value_min } else { 0.0 };
+                            let gv_hi = if guard.expect_ok { value_max } else { 0.0 };
+                            let mut regs_lo = Vec::new();
+                            self.run_candidate_with_gate_value(
+                                cand,
+                                Some(event_skill.clone()),
+                                None,
+                                None,
+                                None,
+                                None,
+                                None,
+                                false,
+                                Some(&mut regs_lo),
+                                Some(gv_lo),
+                            );
+                            let regs_hi = if (gv_hi - gv_lo).abs() > 1e-9 {
+                                let mut rh = Vec::new();
+                                self.run_candidate_with_gate_value(
+                                    cand,
+                                    Some(event_skill.clone()),
+                                    None,
+                                    None,
+                                    None,
+                                    None,
+                                    None,
+                                    false,
+                                    Some(&mut rh),
+                                    Some(gv_hi),
+                                );
+                                Some(rh)
+                            } else {
+                                None
+                            };
+                            for (reg_idx, reg) in regs_lo.into_iter().enumerate() {
+                                let cond_ok = match &reg.condition_fn {
+                                    Some(cf) => {
+                                        let ok_lo = self
+                                            .run_closure_with_source(
+                                                &cand.source_obj,
+                                                cf,
+                                                vec![Value::Num(cur_min)],
+                                            )
+                                            .is_truthy();
+                                        if ok_lo || (cur_max - cur_min).abs() <= 1e-9 {
+                                            ok_lo
+                                        } else {
+                                            self.run_closure_with_source(
+                                                &cand.source_obj,
+                                                cf,
+                                                vec![Value::Num(cur_max)],
+                                            )
+                                            .is_truthy()
+                                        }
+                                    }
+                                    None => true,
+                                };
+                                if !cond_ok {
+                                    continue;
+                                }
+                                if reg.is_lazy {
+                                    if let Some(pf) = reg.preview_fn.clone() {
+                                        if let Some(Some((
+                                            n_min0,
+                                            n_max0,
+                                            op_min,
+                                            op_max,
+                                            ch_opt,
+                                        ))) = self.eval_attr_preview_endpoints(
+                                            &cand.source_obj,
+                                            &pf,
+                                            reg.op,
+                                            cur_min,
+                                            cur_max,
+                                        ) {
+                                            let combined_ch = match (eff_chance, ch_opt) {
+                                                (Some(a), Some(b)) => {
+                                                    Some(((a * b + 50) / 100).clamp(1, 99))
+                                                }
+                                                (a, b) => a.or(b),
+                                            };
+                                            let (n_min, n_max) = if eff_chance.is_some() {
+                                                (cur_min.min(n_min0), cur_max.max(n_max0))
+                                            } else {
+                                                (n_min0, n_max0)
+                                            };
+                                            let (c_min, mods_min) = self.apply_clamps(
+                                                &clamp_cands,
+                                                n_min,
+                                                Some(event_skill.clone()),
+                                            );
+                                            let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9
+                                            {
+                                                self.apply_clamps(
+                                                    &clamp_cands,
+                                                    n_max,
+                                                    Some(event_skill.clone()),
+                                                )
+                                            } else {
+                                                (c_min, vec![])
+                                            };
+                                            cur_min = c_min.min(c_max);
+                                            cur_max = c_min.max(c_max);
+                                            let is_range = (op_max - op_min).abs() > 1e-9;
+                                            let (val_opt, vmin_opt, vmax_opt) = if is_range {
+                                                (
+                                                    None,
+                                                    Some(NumVal::display_operand(reg.op, op_min)),
+                                                    Some(NumVal::display_operand(reg.op, op_max)),
+                                                )
+                                            } else {
+                                                (
+                                                    Some(NumVal::display_operand(reg.op, op_min)),
+                                                    None,
+                                                    None,
+                                                )
+                                            };
+                                            let formatted = format_predicted_modifier_value(
+                                                reg.op,
+                                                val_opt,
+                                                vmin_opt,
+                                                vmax_opt,
+                                                combined_ch,
+                                            );
+                                            modifiers.push(AttrModifierRecord {
+                                                op: reg.op.as_str().to_string(),
+                                                value: val_opt,
+                                                value_min: vmin_opt,
+                                                value_max: vmax_opt,
+                                                is_lazy: true,
+                                                settled: false,
+                                                predicted: Some(true),
+                                                chance: combined_ch,
+                                                active: true,
+                                                ok: Some(true),
+                                                reason: None,
+                                                is_clamp: None,
+                                                condition_passed: Some(true),
+                                                changed: None,
+                                                stage: None,
+                                                source_kind: cand
+                                                    .block
+                                                    .source_kind
+                                                    .as_str()
+                                                    .to_string(),
+                                                source_id: cand.block.source_id,
+                                                source_name: cand.block.source_name.clone(),
+                                                source_label: source_label.clone(),
+                                                description: reg.description.clone(),
+                                                formatted,
+                                            });
+                                            modifiers.extend(if !mods_max.is_empty() {
+                                                mods_max
+                                            } else {
+                                                mods_min
+                                            });
+                                            continue;
+                                        }
+                                    }
+                                    has_unpreviewed_lazy = true;
+                                    let formatted = format_modifier_value(reg.op, None, true, false);
+                                    modifiers.push(AttrModifierRecord {
+                                        op: reg.op.as_str().to_string(),
+                                        value: None,
+                                        value_min: None,
+                                        value_max: None,
+                                        is_lazy: true,
+                                        settled: false,
+                                        predicted: None,
+                                        chance: None,
+                                        active: true,
+                                        ok: None,
+                                        reason: None,
+                                        is_clamp: None,
+                                        condition_passed: Some(true),
+                                        changed: None,
+                                        stage: None,
+                                        source_kind: cand.block.source_kind.as_str().to_string(),
+                                        source_id: cand.block.source_id,
+                                        source_name: cand.block.source_name.clone(),
+                                        source_label: source_label.clone(),
+                                        description: reg.description.clone(),
+                                        formatted,
+                                    });
+                                    continue;
+                                }
+                                let eval_operand_bounds = |this: &mut Self, r: &AttrReg| -> (f64, f64) {
+                                    if let Some(vf) = &r.value_fn {
+                                        let a = this
+                                            .run_closure_with_source(
+                                                &cand.source_obj,
+                                                vf,
+                                                vec![Value::Num(cur_min)],
+                                            )
+                                            .as_f64();
+                                        let b = if (cur_max - cur_min).abs() > 1e-9 {
+                                            this.run_closure_with_source(
+                                                &cand.source_obj,
+                                                vf,
+                                                vec![Value::Num(cur_max)],
+                                            )
+                                            .as_f64()
+                                        } else {
+                                            a
+                                        };
+                                        (a.min(b), a.max(b))
+                                    } else {
+                                        let v = r.amount.unwrap_or(0.0);
+                                        (v, v)
+                                    }
+                                };
+                                let (mut op_lo, mut op_hi) = eval_operand_bounds(self, &reg);
+                                if let Some(r_hi) = regs_hi.as_ref().and_then(|v| v.get(reg_idx)) {
+                                    let (h_lo, h_hi) = eval_operand_bounds(self, r_hi);
+                                    op_lo = op_lo.min(h_lo);
+                                    op_hi = op_hi.max(h_hi);
+                                }
+                                let (out_lo, out_hi) =
+                                    reg.op.apply_range(cur_min, cur_max, op_lo, op_hi);
+                                let (n_min, n_max) = if eff_chance.is_some() {
+                                    (cur_min.min(out_lo), cur_max.max(out_hi))
+                                } else {
+                                    (out_lo, out_hi)
+                                };
+                                let (c_min, mods_min) = self.apply_clamps(
+                                    &clamp_cands,
+                                    n_min,
+                                    Some(event_skill.clone()),
+                                );
+                                let (c_max, mods_max) = if (n_max - n_min).abs() > 1e-9 {
+                                    self.apply_clamps(
+                                        &clamp_cands,
+                                        n_max,
+                                        Some(event_skill.clone()),
+                                    )
+                                } else {
+                                    (c_min, vec![])
+                                };
+                                cur_min = c_min.min(c_max);
+                                cur_max = c_min.max(c_max);
+                                let is_range = (op_hi - op_lo).abs() > 1e-9;
+                                let (val_opt, vmin_opt, vmax_opt) = if is_range {
+                                    (
+                                        None,
+                                        Some(NumVal::display_operand(reg.op, op_lo)),
+                                        Some(NumVal::display_operand(reg.op, op_hi)),
+                                    )
+                                } else {
+                                    (Some(NumVal::display_operand(reg.op, op_lo)), None, None)
+                                };
+                                let formatted = format_predicted_modifier_value(
+                                    reg.op, val_opt, vmin_opt, vmax_opt, eff_chance,
+                                );
+                                modifiers.push(AttrModifierRecord {
+                                    op: reg.op.as_str().to_string(),
+                                    value: val_opt,
+                                    value_min: vmin_opt,
+                                    value_max: vmax_opt,
+                                    is_lazy: true,
+                                    settled: false,
+                                    predicted: Some(true),
+                                    chance: eff_chance,
+                                    active: true,
+                                    ok: Some(true),
+                                    reason: None,
+                                    is_clamp: None,
+                                    condition_passed: Some(true),
+                                    changed: None,
+                                    stage: None,
+                                    source_kind: cand.block.source_kind.as_str().to_string(),
+                                    source_id: cand.block.source_id,
+                                    source_name: cand.block.source_name.clone(),
+                                    source_label: source_label.clone(),
+                                    description: reg.description.clone(),
+                                    formatted,
+                                });
+                                modifiers.extend(if !mods_max.is_empty() {
+                                    mods_max
+                                } else {
+                                    mods_min
+                                });
+                            }
+                            continue;
+                        }
+                        GatePreviewResult::Aborted => {
+                            has_unpreviewed_lazy = true;
+                            modifiers.push(AttrModifierRecord {
+                                op: "set".to_string(),
+                                value: None,
+                                value_min: None,
+                                value_max: None,
+                                is_lazy: true,
+                                settled: false,
+                                predicted: None,
+                                chance: None,
+                                active: true,
+                                ok: None,
+                                reason: None,
+                                is_clamp: None,
+                                condition_passed: Some(true),
+                                changed: None,
+                                stage: None,
+                                source_kind: cand.block.source_kind.as_str().to_string(),
+                                source_id: cand.block.source_id,
+                                source_name: cand.block.source_name.clone(),
+                                source_label,
+                                description: String::new(),
+                                formatted: "?".to_string(),
+                            });
+                            continue;
+                        }
+                    }
+                } else {
+                    // Unsettled gate in settle-collect / non-preview read-only mode: defer to Step 2
+                    let source_label =
+                        make_source_label(cand.block.source_kind, &cand.block.source_name);
+                    let entry_key = format!("{}|gate|{}|{}", scope_key, guard.gate_id, cand.instance_key);
+                    has_unpreviewed_lazy = true;
+                    modifiers.push(AttrModifierRecord {
+                        op: "set".to_string(),
+                        value: None,
+                        value_min: None,
+                        value_max: None,
+                        is_lazy: true,
+                        settled: false,
+                        predicted: None,
+                        chance: None,
+                        active: true,
+                        ok: None,
+                        reason: None,
+                        is_clamp: None,
+                        condition_passed: Some(true),
+                        changed: None,
+                        stage: None,
+                        source_kind: cand.block.source_kind.as_str().to_string(),
+                        source_id: cand.block.source_id,
+                        source_name: cand.block.source_name.clone(),
+                        source_label: source_label.clone(),
+                        description: String::new(),
+                        formatted: "?".to_string(),
+                    });
+                    pending_lazy.push(PendingLazyEntry {
+                        entry_key,
+                        scope_key: scope_key.to_string(),
+                        cand: cand.clone(),
+                        reg: None,
+                        gate_guard: Some(guard),
+                        cur_before: cur_min,
+                        source_label,
+                        event_skill: event_skill.clone(),
+                    });
+                    continue;
+                }
+            }
             let mut regs = Vec::new();
-            self.run_candidate(
+            self.run_candidate_with_gate_value(
                 cand,
                 Some(event_skill.clone()),
                 None,
                 None,
                 None,
                 None,
+                None,
                 false,
                 Some(&mut regs),
+                gate_value_for_cand,
             );
             for (reg_idx, reg) in regs.into_iter().enumerate() {
                 let source_label =
@@ -2622,7 +3565,8 @@ impl BattleEngine {
                             entry_key,
                             scope_key: scope_key.to_string(),
                             cand: cand.clone(),
-                            reg,
+                            reg: Some(reg),
+                            gate_guard: None,
                             cur_before: cur_min,
                             source_label,
                             event_skill: event_skill.clone(),
@@ -2860,86 +3804,197 @@ impl BattleEngine {
             return self.read_skill_attr(pid, skill_id, attr, false);
         }
 
-        // Step 1: Pure read-only collect
-        let first = self.read_skill_attr(pid, skill_id, attr, true);
-        if first.pending_lazy.is_empty() {
-            return first;
-        }
+        // Two-phase settle loop (max 3 passes to support Gate -> child lazy if ever combined)
+        for _pass in 0..3 {
+            // Step 1: Pure read-only collect
+            let first = self.read_skill_attr(pid, skill_id, attr, true);
+            if first.pending_lazy.is_empty() {
+                return first;
+            }
 
-        // Step 2: Execute pending lazy entries OUTSIDE read-only context
-        for entry in first.pending_lazy {
-            if self.is_game_ended() {
+            let mut made_progress = false;
+            // Step 2: Execute pending gates & lazy entries OUTSIDE read-only context
+            for entry in first.pending_lazy {
+                if self.is_game_ended() {
+                    break;
+                }
+                if let Some(guard) = entry.gate_guard {
+                    let rec = self.settle_gate(&guard, &entry.cand);
+                    made_progress = true;
+                    // If a buff-owned gate consumed its own buff during settle_gate,
+                    // preserve its child attribute modifiers in settled_lazy before Step 3!
+                    if rec.ok == guard.expect_ok
+                        && entry.cand.block.source_kind == SourceKind::Buff
+                        && !self.is_candidate_still_valid(&entry.cand)
+                    {
+                        let mut regs = Vec::new();
+                        self.run_candidate_with_gate_value(
+                            &entry.cand,
+                            Some(entry.event_skill.clone()),
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            false,
+                            Some(&mut regs),
+                            Some(rec.value),
+                        );
+                        for (reg_idx, reg) in regs.into_iter().enumerate() {
+                            let child_key = format!(
+                                "{}|{}|{}",
+                                entry.scope_key, entry.cand.instance_key, reg_idx
+                            );
+                            if self.settled_lazy.contains_key(&child_key) {
+                                continue;
+                            }
+                            if let Some(cf) = &reg.condition_fn {
+                                if !self
+                                    .run_closure_with_source(
+                                        &entry.cand.source_obj,
+                                        cf,
+                                        vec![Value::Num(entry.cur_before)],
+                                    )
+                                    .is_truthy()
+                                {
+                                    continue;
+                                }
+                            }
+                            let (ok, val, reason) = if reg.is_lazy {
+                                let rv = match &reg.lazy_fn {
+                                    Some(lf) => self.run_closure_with_source(
+                                        &entry.cand.source_obj,
+                                        lf,
+                                        vec![Value::Num(entry.cur_before)],
+                                    ),
+                                    None => Value::Null,
+                                };
+                                match rv {
+                                    Value::Obj(map) => {
+                                        let ok = map.get("ok").map(|v| v.is_truthy()).unwrap_or(false);
+                                        let v = if ok {
+                                            map.get("value").map(|v| v.as_f64()).unwrap_or(0.0)
+                                        } else {
+                                            0.0
+                                        };
+                                        let r = match map.get("reason") {
+                                            Some(Value::Str(s)) => s.clone(),
+                                            _ => String::new(),
+                                        };
+                                        (ok, v, r)
+                                    }
+                                    _ => (false, 0.0, String::new()),
+                                }
+                            } else {
+                                let v = if let Some(vf) = &reg.value_fn {
+                                    self.run_closure_with_source(
+                                        &entry.cand.source_obj,
+                                        vf,
+                                        vec![Value::Num(entry.cur_before)],
+                                    )
+                                    .as_f64()
+                                } else {
+                                    reg.amount.unwrap_or(0.0)
+                                };
+                                (true, v, String::new())
+                            };
+                            let srec = SettledLazyRecord {
+                                ok,
+                                value: val,
+                                reason,
+                                op: reg.op,
+                                source_kind: entry.cand.block.source_kind,
+                                source_id: entry.cand.block.source_id,
+                                source_name: entry.cand.block.source_name.clone(),
+                                source_label: entry.source_label.clone(),
+                                description: reg.description.clone(),
+                            };
+                            self.settled_lazy.insert(child_key.clone(), srec);
+                            self.settled_by_scope
+                                .entry(entry.scope_key.clone())
+                                .or_default()
+                                .push(child_key);
+                        }
+                    }
+                    continue;
+                }
+                let Some(reg) = entry.reg else {
+                    continue;
+                };
+                if self.settled_lazy.contains_key(&entry.entry_key) {
+                    continue;
+                }
+                made_progress = true;
+                let res_val = match &reg.lazy_fn {
+                    Some(lf) => self.run_closure_with_source(
+                        &entry.cand.source_obj,
+                        lf,
+                        vec![Value::Num(entry.cur_before)],
+                    ),
+                    None => Value::Null,
+                };
+                let (ok, val, reason) = match res_val {
+                    Value::Obj(map) => {
+                        let ok = map.get("ok").map(|v| v.is_truthy()).unwrap_or(false);
+                        let val = if ok {
+                            map.get("value").map(|v| v.as_f64()).unwrap_or(0.0)
+                        } else {
+                            0.0
+                        };
+                        let reason = match map.get("reason") {
+                            Some(Value::Str(s)) => s.clone(),
+                            _ => String::new(),
+                        };
+                        (ok, val, reason)
+                    }
+                    _ => (false, 0.0, String::new()),
+                };
+                if ok {
+                    self.push_log(
+                        "lazy",
+                        format!(
+                            "[Lazy结算] {} → {}: {} {}",
+                            entry.source_label,
+                            attr,
+                            reg.op.as_str(),
+                            val.floor() as i32
+                        ),
+                    );
+                } else {
+                    let tail = if reason.is_empty() {
+                        String::new()
+                    } else {
+                        format!("（{}）", reason)
+                    };
+                    self.push_log(
+                        "lazy",
+                        format!("[Lazy结算] {} → {}: 未生效{}", entry.source_label, attr, tail),
+                    );
+                }
+                let rec = SettledLazyRecord {
+                    ok,
+                    value: val,
+                    reason,
+                    op: reg.op,
+                    source_kind: entry.cand.block.source_kind,
+                    source_id: entry.cand.block.source_id,
+                    source_name: entry.cand.block.source_name.clone(),
+                    source_label: entry.source_label,
+                    description: reg.description.clone(),
+                };
+                self.settled_lazy.insert(entry.entry_key.clone(), rec);
+                self.settled_by_scope
+                    .entry(entry.scope_key)
+                    .or_default()
+                    .push(entry.entry_key);
+            }
+
+            // Step 3: Invalidate cache & recompute pure read-only with settled results
+            self.invalidate_attr_cache();
+            if !made_progress {
                 break;
             }
-            if self.settled_lazy.contains_key(&entry.entry_key) {
-                continue;
-            }
-            let res_val = match &entry.reg.lazy_fn {
-                Some(lf) => self.run_closure_with_source(
-                    &entry.cand.source_obj,
-                    lf,
-                    vec![Value::Num(entry.cur_before)],
-                ),
-                None => Value::Null,
-            };
-            let (ok, val, reason) = match res_val {
-                Value::Obj(map) => {
-                    let ok = map.get("ok").map(|v| v.is_truthy()).unwrap_or(false);
-                    let val = if ok {
-                        map.get("value").map(|v| v.as_f64()).unwrap_or(0.0)
-                    } else {
-                        0.0
-                    };
-                    let reason = match map.get("reason") {
-                        Some(Value::Str(s)) => s.clone(),
-                        _ => String::new(),
-                    };
-                    (ok, val, reason)
-                }
-                _ => (false, 0.0, String::new()),
-            };
-            if ok {
-                self.push_log(
-                    "lazy",
-                    format!(
-                        "[Lazy结算] {} → {}: {} {}",
-                        entry.source_label,
-                        attr,
-                        entry.reg.op.as_str(),
-                        val.floor() as i32
-                    ),
-                );
-            } else {
-                let tail = if reason.is_empty() {
-                    String::new()
-                } else {
-                    format!("（{}）", reason)
-                };
-                self.push_log(
-                    "lazy",
-                    format!("[Lazy结算] {} → {}: 未生效{}", entry.source_label, attr, tail),
-                );
-            }
-            let rec = SettledLazyRecord {
-                ok,
-                value: val,
-                reason,
-                op: entry.reg.op,
-                source_kind: entry.cand.block.source_kind,
-                source_id: entry.cand.block.source_id,
-                source_name: entry.cand.block.source_name.clone(),
-                source_label: entry.source_label,
-                description: entry.reg.description.clone(),
-            };
-            self.settled_lazy.insert(entry.entry_key.clone(), rec);
-            self.settled_by_scope
-                .entry(entry.scope_key)
-                .or_default()
-                .push(entry.entry_key);
         }
-
-        // Step 3: Invalidate cache & recompute pure read-only with settled results
-        self.invalidate_attr_cache();
         self.read_skill_attr(pid, skill_id, attr, true)
     }
 
@@ -4031,7 +5086,13 @@ impl BattleEngine {
         if !self.is_game_ended() && still_present {
             self.fire_buff_after_hook(target_pid, buff_id, Some(inst_id), "change", &after_ev, None);
         }
-        1
+        if has_count && count_op == "add" {
+            (next_count - before_count).max(0)
+        } else if has_point && point_op == "add" {
+            (next_point - before_point).max(0)
+        } else {
+            1
+        }
     }
 
     pub fn consume_buff(&mut self, target_pid: i32, buff_id: i32, opts: ConsumeBuffOpts) -> i32 {
@@ -5527,6 +6588,21 @@ impl BattleEngine {
                 });
             }
         }
+        if pet.transform_id > 0 {
+            if let Some(src) = self.compiled.get_source(SourceKind::Transform, pet.transform_id) {
+                list.push(OwnedSourceEntry {
+                    src: Arc::clone(src),
+                    kind: SourceKind::Transform,
+                    instance_id: pet.transform_id as u64,
+                    buff_ctx: None,
+                    source_obj: EffectSource {
+                        kind: SourceKind::Transform,
+                        id: pet.transform_id,
+                        pid,
+                    },
+                });
+            }
+        }
         for &eid in &pet.emblems {
             if let Some(src) = self.compiled.get_source(SourceKind::Emblem, eid) {
                 list.push(OwnedSourceEntry {
@@ -5611,20 +6687,32 @@ impl BattleEngine {
                 .and_then(|pid| self.pet(pid))
                 .map(|p| p.feature_id == cand.block.source_id)
                 .unwrap_or(false),
+            SourceKind::Transform => cand
+                .owner_pid
+                .and_then(|pid| self.pet(pid))
+                .map(|p| p.transform_id == cand.block.source_id)
+                .unwrap_or(false),
             SourceKind::Emblem => cand
                 .owner_pid
                 .and_then(|pid| self.pet(pid))
                 .map(|p| p.emblems.contains(&cand.block.source_id))
                 .unwrap_or(false),
-            SourceKind::Item => cand
-                .owner_pid
-                .and_then(|pid| self.pet(pid))
-                .map(|p| {
-                    p.items
-                        .iter()
-                        .any(|it| it.id == cand.block.source_id && it.count > 0)
-                })
-                .unwrap_or(false),
+            SourceKind::Item => {
+                if matches!(cand.block.hook.as_str(), "onItemUse" | "onItemAttr")
+                    && cand.block.args.target == "this"
+                {
+                    true
+                } else {
+                    cand.owner_pid
+                        .and_then(|pid| self.pet(pid))
+                        .map(|p| {
+                            p.items
+                                .iter()
+                                .any(|it| it.id == cand.block.source_id && it.count > 0)
+                        })
+                        .unwrap_or(false)
+                }
+            }
             SourceKind::Buff => {
                 if let (Some(pid), Some(bctx)) = (cand.owner_pid, &cand.buff_ctx) {
                     self.find_buff_inst(pid, bctx.instance_id).is_some()
@@ -5869,6 +6957,643 @@ impl BattleEngine {
             b.hook == "onSkillAttr" && b.args.attr == attr && b.args.phase == phase
         });
         out
+    }
+
+    // =========================================================================
+    // Battle Items / Medicines (`onItemAttr` & `onItemUse`)
+    // =========================================================================
+    pub fn set_team_items(&mut self, team: i32, items: &[(i32, i32)]) {
+        let mut list = Vec::new();
+        for &(id, count) in items {
+            if id <= 0 || count <= 0 {
+                continue;
+            }
+            if let Some(existing) = list.iter_mut().find(|x: &&mut ItemInst| x.id == id) {
+                existing.count += count;
+            } else {
+                let cfg = self.config_store.item(id);
+                let name = if cfg.name.is_empty() {
+                    format!("道具{}", id)
+                } else {
+                    cfg.name
+                };
+                list.push(ItemInst { id, name, count });
+            }
+        }
+        self.team_items.insert(team, list);
+        self.invalidate_attr_cache();
+    }
+
+    pub fn bag_item_count(&self, team: i32, item_id: i32) -> i32 {
+        self.team_items
+            .get(&team)
+            .and_then(|list| list.iter().find(|it| it.id == item_id))
+            .map(|it| it.count.max(0))
+            .unwrap_or(0)
+    }
+
+    pub fn bag_item_count_for_pet(&self, pid: i32, item_id: i32) -> i32 {
+        let Some(team) = self.pet(pid).map(|p| p.team) else {
+            return 0;
+        };
+        self.bag_item_count(team, item_id)
+    }
+
+    pub fn drain_consumed_bag_items(&mut self) -> Vec<(i32, i32)> {
+        std::mem::take(&mut self.consumed_bag_items)
+    }
+
+    fn consume_bag_item(&mut self, team: i32, item_id: i32) -> bool {
+        if let Some(list) = self.team_items.get_mut(&team) {
+            if let Some(it) = list.iter_mut().find(|x| x.id == item_id && x.count > 0) {
+                it.count -= 1;
+                self.consumed_bag_items.push((team, item_id));
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn resolve_item_target_pid(&self, team: i32, item_id: i32, target_pid: i32) -> i32 {
+        if target_pid > 0 && self.pet(target_pid).map(|p| p.team == team).unwrap_or(false) {
+            return target_pid;
+        }
+        let cfg = self.config_store.item(item_id);
+        if cfg.category == 4 && cfg.scope == 0 {
+            if let Some(fainted) = self.pets.iter().find(|p| p.team == team && p.alive == 0) {
+                return fainted.pid;
+            }
+        }
+        self.active_pid(team).unwrap_or(0)
+    }
+
+    fn collect_item_attr_candidates(
+        &self,
+        actor_pid: i32,
+        item_id: i32,
+        attr: &str,
+        phase: &str,
+    ) -> Vec<Candidate> {
+        let oppo_pid = self.opponent_pid(actor_pid);
+        let mut out = Vec::new();
+
+        for b in self.collect_system_blocks("onItemAttr", |b| {
+            b.args.attr == attr && b.args.phase == phase
+        }) {
+            out.push(self.make_system_candidate(b, Some(actor_pid), oppo_pid));
+        }
+
+        if let Some(item_src) = self.compiled.get_source(SourceKind::Item, item_id) {
+            for b in &item_src.blocks {
+                if b.hook == "onItemAttr"
+                    && b.args.target == "this"
+                    && b.args.attr == attr
+                    && b.args.phase == phase
+                {
+                    out.push(Candidate {
+                        block: Arc::clone(b),
+                        owner_pid: Some(actor_pid),
+                        self_pid: Some(actor_pid),
+                        oppo_pid,
+                        event_target_pid: Some(actor_pid),
+                        skill_id: None,
+                        buff_ctx: None,
+                        instance_key: format!("item:{}:{}:{}", actor_pid, item_id, b.id),
+                        source_obj: EffectSource {
+                            kind: SourceKind::Item,
+                            id: item_id,
+                            pid: actor_pid,
+                        },
+                    });
+                }
+            }
+        }
+
+        if phase == "modify" && self.arena.weather_id > 0 {
+            if let Some(w_src) = self.compiled.get_source(SourceKind::Weather, self.arena.weather_id)
+            {
+                for b in &w_src.blocks {
+                    if b.hook == "onItemAttr"
+                        && b.args.attr == attr
+                        && b.args.phase == phase
+                        && (b.args.target == "self" || b.args.target == "any")
+                    {
+                        out.push(Candidate {
+                            block: Arc::clone(b),
+                            owner_pid: None,
+                            self_pid: Some(actor_pid),
+                            oppo_pid,
+                            event_target_pid: Some(actor_pid),
+                            skill_id: None,
+                            buff_ctx: None,
+                            instance_key: format!("weather:{}:{}", b.id, actor_pid),
+                            source_obj: EffectSource {
+                                kind: SourceKind::Weather,
+                                id: w_src.id,
+                                pid: 0,
+                            },
+                        });
+                    }
+                }
+            }
+        }
+
+        for entry in self.collect_pet_owned_sources(actor_pid) {
+            for b in &entry.src.blocks {
+                if b.hook == "onItemAttr"
+                    && b.args.attr == attr
+                    && b.args.phase == phase
+                    && b.args.target == "self"
+                {
+                    out.push(Candidate {
+                        block: Arc::clone(b),
+                        owner_pid: Some(actor_pid),
+                        self_pid: Some(actor_pid),
+                        oppo_pid,
+                        event_target_pid: Some(actor_pid),
+                        skill_id: None,
+                        buff_ctx: entry.buff_ctx.clone(),
+                        instance_key: format!(
+                            "{}:{}:{}:{}",
+                            entry.kind.as_str(),
+                            actor_pid,
+                            entry.instance_id,
+                            b.id
+                        ),
+                        source_obj: entry.source_obj.clone(),
+                    });
+                }
+            }
+        }
+
+        if let Some(opid) = oppo_pid {
+            for entry in self.collect_pet_owned_sources(opid) {
+                for b in &entry.src.blocks {
+                    if b.hook == "onItemAttr"
+                        && b.args.attr == attr
+                        && b.args.phase == phase
+                        && b.args.target == "oppo"
+                    {
+                        out.push(Candidate {
+                            block: Arc::clone(b),
+                            owner_pid: Some(opid),
+                            self_pid: Some(opid),
+                            oppo_pid: Some(actor_pid),
+                            event_target_pid: Some(actor_pid),
+                            skill_id: None,
+                            buff_ctx: entry.buff_ctx.clone(),
+                            instance_key: format!(
+                                "{}:{}:{}:{}",
+                                entry.kind.as_str(),
+                                opid,
+                                entry.instance_id,
+                                b.id
+                            ),
+                            source_obj: entry.source_obj.clone(),
+                        });
+                    }
+                }
+            }
+        }
+
+        self.push_team_target_candidates(&mut out, actor_pid, oppo_pid, |b| {
+            b.hook == "onItemAttr" && b.args.attr == attr && b.args.phase == phase
+        });
+        out
+    }
+
+    fn collect_item_use_candidates(&self, actor_pid: i32, item_id: i32) -> Vec<Candidate> {
+        let oppo_pid = self.opponent_pid(actor_pid);
+        let mut out = Vec::new();
+
+        if let Some(item_src) = self.compiled.get_source(SourceKind::Item, item_id) {
+            for b in &item_src.blocks {
+                if b.hook == "onItemUse" && b.args.target == "this" {
+                    out.push(Candidate {
+                        block: Arc::clone(b),
+                        owner_pid: Some(actor_pid),
+                        self_pid: Some(actor_pid),
+                        oppo_pid,
+                        event_target_pid: Some(actor_pid),
+                        skill_id: None,
+                        buff_ctx: None,
+                        instance_key: format!("item:{}:{}:{}", actor_pid, item_id, b.id),
+                        source_obj: EffectSource {
+                            kind: SourceKind::Item,
+                            id: item_id,
+                            pid: actor_pid,
+                        },
+                    });
+                }
+            }
+        }
+
+        for b in self.collect_system_blocks("onItemUse", |_| true) {
+            out.push(self.make_system_candidate(b, Some(actor_pid), oppo_pid));
+        }
+
+        if self.arena.weather_id > 0 {
+            if let Some(w_src) = self.compiled.get_source(SourceKind::Weather, self.arena.weather_id)
+            {
+                for b in &w_src.blocks {
+                    if b.hook == "onItemUse"
+                        && (b.args.target == "self" || b.args.target == "any")
+                    {
+                        out.push(Candidate {
+                            block: Arc::clone(b),
+                            owner_pid: None,
+                            self_pid: Some(actor_pid),
+                            oppo_pid,
+                            event_target_pid: Some(actor_pid),
+                            skill_id: None,
+                            buff_ctx: None,
+                            instance_key: format!("weather:{}:{}", b.id, actor_pid),
+                            source_obj: EffectSource {
+                                kind: SourceKind::Weather,
+                                id: w_src.id,
+                                pid: 0,
+                            },
+                        });
+                    }
+                }
+            }
+        }
+
+        for entry in self.collect_pet_owned_sources(actor_pid) {
+            for b in &entry.src.blocks {
+                if b.hook == "onItemUse" && b.args.target == "self" {
+                    out.push(Candidate {
+                        block: Arc::clone(b),
+                        owner_pid: Some(actor_pid),
+                        self_pid: Some(actor_pid),
+                        oppo_pid,
+                        event_target_pid: Some(actor_pid),
+                        skill_id: None,
+                        buff_ctx: entry.buff_ctx.clone(),
+                        instance_key: format!(
+                            "{}:{}:{}:{}",
+                            entry.kind.as_str(),
+                            actor_pid,
+                            entry.instance_id,
+                            b.id
+                        ),
+                        source_obj: entry.source_obj.clone(),
+                    });
+                }
+            }
+        }
+
+        if let Some(opid) = oppo_pid {
+            for entry in self.collect_pet_owned_sources(opid) {
+                for b in &entry.src.blocks {
+                    if b.hook == "onItemUse" && b.args.target == "oppo" {
+                        out.push(Candidate {
+                            block: Arc::clone(b),
+                            owner_pid: Some(opid),
+                            self_pid: Some(opid),
+                            oppo_pid: Some(actor_pid),
+                            event_target_pid: Some(actor_pid),
+                            skill_id: None,
+                            buff_ctx: entry.buff_ctx.clone(),
+                            instance_key: format!(
+                                "{}:{}:{}:{}",
+                                entry.kind.as_str(),
+                                opid,
+                                entry.instance_id,
+                                b.id
+                            ),
+                            source_obj: entry.source_obj.clone(),
+                        });
+                    }
+                }
+            }
+        }
+
+        self.push_team_target_candidates(&mut out, actor_pid, oppo_pid, |b| {
+            b.hook == "onItemUse"
+        });
+        out
+    }
+
+    pub fn read_item_attr(
+        &mut self,
+        actor_pid: i32,
+        item_id: i32,
+        target_pid: i32,
+        attr: &str,
+    ) -> AttrCalcResult {
+        let cfg = self.config_store.item(item_id);
+        let event_item = EventItemData {
+            id: item_id,
+            category: cfg.category,
+            target_pid,
+        };
+        self.read_only_depth += 1;
+        let res = self.read_item_attr_inner(actor_pid, item_id, attr, event_item);
+        self.read_only_depth -= 1;
+        res
+    }
+
+    fn apply_item_clamps(
+        &mut self,
+        clamp_cands: &[Candidate],
+        mut cur: f64,
+        event_item: &EventItemData,
+    ) -> f64 {
+        for cand in clamp_cands {
+            let mut regs = Vec::new();
+            self.run_candidate_ext(
+                cand,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(event_item.clone()),
+                false,
+                Some(&mut regs),
+            );
+            for reg in regs {
+                if reg.is_lazy {
+                    continue;
+                }
+                if let Some(cond_fn) = &reg.condition_fn {
+                    if !self
+                        .run_closure_with_source(
+                            &cand.source_obj,
+                            cond_fn,
+                            vec![Value::Num(cur)],
+                        )
+                        .is_truthy()
+                    {
+                        continue;
+                    }
+                }
+                let operand = if let Some(val_fn) = &reg.value_fn {
+                    self.run_closure_with_source(&cand.source_obj, val_fn, vec![Value::Num(cur)])
+                        .as_f64()
+                } else {
+                    reg.amount.unwrap_or(0.0)
+                };
+                cur = reg.op.apply(cur, operand);
+            }
+        }
+        cur
+    }
+
+    fn read_item_attr_inner(
+        &mut self,
+        actor_pid: i32,
+        item_id: i32,
+        attr: &str,
+        event_item: EventItemData,
+    ) -> AttrCalcResult {
+        let mut initial = 0.0f64;
+        let init_cands = self.collect_item_attr_candidates(actor_pid, item_id, attr, "init");
+        for cand in &init_cands {
+            let mut regs = Vec::new();
+            self.run_candidate_ext(
+                cand,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(event_item.clone()),
+                false,
+                Some(&mut regs),
+            );
+            for reg in regs {
+                if reg.is_lazy {
+                    continue;
+                }
+                if let Some(cond_fn) = &reg.condition_fn {
+                    if !self
+                        .run_closure_with_source(
+                            &cand.source_obj,
+                            cond_fn,
+                            vec![Value::Num(initial)],
+                        )
+                        .is_truthy()
+                    {
+                        continue;
+                    }
+                }
+                let operand = if let Some(val_fn) = &reg.value_fn {
+                    self.run_closure_with_source(
+                        &cand.source_obj,
+                        val_fn,
+                        vec![Value::Num(initial)],
+                    )
+                    .as_f64()
+                } else {
+                    reg.amount.unwrap_or(0.0)
+                };
+                initial = reg.op.apply(initial, operand);
+            }
+        }
+
+        let clamp_cands = self.collect_item_attr_candidates(actor_pid, item_id, attr, "clamp");
+        let modify_cands = self.collect_item_attr_candidates(actor_pid, item_id, attr, "modify");
+        let mut cur = self.apply_item_clamps(&clamp_cands, initial, &event_item);
+        let base = cur.floor() as i32;
+        let mut modifiers = Vec::new();
+
+        for cand in &modify_cands {
+            let mut regs = Vec::new();
+            self.run_candidate_ext(
+                cand,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(event_item.clone()),
+                false,
+                Some(&mut regs),
+            );
+            for reg in regs {
+                if reg.is_lazy {
+                    continue;
+                }
+                if let Some(cond_fn) = &reg.condition_fn {
+                    if !self
+                        .run_closure_with_source(&cand.source_obj, cond_fn, vec![Value::Num(cur)])
+                        .is_truthy()
+                    {
+                        continue;
+                    }
+                }
+                let operand = if let Some(val_fn) = &reg.value_fn {
+                    self.run_closure_with_source(&cand.source_obj, val_fn, vec![Value::Num(cur)])
+                        .as_f64()
+                } else {
+                    reg.amount.unwrap_or(0.0)
+                };
+                let before_v = cur;
+                cur = reg.op.apply(cur, operand);
+                cur = self.apply_item_clamps(&clamp_cands, cur, &event_item);
+                let source_label =
+                    make_source_label(cand.block.source_kind, &cand.block.source_name);
+                let disp = NumVal::display_operand(reg.op, operand);
+                let formatted = format_modifier_value(reg.op, Some(disp), false, true);
+                modifiers.push(AttrModifierRecord {
+                    op: reg.op.as_str().to_string(),
+                    value: Some(disp),
+                    value_min: None,
+                    value_max: None,
+                    is_lazy: false,
+                    settled: true,
+                    predicted: None,
+                    chance: None,
+                    active: true,
+                    ok: Some(true),
+                    reason: None,
+                    is_clamp: None,
+                    condition_passed: Some(true),
+                    changed: Some((cur - before_v).abs() > 1e-9),
+                    stage: None,
+                    source_kind: cand.block.source_kind.as_str().to_string(),
+                    source_id: cand.block.source_id,
+                    source_name: cand.block.source_name.clone(),
+                    source_label,
+                    description: reg.description.clone(),
+                    formatted,
+                });
+                if reg.op == AttrOp::Final {
+                    break;
+                }
+            }
+        }
+
+        let final_val = cur.floor() as i32;
+        AttrCalcResult {
+            value: final_val,
+            min_value: None,
+            max_value: None,
+            base,
+            modifiers,
+            has_pending_lazy: false,
+            pending_lazy: vec![],
+        }
+    }
+
+    pub fn execute_use_item(
+        &mut self,
+        team: i32,
+        item_id: i32,
+        target_pid: i32,
+    ) -> Result<(), String> {
+        let Some(actor_pid) = self.active_pid(team) else {
+            return Err("当前队伍没有在场精灵，无法使用道具".to_string());
+        };
+        let resolved_target = self.resolve_item_target_pid(team, item_id, target_pid);
+        let cfg = self.config_store.item(item_id);
+        let item_name = if cfg.name.is_empty() {
+            format!("道具{}", item_id)
+        } else {
+            cfg.name.clone()
+        };
+        if self
+            .read_item_attr(actor_pid, item_id, resolved_target, "enable")
+            .value
+            <= 0
+        {
+            return Err(format!("当前无法使用道具「{}」", item_name));
+        }
+        if !self.consume_bag_item(team, item_id) {
+            return Err(format!("背包中「{}」数量不足", item_name));
+        }
+
+        let side_label = if team == 1 { "左方" } else { "右方" };
+        let target_label = if cfg.category == 4 && cfg.scope == 1 {
+            "全队阵亡精灵".to_string()
+        } else {
+            self.pet(resolved_target)
+                .map(|p| p.name.clone())
+                .unwrap_or_else(|| "己方精灵".to_string())
+        };
+        self.push_log(
+            "input",
+            format!("[{}] 对 {} 使用「{}」", side_label, target_label, item_name),
+        );
+
+        let before_hp: Vec<(i32, i32)> = self
+            .pets
+            .iter()
+            .filter(|p| p.team == team)
+            .map(|p| (p.pid, p.hp))
+            .collect();
+
+        let event_item = EventItemData {
+            id: item_id,
+            category: cfg.category,
+            target_pid: resolved_target,
+        };
+        let cands = self.collect_item_use_candidates(actor_pid, item_id);
+        for cand in cands {
+            if self.is_game_ended() {
+                break;
+            }
+            if !self.is_candidate_still_valid(&cand) {
+                continue;
+            }
+            self.run_candidate_ext(
+                &cand,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(event_item.clone()),
+                false,
+                None,
+            );
+        }
+
+        self.invalidate_attr_cache();
+        self.push_state_sync(SYNC_REASON_ITEM);
+
+        if self.record_ui_timeline {
+            // If the active pet healed HP, emit a visible ExtraHp heal popup; otherwise StateSync
+            let active_heal = before_hp
+                .iter()
+                .find(|&&(pid, _)| pid == actor_pid)
+                .and_then(|&(pid, old_hp)| {
+                    self.pet(pid).and_then(|p| {
+                        let diff = p.hp - old_hp;
+                        if diff > 0 {
+                            Some((pid, p.name.clone(), p.position, diff))
+                        } else {
+                            None
+                        }
+                    })
+                });
+            let engine_logs = self.drain_timeline_logs_internal();
+            let state = self.get_view_state();
+            if let Some((pid, pet_name, position, diff)) = active_heal {
+                self.ui_timeline.push(UiTimelineEvent::ExtraHp {
+                    side: team,
+                    pid,
+                    pet_name,
+                    position,
+                    change_hp: diff,
+                    is_damage: false,
+                    label: item_name,
+                    round: self.arena.round,
+                    engine_logs,
+                    state,
+                });
+            } else {
+                self.ui_timeline.push(UiTimelineEvent::StateSync {
+                    reason: "item".to_string(),
+                    round: self.arena.round,
+                    engine_logs,
+                    state,
+                });
+            }
+        }
+        Ok(())
     }
 
     fn collect_state_change_candidates(
@@ -6163,11 +7888,19 @@ impl BattleEngine {
         };
         let mut out = Vec::new();
 
-        // 1. System effects (system:301 on apply)
+        // 1. System effects (system:301 on apply, system:810 Miracle triggers on survive/after)
         let oppo_for_sys = src_pid.or_else(|| self.opponent_pid(tgt_pid));
         for b in self.collect_system_blocks("onDamageAttr", |b| b.args.stage == stage && match_ch(b))
         {
-            out.push(self.make_system_candidate(b, Some(tgt_pid), oppo_for_sys));
+            if b.args.direction == "dealt" {
+                if let Some(spid) = src_pid {
+                    if !is_self_harm {
+                        out.push(self.make_system_candidate(b, Some(spid), Some(tgt_pid)));
+                    }
+                }
+            } else {
+                out.push(self.make_system_candidate(b, Some(tgt_pid), oppo_for_sys));
+            }
         }
 
         // 2. Active skill's `this` dealt blocks (skip for self-harm/recoil)
@@ -6844,6 +8577,79 @@ impl BattleEngine {
         has_action_event: bool,
         attr_sink: Option<&mut Vec<AttrReg>>,
     ) {
+        self.run_candidate_ext(
+            cand,
+            event_skill,
+            event_buff,
+            event_damage,
+            event_state_change,
+            event_pet_change,
+            None,
+            has_action_event,
+            attr_sink,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_candidate_ext(
+        &mut self,
+        cand: &Candidate,
+        event_skill: Option<EventSkillData>,
+        event_buff: Option<EventBuffData>,
+        event_damage: Option<EventDamageData>,
+        event_state_change: Option<EventStateChangeData>,
+        event_pet_change: Option<EventPetChangeData>,
+        event_item: Option<EventItemData>,
+        has_action_event: bool,
+        attr_sink: Option<&mut Vec<AttrReg>>,
+    ) {
+        let mut gate_value = None;
+        if let Some(guard) = cand.block.gate_guard.clone() {
+            if self.is_read_only() {
+                if let Some(rec) = self.settled_gate_for(&guard, cand) {
+                    if rec.ok != guard.expect_ok {
+                        return;
+                    }
+                    gate_value = Some(rec.value);
+                } else {
+                    return;
+                }
+            } else {
+                let rec = self.settle_gate(&guard, cand);
+                if rec.ok != guard.expect_ok {
+                    return;
+                }
+                gate_value = Some(rec.value);
+            }
+        }
+        self.run_candidate_with_gate_value(
+            cand,
+            event_skill,
+            event_buff,
+            event_damage,
+            event_state_change,
+            event_pet_change,
+            event_item,
+            has_action_event,
+            attr_sink,
+            gate_value,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn run_candidate_with_gate_value(
+        &mut self,
+        cand: &Candidate,
+        event_skill: Option<EventSkillData>,
+        event_buff: Option<EventBuffData>,
+        event_damage: Option<EventDamageData>,
+        event_state_change: Option<EventStateChangeData>,
+        event_pet_change: Option<EventPetChangeData>,
+        event_item: Option<EventItemData>,
+        has_action_event: bool,
+        attr_sink: Option<&mut Vec<AttrReg>>,
+        gate_value: Option<f64>,
+    ) {
         if cand.block.source_kind == SourceKind::Feature {
             if cand.block.hook == "onPetAttr" && cand.block.args.attr == "featureEnabled" {
                 return;
@@ -6872,8 +8678,10 @@ impl BattleEngine {
             event_damage,
             event_state_change,
             event_pet_change,
+            event_item,
             has_action_event,
             source_obj: cand.source_obj.clone(),
+            gate_value,
         });
 
         let mut frame = EvalFrame::new(block_env, attr_sink);

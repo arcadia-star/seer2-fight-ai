@@ -44,6 +44,8 @@ pub struct MonsterCfg {
     pub weight: i32,
     pub move_ids: Vec<i32>,
     pub feature_id: i32,
+    #[serde(default)]
+    pub transform_id: i32,
     pub emblem_id: i32,
     #[serde(default)]
     pub emblem2_id: i32,
@@ -151,6 +153,14 @@ pub struct CharacterCfg {
 pub struct ItemCfg {
     pub id: i32,
     pub name: String,
+    #[serde(default)]
+    pub category: i32,
+    #[serde(default)]
+    pub value: i32,
+    #[serde(default)]
+    pub scope: i32,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tips: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -310,6 +320,12 @@ pub struct RawStaticItem {
     pub id: i32,
     #[serde(default)]
     pub name: String,
+    #[serde(default)]
+    pub category: i32,
+    #[serde(default)]
+    pub value: i32,
+    #[serde(default)]
+    pub scope: i32,
 }
 
 fn default_one() -> i32 {
@@ -354,7 +370,11 @@ pub struct RawDemoData {
     #[serde(default)]
     pub feature_effects: Vec<RawEffectDef>,
     #[serde(default)]
+    pub transform_effects: Vec<RawEffectDef>,
+    #[serde(default)]
     pub weather_effects: Vec<RawEffectDef>,
+    #[serde(default)]
+    pub item_effects: Vec<RawEffectDef>,
     #[serde(default)]
     pub skills: Vec<RawEntityObj>,
     #[serde(default)]
@@ -364,9 +384,182 @@ pub struct RawDemoData {
     #[serde(default)]
     pub features: Vec<RawEntityObj>,
     #[serde(default)]
+    pub transforms: Vec<RawEntityObj>,
+    #[serde(default)]
+    pub items: Vec<RawEntityObj>,
+    #[serde(default)]
     pub weathers: Vec<RawEntityObj>,
     #[serde(default)]
     pub system_effects: Vec<RawEntityObj>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawJsonlEffectRow {
+    collection: String,
+    #[serde(flatten)]
+    def: RawEffectDef,
+}
+
+fn read_jsonl_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Vec<T>, String> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
+    let mut out = Vec::new();
+    for (idx, line) in text.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let item: T = serde_json::from_str(trimmed)
+            .map_err(|e| format!("Failed to parse {} line {}: {}", path.display(), idx + 1, e))?;
+        out.push(item);
+    }
+    Ok(out)
+}
+
+impl RawDemoData {
+    pub fn load_from_workspace_dir(ws_dir: &Path) -> Result<Self, String> {
+        let meta_path = ws_dir.join("meta.json");
+        let meta_text = std::fs::read_to_string(&meta_path)
+            .map_err(|e| format!("Failed to read {}: {}", meta_path.display(), e))?;
+        let mut demo: RawDemoData = serde_json::from_str(&meta_text)
+            .map_err(|e| format!("Failed to parse {}: {}", meta_path.display(), e))?;
+        for row in read_jsonl_file::<RawJsonlEffectRow>(&ws_dir.join("effects.jsonl"))? {
+            match row.collection.as_str() {
+                "skillEffects" => demo.skill_effects.push(row.def),
+                "buffEffects" => demo.buff_effects.push(row.def),
+                "emblemEffects" => demo.emblem_effects.push(row.def),
+                "featureEffects" => demo.feature_effects.push(row.def),
+                "transformEffects" => demo.transform_effects.push(row.def),
+                "weatherEffects" => demo.weather_effects.push(row.def),
+                "itemEffects" => demo.item_effects.push(row.def),
+                _ => {}
+            }
+        }
+        demo.skills = read_jsonl_file(&ws_dir.join("skills.jsonl"))?;
+        demo.buffs = read_jsonl_file(&ws_dir.join("buffs.jsonl"))?;
+        demo.emblems = read_jsonl_file(&ws_dir.join("emblems.jsonl"))?;
+        demo.features = read_jsonl_file(&ws_dir.join("features.jsonl"))?;
+        demo.transforms = read_jsonl_file(&ws_dir.join("transforms.jsonl"))?;
+        demo.items = read_jsonl_file(&ws_dir.join("items.jsonl"))?;
+        demo.monsters = read_jsonl_file(&ws_dir.join("monsters.jsonl"))?;
+        Ok(demo)
+    }
+
+    pub fn load_from_data_dir(data_dir: &Path) -> Result<Self, String> {
+        let ws_dir = data_dir.join("workspace");
+        if ws_dir.join("meta.json").exists() {
+            return Self::load_from_workspace_dir(&ws_dir);
+        }
+        let legacy = data_dir.join("demo.json");
+        let text = std::fs::read_to_string(&legacy)
+            .map_err(|e| format!("Failed to read {}: {}", legacy.display(), e))?;
+        serde_json::from_str(&text)
+            .map_err(|e| format!("Failed to parse {}: {}", legacy.display(), e))
+    }
+}
+
+impl RawStaticConfig {
+    pub fn load_from_static_dir(sc_dir: &Path) -> Result<Self, String> {
+        let meta_path = sc_dir.join("meta.json");
+        let meta_text = std::fs::read_to_string(&meta_path)
+            .map_err(|e| format!("Failed to read {}: {}", meta_path.display(), e))?;
+        let mut sc: RawStaticConfig = serde_json::from_str(&meta_text)
+            .map_err(|e| format!("Failed to parse {}: {}", meta_path.display(), e))?;
+        sc.monsters = read_jsonl_file(&sc_dir.join("monsters.jsonl"))?;
+        sc.skills = read_jsonl_file(&sc_dir.join("skills.jsonl"))?;
+        sc.buffs = read_jsonl_file(&sc_dir.join("buffs.jsonl"))?;
+        Ok(sc)
+    }
+
+    pub fn load_from_data_dir(data_dir: &Path) -> Result<Self, String> {
+        let sc_dir = data_dir.join("static-config");
+        if sc_dir.join("meta.json").exists() {
+            return Self::load_from_static_dir(&sc_dir);
+        }
+        let legacy = data_dir.join("static-config.json");
+        let text = std::fs::read_to_string(&legacy)
+            .map_err(|e| format!("Failed to read {}: {}", legacy.display(), e))?;
+        serde_json::from_str(&text)
+            .map_err(|e| format!("Failed to parse {}: {}", legacy.display(), e))
+    }
+}
+
+pub fn load_demo_value_from_data_dir(data_dir: &Path) -> Result<serde_json::Value, String> {
+    let ws_dir = data_dir.join("workspace");
+    if !ws_dir.join("meta.json").exists() {
+        let legacy = data_dir.join("demo.json");
+        let text = std::fs::read_to_string(&legacy)
+            .map_err(|e| format!("Failed to read {}: {}", legacy.display(), e))?;
+        return serde_json::from_str(&text)
+            .map_err(|e| format!("Failed to parse {}: {}", legacy.display(), e));
+    }
+    let meta_text = std::fs::read_to_string(ws_dir.join("meta.json"))
+        .map_err(|e| format!("Failed to read workspace/meta.json: {}", e))?;
+    let mut obj: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&meta_text)
+        .map_err(|e| format!("Failed to parse workspace/meta.json: {}", e))?;
+    let mut eff_cols: HashMap<String, Vec<serde_json::Value>> = HashMap::new();
+    for col in [
+        "skillEffects",
+        "buffEffects",
+        "emblemEffects",
+        "featureEffects",
+        "transformEffects",
+        "weatherEffects",
+        "itemEffects",
+    ] {
+        eff_cols.insert(col.to_string(), Vec::new());
+    }
+    for mut row in read_jsonl_file::<serde_json::Map<String, serde_json::Value>>(&ws_dir.join("effects.jsonl"))? {
+        if let Some(serde_json::Value::String(col)) = row.remove("collection") {
+            if let Some(vec) = eff_cols.get_mut(&col) {
+                vec.push(serde_json::Value::Object(row));
+            }
+        }
+    }
+    for (col, vec) in eff_cols {
+        obj.insert(col, serde_json::Value::Array(vec));
+    }
+    for (field, file) in [
+        ("skills", "skills.jsonl"),
+        ("buffs", "buffs.jsonl"),
+        ("emblems", "emblems.jsonl"),
+        ("features", "features.jsonl"),
+        ("transforms", "transforms.jsonl"),
+        ("items", "items.jsonl"),
+        ("monsters", "monsters.jsonl"),
+    ] {
+        let rows = read_jsonl_file::<serde_json::Value>(&ws_dir.join(file))?;
+        obj.insert(field.to_string(), serde_json::Value::Array(rows));
+    }
+    Ok(serde_json::Value::Object(obj))
+}
+
+pub fn load_static_value_from_data_dir(data_dir: &Path) -> Result<serde_json::Value, String> {
+    let sc_dir = data_dir.join("static-config");
+    if !sc_dir.join("meta.json").exists() {
+        let legacy = data_dir.join("static-config.json");
+        let text = std::fs::read_to_string(&legacy)
+            .map_err(|e| format!("Failed to read {}: {}", legacy.display(), e))?;
+        return serde_json::from_str(&text)
+            .map_err(|e| format!("Failed to parse {}: {}", legacy.display(), e));
+    }
+    let meta_text = std::fs::read_to_string(sc_dir.join("meta.json"))
+        .map_err(|e| format!("Failed to read static-config/meta.json: {}", e))?;
+    let mut obj: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&meta_text)
+        .map_err(|e| format!("Failed to parse static-config/meta.json: {}", e))?;
+    for (field, file) in [
+        ("monsters", "monsters.jsonl"),
+        ("skills", "skills.jsonl"),
+        ("buffs", "buffs.jsonl"),
+    ] {
+        let rows = read_jsonl_file::<serde_json::Value>(&sc_dir.join(file))?;
+        obj.insert(field.to_string(), serde_json::Value::Array(rows));
+    }
+    Ok(serde_json::Value::Object(obj))
 }
 
 #[derive(Debug, Deserialize)]
@@ -381,6 +574,8 @@ pub struct RawDemoMonster {
     pub move_ids: Vec<i32>,
     #[serde(default)]
     pub feature_id: i32,
+    #[serde(default)]
+    pub transform_id: i32,
     #[serde(default)]
     pub emblem_id: i32,
     #[serde(default)]
@@ -409,10 +604,25 @@ pub struct RawParamDef {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RawGateDef {
+    #[serde(default)]
+    pub lazy: String,
+    #[serde(default)]
+    pub preview: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RawEffectDef {
     pub key: String,
     #[serde(default)]
     pub name: String,
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub timing: Option<String>,
+    #[serde(default)]
+    pub gate: Option<RawGateDef>,
     #[serde(default)]
     pub params: Vec<RawParamDef>,
     #[serde(default)]
@@ -456,6 +666,10 @@ pub struct RawEffectRef {
     #[serde(default)]
     pub args: Option<HashMap<String, serde_json::Value>>,
     #[serde(default)]
+    pub then: Vec<RawEffectRef>,
+    #[serde(default, rename = "else")]
+    pub else_branch: Vec<RawEffectRef>,
+    #[serde(default)]
     pub hook: Option<String>,
     #[serde(default)]
     pub hook_code: Option<String>,
@@ -487,6 +701,7 @@ pub struct DslConfigStore {
     pub items_by_id: HashMap<i32, ItemCfg>,
     pub emblems_by_id: HashMap<i32, MetaCfg>,
     pub features_by_id: HashMap<i32, MetaCfg>,
+    pub transforms_by_id: HashMap<i32, MetaCfg>,
     pub weathers_by_id: HashMap<i32, MetaCfg>,
     pub systems_by_id: HashMap<i32, MetaCfg>,
     pub type_rates: HashMap<(i32, i32), i32>,
@@ -498,6 +713,7 @@ pub struct DslConfigStore {
     pub items: Vec<ItemCfg>,
     pub emblems: Vec<MetaCfg>,
     pub features: Vec<MetaCfg>,
+    pub transforms: Vec<MetaCfg>,
     pub weathers: Vec<MetaCfg>,
     pub type_rates_list: Vec<RawTypeRate>,
 }
@@ -551,6 +767,7 @@ impl DslConfigStore {
                     weight: m.weight,
                     move_ids,
                     feature_id: dm.map(|d| d.feature_id).unwrap_or(0),
+                    transform_id: dm.map(|d| d.transform_id).unwrap_or(0),
                     emblem_id: dm.map(|d| d.emblem_id).unwrap_or(0),
                     emblem2_id: dm.map(|d| d.emblem2_id).unwrap_or(0),
                     feature_tips: dm.map(|d| d.features.clone()).unwrap_or_default(),
@@ -709,19 +926,44 @@ impl DslConfigStore {
             );
         }
 
+        let mut demo_item_by_id: HashMap<i32, &RawEntityObj> = HashMap::new();
+        for di in &demo.items {
+            demo_item_by_id.insert(parse_entity_id(&di.key), di);
+        }
         let mut items_by_id = HashMap::new();
         for it in &sc.items {
+            let di = demo_item_by_id.get(&it.id).copied();
             items_by_id.insert(
                 it.id,
                 ItemCfg {
                     id: it.id,
-                    name: if it.name.is_empty() {
-                        format!("道具{}", it.id)
-                    } else {
+                    name: if !it.name.is_empty() {
                         it.name.clone()
+                    } else if let Some(d) = di.filter(|d| !d.name.is_empty()) {
+                        d.name.clone()
+                    } else {
+                        format!("道具{}", it.id)
                     },
+                    category: it.category,
+                    value: it.value,
+                    scope: it.scope,
+                    tips: di.map(|d| d.tips.clone()).unwrap_or_default(),
                 },
             );
+        }
+        for (id, di) in &demo_item_by_id {
+            items_by_id.entry(*id).or_insert_with(|| ItemCfg {
+                id: *id,
+                name: if di.name.is_empty() {
+                    format!("道具{}", id)
+                } else {
+                    di.name.clone()
+                },
+                category: 0,
+                value: 0,
+                scope: 0,
+                tips: di.tips.clone(),
+            });
         }
 
         let emblems_by_id: HashMap<i32, MetaCfg> = demo
@@ -762,6 +1004,27 @@ impl DslConfigStore {
                         },
                         flavor: f.flavor.clone(),
                         tips: f.tips.clone(),
+                    },
+                )
+            })
+            .collect();
+        let transforms_by_id: HashMap<i32, MetaCfg> = demo
+            .transforms
+            .iter()
+            .map(|t| {
+                let id = parse_entity_id(&t.key);
+                (
+                    id,
+                    MetaCfg {
+                        id,
+                        key: t.key.clone(),
+                        name: if t.name.is_empty() {
+                            format!("变身{}", id)
+                        } else {
+                            t.name.clone()
+                        },
+                        flavor: t.flavor.clone(),
+                        tips: t.tips.clone(),
                     },
                 )
             })
@@ -828,6 +1091,8 @@ impl DslConfigStore {
         emblems.sort_by_key(|x| x.id);
         let mut features: Vec<_> = features_by_id.values().cloned().collect();
         features.sort_by_key(|x| x.id);
+        let mut transforms: Vec<_> = transforms_by_id.values().cloned().collect();
+        transforms.sort_by_key(|x| x.id);
         let mut weathers: Vec<_> = weathers_by_id.values().cloned().collect();
         weathers.sort_by_key(|x| x.id);
 
@@ -839,6 +1104,7 @@ impl DslConfigStore {
             items_by_id,
             emblems_by_id,
             features_by_id,
+            transforms_by_id,
             weathers_by_id,
             systems_by_id,
             type_rates,
@@ -849,6 +1115,7 @@ impl DslConfigStore {
             items,
             emblems,
             features,
+            transforms,
             weathers,
             type_rates_list: sc.type_rates.clone(),
         }
@@ -863,15 +1130,40 @@ impl DslConfigStore {
         Ok((demo, store))
     }
 
+    pub fn load_dir(data_dir: &Path) -> Result<(RawDemoData, Self), String> {
+        let demo = RawDemoData::load_from_data_dir(data_dir)?;
+        let sc = RawStaticConfig::load_from_data_dir(data_dir)?;
+        let store = Self::from_raw(&demo, &sc);
+        Ok((demo, store))
+    }
+
     pub fn load_files(demo_path: &Path, static_path: &Path) -> Result<(RawDemoData, Self), String> {
-        let demo_text = std::fs::read_to_string(demo_path)
-            .map_err(|e| format!("Failed to read {}: {}", demo_path.display(), e))?;
-        let static_text = std::fs::read_to_string(static_path)
-            .map_err(|e| format!("Failed to read {}: {}", static_path.display(), e))?;
-        let demo: RawDemoData = serde_json::from_str(&demo_text)
-            .map_err(|e| format!("Failed to parse {}: {}", demo_path.display(), e))?;
-        let sc: RawStaticConfig = serde_json::from_str(&static_text)
-            .map_err(|e| format!("Failed to parse {}: {}", static_path.display(), e))?;
+        let demo = if demo_path.is_dir() {
+            RawDemoData::load_from_workspace_dir(demo_path)?
+        } else if demo_path.exists() {
+            let demo_text = std::fs::read_to_string(demo_path)
+                .map_err(|e| format!("Failed to read {}: {}", demo_path.display(), e))?;
+            serde_json::from_str(&demo_text)
+                .map_err(|e| format!("Failed to parse {}: {}", demo_path.display(), e))?
+        } else if let Some(parent) = demo_path.parent() {
+            RawDemoData::load_from_data_dir(parent)?
+        } else {
+            return Err(format!("Failed to find workspace data at {}", demo_path.display()));
+        };
+
+        let sc = if static_path.is_dir() {
+            RawStaticConfig::load_from_static_dir(static_path)?
+        } else if static_path.exists() {
+            let static_text = std::fs::read_to_string(static_path)
+                .map_err(|e| format!("Failed to read {}: {}", static_path.display(), e))?;
+            serde_json::from_str(&static_text)
+                .map_err(|e| format!("Failed to parse {}: {}", static_path.display(), e))?
+        } else if let Some(parent) = static_path.parent() {
+            RawStaticConfig::load_from_data_dir(parent)?
+        } else {
+            return Err(format!("Failed to find static-config data at {}", static_path.display()));
+        };
+
         let store = Self::from_raw(&demo, &sc);
         Ok((demo, store))
     }
@@ -943,6 +1235,7 @@ impl DslConfigStore {
             weight: 50,
             move_ids: vec![],
             feature_id: 0,
+            transform_id: 0,
             emblem_id: 0,
             emblem2_id: 0,
             feature_tips: String::new(),
@@ -1034,6 +1327,10 @@ impl DslConfigStore {
         ItemCfg {
             id,
             name: String::new(),
+            category: 0,
+            value: 0,
+            scope: 0,
+            tips: String::new(),
         }
     }
 
@@ -1073,6 +1370,11 @@ impl DslConfigStore {
                 .get(&id)
                 .map(|x| x.name.clone())
                 .unwrap_or_else(|| format!("特性{}", id)),
+            SourceKind::Transform => self
+                .transforms_by_id
+                .get(&id)
+                .map(|x| x.name.clone())
+                .unwrap_or_else(|| format!("变身{}", id)),
             SourceKind::Item => self
                 .items_by_id
                 .get(&id)
@@ -1099,6 +1401,7 @@ pub enum SourceKind {
     Buff,
     Emblem,
     Feature,
+    Transform,
     Item,
     Weather,
     System,
@@ -1111,6 +1414,7 @@ impl SourceKind {
             SourceKind::Buff => "buff",
             SourceKind::Emblem => "emblem",
             SourceKind::Feature => "feature",
+            SourceKind::Transform => "transform",
             SourceKind::Item => "item",
             SourceKind::Weather => "weather",
             SourceKind::System => "system",
@@ -1123,6 +1427,7 @@ impl SourceKind {
             SourceKind::Buff => "印记",
             SourceKind::Emblem => "纹章",
             SourceKind::Feature => "特性",
+            SourceKind::Transform => "变身",
             SourceKind::Item => "道具",
             SourceKind::Weather => "天气",
             SourceKind::System => "系统",

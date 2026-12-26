@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -5,7 +6,7 @@ import { JSDOM } from 'jsdom';
 import { createWorkspace, renderInstance, validateBlock, validateEffect, validateInstance, workspaceKeyIssues } from '../client/src/model.js';
 import { installPetVariables, installExtendedFunctions, installSkillAttr, lowerBuffMethodCalls } from './battle-context.mjs';
 
-const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const data = loadWorkspaceFromArg(process.argv[2] || new URL('../client/data/demo.json', import.meta.url));
 const ws = createWorkspace(data);
 assert.deepEqual(workspaceKeyIssues(ws), []);
 for (const effect of ws.skillEffects) assert.deepEqual(validateEffect(ws, effect), [], effect.key);

@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
@@ -5,7 +6,7 @@ import { allEffects, createWorkspace, createBlock, renderObject, validateBlock, 
 import { getCompletions, diagnosticsFor } from '../client/src/completion.js';
 import { PET_FIELDS, PET_INIT_FIELDS, PET_STATE_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, VARIABLES_TS, variablesForContext } from '../client/src/battle-variables.js';
 import { CONFIG_TS, SKILL_CONFIG_FIELDS, BUFF_CONFIG_FIELDS } from '../client/src/config-types.js';
-import { CHANGE_STATE_METHOD, PET_BUFF_MUTATIONS } from '../client/src/battle-types.js';
+import { CHANGE_STATE_METHOD, PET_BUFF_MUTATIONS, TRANSFORM_METHOD } from '../client/src/battle-types.js';
 import { codeCalls } from '../client/src/code-syntax.js';
 import { variableContext } from '../client/src/code-variables.js';
 import { highlightedTs } from '../client/src/ui/ts-highlight.js';
@@ -15,11 +16,11 @@ import { lowerBuffMethodCalls } from '../client/src/buff-arguments.js';
 import { migrateBuffCode } from '../client/src/buff-migration.js';
 import { buffView, installPetBuffMethods } from './battle-context.mjs';
 
-const demo = fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8');
+const demo = JSON.stringify(loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url)));
 const data = JSON.parse(demo), ws = createWorkspace(data);
 const complete = code => getCompletions(ws, { hookCode: 'onSkillDefault', code, cursor: code.length }).items;
 const labels = code => complete(code).map(item => item.label);
-const petFields = [...PET_FIELDS, ...PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD].map(field => field.key).concat('skill', 'buff', 'hasBuff', 'item', 'hasEmblem');
+const petFields = [...PET_FIELDS, ...PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, TRANSFORM_METHOD].map(field => field.key).concat('skill', 'buff', 'hasBuff', 'item', 'bagItemCount', 'hasEmblem');
 const check = code => validateBlock(ws, null, createBlock({ hook: 'onSkillDefault', args: { target: 'this', when: 'hit' }, code }));
 for (const removed of ['clearPetState', 'copyPetState', 'transferPetState', 'modifyPetBuffExt']) {
   assert.ok(!allFunctions(ws).some(fn => fn.code === removed), removed + ' 不再作为可用函数');
@@ -55,17 +56,19 @@ assert.deepEqual(PET_FIELDS.filter(field => field.operators).map(field => field.
 const monsterIdIndex = PET_FIELDS.findIndex(field => field.key === 'monsterId');
 assert.deepEqual(PET_FIELDS.slice(monsterIdIndex + 1, monsterIdIndex + 14).map(field => field.key), ['selectedSkillId', 'selectedTargetPid', 'init', 'entry', 'skills', 'buffs', 'items', 'emblems', 'vars', 'alive', 'hp', 'mhp', 'anger']);
 const petSchema=VARIABLES_TS.match(/export interface Pet \{([\s\S]*?)\n\}/)[1];
-assert.match(petSchema, /readonly monsterId: i32;[^\n]*\n    readonly selectedSkillId: i32;[^\n]*\n    readonly selectedTargetPid: i32;[^\n]*\n    readonly init: PetInit;[^\n]*\n    readonly entry: PetEntry;[^\n]*\n    readonly skills: Skill\[\];[^\n]*\n    readonly skill\(skillId: i32\): Skill;[^\n]*\n    readonly buffs: Buff\[\];[^\n]*\n(?:    \/\/[^\n]*\n)*    readonly buff\(buffId: i32\): Buff;[^\n]*\n    readonly hasBuff\(buffId: i32\): boolean;[^\n]*\n    readonly items: Item\[\];[^\n]*\n    readonly item\(itemId: i32\): Item;[^\n]*\n    readonly emblems: i32\[\];[^\n]*\n    readonly hasEmblem\(emblemId: i32\): boolean;[^\n]*\n\n    readonly vars: PetVars;[^\n]*\n\n    #\[op\(set\)\]\n    alive: i32;/);
-assert.deepEqual(petSchema.split('\n').filter(line => /^    (?:readonly (?:skill|buff|hasBuff|item|hasEmblem)|attachBuff|consumeBuff|removeBuff|changeState)\(/.test(line)), [
+assert.match(petSchema, /readonly monsterId: i32;[^\n]*\n    readonly selectedSkillId: i32;[^\n]*\n    readonly selectedTargetPid: i32;[^\n]*\n    readonly init: PetInit;[^\n]*\n    readonly entry: PetEntry;[^\n]*\n    readonly skills: Skill\[\];[^\n]*\n    readonly skill\(skillId: i32\): Skill;[^\n]*\n    readonly buffs: Buff\[\];[^\n]*\n(?:    \/\/[^\n]*\n)*    readonly buff\(buffId: i32\): Buff;[^\n]*\n    readonly hasBuff\(buffId: i32\): boolean;[^\n]*\n    readonly items: Item\[\];[^\n]*\n    readonly item\(itemId: i32\): Item;[^\n]*\n    readonly bagItemCount\(itemId: i32\): i32;[^\n]*\n    readonly emblems: i32\[\];[^\n]*\n    readonly hasEmblem\(emblemId: i32\): boolean;[^\n]*\n\n    readonly vars: PetVars;[^\n]*\n\n    #\[op\(set\)\]\n    alive: i32;/);
+assert.deepEqual(petSchema.split('\n').filter(line => /^    (?:readonly (?:skill|buff|hasBuff|item|bagItemCount|hasEmblem)|attachBuff|consumeBuff|removeBuff|changeState|transform)\(/.test(line)), [
   '    readonly skill(skillId: i32): Skill; // 查询技能',
   '    readonly buff(buffId: i32): Buff; // 查询印记',
   '    readonly hasBuff(buffId: i32): boolean; // 是否持有指定印记',
   '    readonly item(itemId: i32): Item; // 查询道具',
+  '    readonly bagItemCount(itemId: i32): i32; // 查询所属队伍战斗背包中指定道具的剩余数量',
   '    readonly hasEmblem(emblemId: i32): boolean; // 是否佩戴指定纹章',
-  '    attachBuff(buffId: i32, *, round?: i32, count?: i32, point?: i32, value?: i32, roundOp?: BuffMergeOp, countOp?: BuffMergeOp, pointOp?: BuffMergeOp, valueOp?: BuffMergeOp, sideEffect: i32 = 0): void; // 施加印记',
+  '    attachBuff(buffId: i32, *, round?: i32, count?: i32, point?: i32, value?: i32, roundOp?: BuffMergeOp, countOp?: BuffMergeOp, pointOp?: BuffMergeOp, valueOp?: BuffMergeOp, sideEffect: i32 = 0): i32; // 施加印记（count/point 叠加时返回实际增量，其余成功返回 1，被拦截返回 0）',
   '    consumeBuff(buffId: i32, *, count?: i32, point?: i32): i32; // 消耗印记个数/层数或点数，返回实际消耗量',
   '    removeBuff(buffId: i32): void; // 移除印记',
   '    changeState(attr: StateAttr, op: StateOp, amount: i32, *, sideEffect: i32 = 0, transferred: i32 = 0): i32; // 修改精灵状态（走完整 onStateChange 管线，支持传 sideEffect / transferred），返回实际变化量 after - before',
+  '    transform(monsterId: i32, *, keepSkills: i32 = 0, keepFeature: i32 = 0, keepEmblems: i32 = 1, keepHpMode: i32 = 0, keepStages: i32 = 1, keepBuffs: i32 = 1, keepTransform: i32 = 1): void; // 战斗内变身/切换形态（更新形态 ID、属性、种族值、技能与特性，并触发 onPetChange(in, transform)）',
 ]);
 assert.doesNotMatch(petSchema, /clearBuff\(/);
 assert.match(VARIABLES_TS, /export type StateAttr = 'hp' \| 'anger' \| 'mhp' \| 'alive' \| 'atk' \| 'def' \| 'spk' \| 'spf' \| 'spd' \| 'hit' \| 'eva';/);
@@ -443,7 +446,7 @@ assert.match(BUILTIN_FUNCTIONS_TS, /declare function abs\(value: i32\): i32;/);
 assert.equal(variableContext('abs(self.anger - oppo.anger)').expressionType('abs(self.anger - oppo.anger)'), 'number');
 for (const hook of ws.hooks) for (const fn of BUILTIN_FUNCTIONS) {
   const code = `${fn.key}(${fn.params.map(param => param.type === 'enum' ? param.options[0] : '1').join(',')})`;
-  const writesInAttr = ['onPetAttr', 'onSkillAttr', 'onDamageAttr', 'onStateChange'].includes(hook.code) && /^rand/.test(fn.key);
+  const writesInAttr = ['onPetAttr', 'onSkillAttr', 'onItemAttr', 'onDamageAttr', 'onStateChange'].includes(hook.code) && /^rand/.test(fn.key);
   assert.deepEqual(validateBlock(ws, null, createBlock({ hook: hook.code, code }))
     .filter(item => item.scope === 'code').map(item => item.severity), writesInAttr ? ['error'] : [], `${fn.key} 可用于 ${hook.code}`);
   const completion = getCompletions(ws, { hookCode: hook.code, code: fn.key, cursor: fn.key.length })

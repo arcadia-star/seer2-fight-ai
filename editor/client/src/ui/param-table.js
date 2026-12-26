@@ -49,8 +49,8 @@ export function paramTable(params, apply, opts = {}) {
     const values = getOptions(p).filter((o) => o && o.key);
     if (p.type === 'default') return [h('span', { class: 'faint', text: '非负整数' })];
     if (p.type === 'weather') return [h('span', { class: 'faint', text: '自动从当前天气列表中选择' })];
-    if (p.type === 'petGender' || p.type === 'petType') {
-      const source = p.type === 'petGender' ? '精灵性别常量表' : '精灵属性常量表';
+    if (p.type === 'petGender' || p.type === 'petType' || p.type === 'petCharacter') {
+      const source = { petGender: '精灵性别常量表', petType: '精灵属性常量表', petCharacter: '精灵性格常量表' }[p.type];
       return [h('span', { class: 'faint', text: `${source}（${values.length} 项）` })];
     }
     if (['skill', 'buff', 'emblem', 'item', 'system'].includes(p.type)) {
@@ -141,7 +141,7 @@ export function paramTable(params, apply, opts = {}) {
         else if (liveParam?.type === 'item') countLine.textContent = `自动读取当前工作区的 ${n} 个道具`;
         else if (liveParam?.type === 'system') countLine.textContent = `自动读取当前工作区的 ${n} 个系统效果`;
         else if (liveParam?.type === 'weather') countLine.textContent = `自动读取当前工作区的 ${n} 个天气`;
-        else if (liveParam?.type === 'petGender' || liveParam?.type === 'petType') countLine.textContent = `自动读取${liveParam.type === 'petGender' ? '精灵性别' : '精灵属性'}常量表的 ${n} 个值`;
+        else if (liveParam?.type === 'petGender' || liveParam?.type === 'petType' || liveParam?.type === 'petCharacter') countLine.textContent = `自动读取${{ petGender: '精灵性别', petType: '精灵属性', petCharacter: '精灵性格' }[liveParam.type]}常量表的 ${n} 个值`;
         else if (n) countLine.textContent = `共 ${n} 个自定义枚举值`;
         else countLine.textContent = liveParam?.type === 'enum' ? '还没有自定义枚举值' : '默认类型：实例里自由填写';
       };
@@ -272,7 +272,7 @@ export function paramTable(params, apply, opts = {}) {
               text: '只属于这个参数。实例里会显示为下拉选择。',
             }),
             table,
-          ]) : p.type === 'petGender' || p.type === 'petType' ? h('div', { class: 'faint' }, [
+          ]) : p.type === 'petGender' || p.type === 'petType' || p.type === 'petCharacter' ? h('div', { class: 'faint' }, [
             h('span', { text: '枚举值来自对应常量表：' + getOptions(p).map(optionLabel).join('、') }),
           ]) : p.type === 'weather' ? h('div', { class: 'faint' }, [
             h('span', { text: '枚举值自动来自当前工作区的天气列表。' }),

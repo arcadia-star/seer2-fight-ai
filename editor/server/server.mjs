@@ -8,8 +8,10 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getCachedDataPayload, sendCompressedBuffer } from '../shared/data-loader.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../client');
+const DATA_DIR = path.join(ROOT, 'data');
 const BATTLE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../battle-engine');
 const FIGHT_UI_PUBLIC = process.env.FIGHT_UI_PUBLIC
   ? path.resolve(process.env.FIGHT_UI_PUBLIC)
@@ -23,6 +25,7 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.jsonl': 'application/x-ndjson; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -191,6 +194,16 @@ const server = http.createServer(async (req, res) => {
       proxySeer2Resource(res, sub);
       return;
     }
+    if (rel === '/data/demo.json') {
+      const payload = getCachedDataPayload(DATA_DIR, 'workspace');
+      sendCompressedBuffer(req, res, 'application/json; charset=utf-8', payload.jsonBuf, 'no-store', payload.gzipBuf);
+      return;
+    }
+    if (rel === '/data/static-config.json') {
+      const payload = getCachedDataPayload(DATA_DIR, 'static-config');
+      sendCompressedBuffer(req, res, 'application/json; charset=utf-8', payload.jsonBuf, 'no-store', payload.gzipBuf);
+      return;
+    }
     if (rel.startsWith('/battle/')) {
       const sub = rel === '/battle/' ? '/client/index.html' : rel.slice('/battle'.length);
       const battlePath = path.resolve(BATTLE_ROOT, '.' + sub);
@@ -200,11 +213,8 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const buf = await readFile(battlePath);
-      res.writeHead(200, {
-        'Content-Type': MIME[path.extname(battlePath).toLowerCase()] || 'application/octet-stream',
-        'Cache-Control': 'no-store',
-      });
-      res.end(buf);
+      const ext = path.extname(battlePath).toLowerCase();
+      sendCompressedBuffer(req, res, MIME[ext] || 'application/octet-stream', buf, 'no-store');
       return;
     }
     if (rel.endsWith('/')) rel += 'index.html';
@@ -215,11 +225,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const buf = await readFile(filePath);
-    res.writeHead(200, {
-      'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': 'no-store',
-    });
-    res.end(buf);
+    const ext = path.extname(filePath).toLowerCase();
+    sendCompressedBuffer(req, res, MIME[ext] || 'application/octet-stream', buf, 'no-store');
   } catch (err) {
     if (err && (err.code === 'ENOENT' || err.code === 'EISDIR')) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

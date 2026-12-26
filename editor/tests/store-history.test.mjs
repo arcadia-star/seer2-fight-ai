@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -8,7 +9,7 @@ globalThis.localStorage = {
   removeItem: (key) => values.delete(key),
 };
 
-const demoJson = await readFile(new URL('../client/data/demo.json', import.meta.url), 'utf8');
+const demoJson = JSON.stringify(loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url)));
 globalThis.fetch = async () => ({ ok: true, text: async () => demoJson });
 const { default: store } = await import('../client/src/store.js');
 

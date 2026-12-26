@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
@@ -44,7 +45,7 @@ assert.ok(!/EffectLife|globalLife|roundLife|turnLife/.test(VARIABLES_TS));
 assert.match(renderObject(ws, object), /buff\.vars\.rounds \+= 1;/);
 
 // SkillVars validation & completion
-const demoData = JSON.parse(fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const demoData = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const skillWs = createWorkspace({
   hooks: demoData.hooks,
   functions: demoData.functions,

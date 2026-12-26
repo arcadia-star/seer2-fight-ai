@@ -33,12 +33,12 @@ const STAT_ROWS = [
   { key: 'spd', label: '速度' },
 ];
 const EV_PRESETS = [
-  { id: 'atk_spd', label: '物攻高速 · 开朗', character: 23, ev: { hp: 0, atk: 255, def: 0, spk: 0, spf: 0, spd: 255 } },
-  { id: 'atk_hp', label: '物攻强攻 · 固执', character: 3, ev: { hp: 255, atk: 255, def: 0, spk: 0, spf: 0, spd: 0 } },
-  { id: 'spk_spd', label: '特攻高速 · 胆小', character: 21, ev: { hp: 0, atk: 0, def: 0, spk: 255, spf: 0, spd: 255 } },
-  { id: 'spk_hp', label: '特攻强攻 · 保守', character: 11, ev: { hp: 255, atk: 0, def: 0, spk: 255, spf: 0, spd: 0 } },
-  { id: 'def_tank', label: '物防耐久 · 大胆', character: 6, ev: { hp: 255, atk: 0, def: 255, spk: 0, spf: 0, spd: 0 } },
-  { id: 'spf_tank', label: '特防耐久 · 沉着', character: 16, ev: { hp: 255, atk: 0, def: 0, spk: 0, spf: 255, spd: 0 } },
+  { id: 'atk_spd', label: '物攻高速 · 开朗', character: 19, ev: { hp: 0, atk: 255, def: 0, spk: 0, spf: 0, spd: 255 } },
+  { id: 'atk_hp', label: '物攻强攻 · 固执', character: 2, ev: { hp: 255, atk: 255, def: 0, spk: 0, spf: 0, spd: 0 } },
+  { id: 'spk_spd', label: '特攻高速 · 胆小', character: 17, ev: { hp: 0, atk: 0, def: 0, spk: 255, spf: 0, spd: 255 } },
+  { id: 'spk_hp', label: '特攻强攻 · 保守', character: 9, ev: { hp: 255, atk: 0, def: 0, spk: 255, spf: 0, spd: 0 } },
+  { id: 'def_tank', label: '物防耐久 · 大胆', character: 5, ev: { hp: 255, atk: 0, def: 255, spk: 0, spf: 0, spd: 0 } },
+  { id: 'spf_tank', label: '特防耐久 · 沉着', character: 13, ev: { hp: 255, atk: 0, def: 0, spk: 0, spf: 255, spd: 0 } },
 ];
 
 const CORE_SKILL_ATTRS = ['power', 'anger', 'priority', 'combo', 'accuracyRate', 'criticalRate'];
@@ -152,7 +152,7 @@ function normalizePetSpec(raw) {
   return {
     monsterId: m.id,
     level: Math.min(100, Math.max(1, Math.floor(Number(raw.level ?? 100)))),
-    character: Number(raw.character ?? 1),
+    character: Number(raw.character ?? 25),
     sex: Number(raw.sex ?? 2),
     height: Math.max(1, Math.floor(Number(raw.height ?? m.height ?? 50))),
     weight: Math.max(1, Math.floor(Number(raw.weight ?? m.weight ?? 50))),
@@ -161,6 +161,7 @@ function normalizePetSpec(raw) {
     normalSkillIds,
     ultimateSkillId,
     featureId: raw.featureId !== undefined ? Number(raw.featureId) : Number(m.featureId || 0),
+    transformId: raw.transformId !== undefined ? Number(raw.transformId) : Number(m.transformId || 0),
     emblems,
     items: Array.isArray(raw.items) ? raw.items.map(it => ({ id: Number(it.id), count: Math.max(1, Math.floor(Number(it.count || 1))) })).filter(it => it.id > 0) : [],
     iv,
@@ -209,31 +210,31 @@ function applyPreset(kind, persist = true) {
     ui.setupTeams[0] = [makeDefaultPetSpec(110, {
       normalSkillIds: [10774, 10761, 10763, 10772],
       ultimateSkillId: 10770,
-      character: 21,
+      character: 17,
       ev: { hp: 0, atk: 0, def: 0, spk: 255, spf: 0, spd: 255 },
     })];
     ui.setupTeams[1] = [makeDefaultPetSpec(6, {
-      character: 23,
+      character: 19,
       ev: { hp: 0, atk: 255, def: 0, spk: 0, spf: 0, spd: 255 },
     })];
   } else if (kind === '3v3') {
     ui.seedInput = '20260303';
     ui.weatherId = 20001;
     ui.setupTeams[0] = [
-      makeDefaultPetSpec(3, { character: 11, ev: { hp: 255, atk: 0, def: 0, spk: 255, spf: 0, spd: 0 } }),
-      makeDefaultPetSpec(9, { character: 6, ev: { hp: 255, atk: 0, def: 255, spk: 0, spf: 0, spd: 0 } }),
-      makeDefaultPetSpec(110, { normalSkillIds: [10774, 10761, 10763, 10772], ultimateSkillId: 10770, character: 21, ev: { hp: 0, atk: 0, def: 0, spk: 255, spf: 0, spd: 255 } }),
+      makeDefaultPetSpec(3, { character: 9, ev: { hp: 255, atk: 0, def: 0, spk: 255, spf: 0, spd: 0 } }),
+      makeDefaultPetSpec(9, { character: 5, ev: { hp: 255, atk: 0, def: 255, spk: 0, spf: 0, spd: 0 } }),
+      makeDefaultPetSpec(110, { normalSkillIds: [10774, 10761, 10763, 10772], ultimateSkillId: 10770, character: 17, ev: { hp: 0, atk: 0, def: 0, spk: 255, spf: 0, spd: 255 } }),
     ];
     ui.setupTeams[1] = [
-      makeDefaultPetSpec(6, { character: 23, ev: { hp: 0, atk: 255, def: 0, spk: 0, spf: 0, spd: 255 } }),
-      makeDefaultPetSpec(12, { character: 21, ev: { hp: 0, atk: 0, def: 0, spk: 255, spf: 0, spd: 255 } }),
-      makeDefaultPetSpec(3, { character: 16, ev: { hp: 255, atk: 0, def: 0, spk: 0, spf: 255, spd: 0 } }),
+      makeDefaultPetSpec(6, { character: 19, ev: { hp: 0, atk: 255, def: 0, spk: 0, spf: 0, spd: 255 } }),
+      makeDefaultPetSpec(12, { character: 17, ev: { hp: 0, atk: 0, def: 0, spk: 255, spf: 0, spd: 255 } }),
+      makeDefaultPetSpec(3, { character: 13, ev: { hp: 255, atk: 0, def: 0, spk: 0, spf: 255, spd: 0 } }),
     ];
   } else {
     ui.seedInput = '20260101';
     ui.weatherId = 0;
-    ui.setupTeams[0] = [makeDefaultPetSpec(3, { character: 11, ev: { hp: 255, atk: 0, def: 0, spk: 255, spf: 0, spd: 0 } })];
-    ui.setupTeams[1] = [makeDefaultPetSpec(6, { character: 23, ev: { hp: 0, atk: 255, def: 0, spk: 0, spf: 0, spd: 255 } })];
+    ui.setupTeams[0] = [makeDefaultPetSpec(3, { character: 9, ev: { hp: 255, atk: 0, def: 0, spk: 255, spf: 0, spd: 0 } })];
+    ui.setupTeams[1] = [makeDefaultPetSpec(6, { character: 19, ev: { hp: 0, atk: 255, def: 0, spk: 0, spf: 0, spd: 255 } })];
   }
   ui.editing = { teamIdx: 0, petIdx: 0 };
   if (persist) saveSetupToStorage();
@@ -459,6 +460,31 @@ function handleFightUiOperate(data) {
     return;
   }
 
+  if (data.item > 0 && engine.phase === 'waiting_input') {
+    const itemId = Number(data.item);
+    const targetPid = Number(data.targetPid || data.pet || activePet?.pid || 0);
+    const bagItem = state.teams[activeSide - 1]?.bagItems?.find(it => it.id === itemId);
+    if (!bagItem || !bagItem.enabledTargets?.length) {
+      showToast(`道具 #${itemId} 当前不可用`);
+      return;
+    }
+    const resolvedTarget = bagItem.enabledTargets.includes(targetPid) ? targetPid : bagItem.enabledTargets[0];
+    const pickedAction = { type: 'useItem', itemId, targetPid: resolvedTarget };
+    ui.selectedActions[activeSide] = pickedAction;
+    if (ui.autoRightOpponent) {
+      const rightAction = pickAutoRightAction();
+      ui.selectedActions[2] = rightAction;
+      runRoundWithActions(pickedAction, rightAction);
+    } else if (activeSide === 1) {
+      ui.manualPickSide = 2;
+      syncFightUiSnapshot(2);
+      render();
+    } else {
+      runRoundWithActions(ui.selectedActions[1], pickedAction, { restoreFromSwap: true });
+    }
+    return;
+  }
+
   if (data.pet > 0) {
     const toPid = Number(data.pet);
     const targetPet = state.teams[activeSide - 1]?.pets?.find(p => p.pid === toPid);
@@ -487,6 +513,17 @@ function handleFightUiOperate(data) {
   }
 }
 
+const DEFAULT_SANDBOX_BAG_ITEMS = [
+  { id: 200013, count: 5 },
+  { id: 200014, count: 5 },
+  { id: 200015, count: 3 },
+  { id: 200023, count: 5 },
+  { id: 200025, count: 3 },
+  { id: 200062, count: 2 },
+  { id: 200064, count: 2 },
+  { id: 200063, count: 1 },
+];
+
 function startBattleFromSetup() {
   if (!ui.setupTeams[0].length || !ui.setupTeams[1].length) return;
   const seed = resolveBattleSeed();
@@ -496,8 +533,15 @@ function startBattleFromSetup() {
     compiled,
     seed,
     weatherId: Number(ui.weatherId) || 0,
-    leftTeam: { pets: ui.setupTeams[0].map(p => structuredClone(p)) },
-    rightTeam: { pets: ui.setupTeams[1].map(p => structuredClone(p)) },
+    allowItems: true,
+    leftTeam: {
+      pets: ui.setupTeams[0].map(p => structuredClone(p)),
+      bagItems: DEFAULT_SANDBOX_BAG_ITEMS.map(it => ({ ...it })),
+    },
+    rightTeam: {
+      pets: ui.setupTeams[1].map(p => structuredClone(p)),
+      bagItems: DEFAULT_SANDBOX_BAG_ITEMS.map(it => ({ ...it })),
+    },
     recordTimeline: true,
   });
   engine.drainTimeline();
@@ -675,6 +719,11 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
     ...configStore.features.map(f => `<option value="${f.id}"${f.id === spec.featureId ? ' selected' : ''}>${esc(f.name)} (#${f.id})</option>`),
   ].join('');
   const featObj = spec.featureId ? configStore.featuresById.get(spec.featureId) : null;
+  const transformOptions = [
+    `<option value="0"${!spec.transformId ? ' selected' : ''}>无变身</option>`,
+    ...(configStore.transforms || []).map(t => `<option value="${t.id}"${t.id === spec.transformId ? ' selected' : ''}>${esc(t.name)} (#${t.id})</option>`),
+  ].join('');
+  const transformObj = spec.transformId ? configStore.transformsById?.get(spec.transformId) : null;
 
   const emb1 = spec.emblems[0] || 0;
   const emb2 = spec.emblems[1] || 0;
@@ -735,11 +784,15 @@ function renderPetDetailEditor(teamIdx, petIdx, spec) {
           </div>
 
           <div class="editor-section">
-            <div class="editor-section-head"><span>特性与双纹章</span></div>
+            <div class="editor-section-head"><span>特性、变身与双纹章</span></div>
             <label class="form-field">精灵特性
               <select class="select" data-pet-field="featureId">${featOptions}</select>
             </label>
             ${featObj?.tips ? `<div class="trait-hint">${escBr(featObj.tips)}</div>` : ''}
+            <label class="form-field">精灵变身
+              <select class="select" data-pet-field="transformId">${transformOptions}</select>
+            </label>
+            ${transformObj?.tips ? `<div class="trait-hint" style="border-left-color:var(--accent)">${escBr(transformObj.tips)}</div>` : ''}
             <label class="form-field">第一纹章
               <select class="select" data-pet-field="emblem0">${buildEmblemOpts(emb1)}</select>
             </label>
@@ -1307,6 +1360,14 @@ function renderBattleScreen() {
       const target = teamState.pets.find(p => p.pid === act.toPid);
       return `换场 → ${target ? target.name : act.toPid}`;
     }
+    if (act.type === 'useItem') {
+      const it = teamState.bagItems?.find(x => x.id === act.itemId);
+      const target = teamState.pets.find(p => p.pid === act.targetPid);
+      const label = it ? it.name : `道具 #${act.itemId}`;
+      return it?.category === 4 && it?.scope === 1
+        ? `药剂「${label}」(全队)`
+        : `药剂「${label}」→ ${target ? target.name : act.targetPid}`;
+    }
     const sk = teamState.active?.skills.find(s => s.id === act.skillId);
     return sk ? `${sk.isUltimate ? '[必杀] ' : ''}技能「${sk.name}」` : `技能 #${act.skillId}`;
   };
@@ -1430,6 +1491,7 @@ function renderSidePanel(teamState, state) {
           </div>
           <div class="pet-traits">
             ${pet.feature ? `<span class="badge purple" title="${esc(pet.feature.tips)}">特性：${esc(pet.feature.name)}</span>` : ''}
+            ${pet.transform ? `<span class="badge accent" title="${esc(pet.transform.tips)}">变身：${esc(pet.transform.name)}</span>` : ''}
             ${pet.emblems.map(e => `<span class="badge amber" title="${esc(e.tips)}">纹章：${esc(e.name)}</span>`).join('')}
             ${pet.items.filter(it => it.count > 0).map(it => `<span class="badge">道具：${esc(it.name)} ×${it.count}</span>`).join('')}
           </div>
@@ -1552,6 +1614,33 @@ function renderSidePanel(teamState, state) {
         </div>
       `;
       })() : ''}
+
+      ${state.allowItems && teamState.bagItems?.length ? `
+        <div>
+          <div class="section-title">
+            <span>战斗药剂背包（本回合选择药剂代替出招）</span>
+          </div>
+          <div class="bench-strip" style="flex-wrap:wrap;gap:6px">
+            ${teamState.bagItems.map(it => {
+              const targets = it.enabledTargets || [];
+              const enabled = state.phase === 'waiting_input' && targets.length > 0;
+              const isAllRevive = it.category === 4 && it.scope === 1;
+              const defaultTarget = isAllRevive
+                ? (targets[0] || pet.pid)
+                : (targets.includes(pet.pid) ? pet.pid : (targets[0] || 0));
+              const isSel = curAction?.type === 'useItem' && curAction.itemId === it.id;
+              const targetHint = !isAllRevive && it.category === 4 && targets.length > 0
+                ? ` → ${teamState.pets.find(p => p.pid === defaultTarget)?.name || ''}`
+                : '';
+              return `
+                <button class="btn xs ${isSel ? 'primary' : ''}" ${enabled ? `data-select-bag-item="${team}:${it.id}:${defaultTarget}"` : 'disabled'} title="${esc(it.tips || it.name)}">
+                  ${esc(it.name)} ×${it.count}${esc(targetHint)}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
 
       <div>
         <div class="section-title">
@@ -1714,7 +1803,7 @@ function setPetEv(spec, key, rawVal) {
 }
 
 document.body.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-preset], [data-view-mode], [data-add-pet], [data-del-pet], [data-lead-pet], [data-select-edit-pet], [data-pick-monster], [data-add-normal-skill], [data-pick-normal-skill], [data-del-normal-skill], [data-ev-preset], [data-toggle-formula], [data-del-item], [data-choose-monster], [data-choose-skill], [data-picker-scope], [data-picker-type], [data-expand-stat], [data-expand-buff], [data-expand-skill-attr], [data-select-skill], [data-select-switch], [data-select-pass], [data-faint-switch], [data-replay-step], [data-log-filter], [data-dbg-hp], [data-dbg-anger], [data-dbg-del-buff], button');
+  const el = e.target.closest('[data-preset], [data-view-mode], [data-add-pet], [data-del-pet], [data-lead-pet], [data-select-edit-pet], [data-pick-monster], [data-add-normal-skill], [data-pick-normal-skill], [data-del-normal-skill], [data-ev-preset], [data-toggle-formula], [data-del-item], [data-choose-monster], [data-choose-skill], [data-picker-scope], [data-picker-type], [data-expand-stat], [data-expand-buff], [data-expand-skill-attr], [data-select-skill], [data-select-switch], [data-select-bag-item], [data-select-pass], [data-faint-switch], [data-replay-step], [data-log-filter], [data-dbg-hp], [data-dbg-anger], [data-dbg-del-buff], button');
   if (!el) {
     if (e.target.id === 'picker-backdrop') { ui.picker = null; render(); }
     if (e.target.id === 'io-backdrop') { ui.ioModal = null; render(); }
@@ -2107,6 +2196,14 @@ document.body.addEventListener('click', (e) => {
         return;
       }
       ui.selectedActions[team] = { type: 'switch', toPid };
+      render();
+    }
+    return;
+  }
+  if (el.dataset.selectBagItem) {
+    const [team, itemId, targetPid] = el.dataset.selectBagItem.split(':').map(Number);
+    if (engine.phase === 'waiting_input') {
+      ui.selectedActions[team] = { type: 'useItem', itemId, targetPid };
       render();
     }
     return;

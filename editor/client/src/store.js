@@ -5,12 +5,16 @@
  *   store.update(mutator)                      结构性变更（增删改定义/选择），会触发重建
  *   store.update(mutator, { structural:false }) 输入框逐字修改，只落盘不重建（避免丢焦点）
  */
-import { clone, createSeedWorkspace, workspaceStats, normalizeWorkspace, workspaceKeyIssues, OBJECT_KINDS, EFFECT_KINDS, effectsOfKind, effectConditions, effectValues, effectGroupIssue, migrateBuffEffectGroup } from './model.js';
+import { clone, createSeedWorkspace, createStatsCache, workspaceStats, normalizeWorkspace, workspaceKeyIssues, OBJECT_KINDS, EFFECT_KINDS, effectsOfKind, effectConditions, effectValues, effectGroupIssue, migrateBuffEffectGroup } from './model.js';
+import { produce } from './produce.js';
+import { hasIndexedDb, idbDelete, idbGet, idbSet } from './idb-store.js';
 
 import { HOOK_PARAM_DEFAULTS } from './event-types.js';
 import { buffKey } from './workspace-migration.js';
 
 const STORAGE_KEY = 'seer2-effect-editor-v1';
+const UI_STORAGE_KEY = 'seer2-effect-editor-ui-v1';
+const IDB_WORKSPACE_KEY = 'workspace';
 const EFFECT_LIBRARY_UI_KEY = 'seer2-effect-editor-effect-library-ui';
 const MAX_UNDO = 80;
 
@@ -47,13 +51,19 @@ function compactWorkspace(ws) {
     args: block.hookArgs || block.args || {},
     code: block.code || '',
   });
+  const compactInstance = (item) => ({
+    effect: item.effect,
+    args: item.args || {},
+    ...(Array.isArray(item.then) && item.then.length ? { then: item.then.map(compactInstance) } : {}),
+    ...(Array.isArray(item.else) && item.else.length ? { else: item.else.map(compactInstance) } : {}),
+  });
   const compactObject = (object) => ({
     key: object.key,
     name: object.name,
     ...(object.flavor ? { flavor: object.flavor } : {}),
     tips: object.tips || '',
     effects: (object.effects || []).map((item) => item.effect !== undefined
-      ? { effect: item.effect, args: item.args || {} }
+      ? compactInstance(item)
       : { hook: item.hookCode || item.hook || '', args: item.hookArgs || item.args || {}, code: item.code || '' }),
     ...(object.reviewed ? { reviewed: true } : {}),
   });
@@ -68,8 +78,16 @@ function compactWorkspace(ws) {
     ...(Object.keys(effectValues(effect)).length ? { values: effectValues(effect) } : {}),
     ...(effect.group ? { group: effect.group } : {}),
     ...(effect.stability === 'stable' ? { stability: 'stable' } : {}),
+    ...(effect.role === 'gate' ? {
+      role: 'gate',
+      ...(effect.timing === 'hit' ? { timing: 'hit' } : {}),
+      gate: {
+        lazy: effect.gate?.lazy || '',
+        ...(effect.gate?.preview ? { preview: effect.gate.preview } : {}),
+      },
+    } : {}),
     params: (effect.params || []).map(compactParam),
-    blocks: (effect.blocks || []).map(compactBlock),
+    blocks: effect.role === 'gate' ? [] : (effect.blocks || []).map(compactBlock),
     ...(effect.reviewed ? { reviewed: true } : {}),
   });
   return {
@@ -96,6 +114,7 @@ function compactWorkspace(ws) {
     buffs: objectsOf('buff'),
     emblems: objectsOf('emblem'),
     features: objectsOf('feature'),
+    transforms: objectsOf('transform'),
     items: objectsOf('item'),
     weathers: objectsOf('weather'),
     monsters: (ws.monsters || []).map((monster) => ({
@@ -105,6 +124,7 @@ function compactWorkspace(ws) {
       ...(monster.emblem2Id ? { emblem2Id: monster.emblem2Id } : {}),
       defName: monster.defName,
       featureId: monster.featureId,
+      ...(monster.transformId ? { transformId: monster.transformId } : {}),
       features: monster.features,
       moveIds: [...(monster.moveIds || [])],
     })).sort((a, b) => Number(a.id) - Number(b.id)),
@@ -172,16 +192,46 @@ let undoStack = [];
 let redoStack = [];
 const listeners = new Set();
 let persistTimer = null;
+let uiPersistTimer = null;
+let wsRevision = 0;
 let recoveryError = '';
 let statsWorkspace = null;
 let cachedStats = null;
+const statsCache = createStatsCache();
+let restored = false;
 
 /* ---------------- 持久化 ---------------- */
 
-function persistNow() {
+function persistUiNow() {
   if (developerMode || recoveryError) return;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify({ ws: compactWorkspace(state.ws), ui: state.ui }));
+    storage.setItem(UI_STORAGE_KEY, JSON.stringify(state.ui));
+  } catch {
+    /* 界面状态写入失败不影响内存会话 */
+  }
+}
+
+function persistUi() {
+  if (developerMode || recoveryError) return;
+  if (uiPersistTimer) clearTimeout(uiPersistTimer);
+  uiPersistTimer = setTimeout(() => {
+    uiPersistTimer = null;
+    persistUiNow();
+  }, 150);
+}
+
+function persistNow() {
+  if (developerMode || recoveryError) return;
+  persistUiNow();
+  const compact = compactWorkspace(state.ws);
+  if (hasIndexedDb()) {
+    idbSet(IDB_WORKSPACE_KEY, compact).catch((err) => {
+      setMessage('IndexedDB 保存失败：' + (err?.message || String(err)), 'error', false);
+    });
+    return;
+  }
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ws: compact, ui: state.ui }));
   } catch (err) {
     setMessage('保存失败（可能超出 localStorage 配额）：' + err.message, 'error', false);
   }
@@ -193,7 +243,7 @@ function persist() {
   persistTimer = setTimeout(() => {
     persistTimer = null;
     persistNow();
-  }, 250);
+  }, 300);
 }
 
 function persistEffectLibraryUi() {
@@ -223,38 +273,61 @@ function restoreEffectLibraryUi() {
     : [];
 }
 
+function applyRestoredWorkspace(saved, savedUi) {
+  if (!Array.isArray(saved?.hooks)) throw new Error('本地工程缺少事件列表');
+  const oldSampleSkill = Array.isArray(saved.skills) && saved.skills.length === 1 ? saved.skills[0] : null;
+  if (saved.name === '示例工程'
+    && oldSampleSkill?.name === '拍打'
+    && /^skill:temp:obj-/.test(oldSampleSkill.key || '')
+    && saved.effects?.length === 1
+    && saved.effects[0].name === '概率弱化能力'
+    && !saved.buffs?.length && !saved.emblems?.length && !saved.features?.length && !saved.transforms?.length && !saved.items?.length && !saved.weathers?.length && !saved.systemEffects?.length) {
+    storage.removeItem(STORAGE_KEY);
+    return false;
+  }
+  let storedUi = savedUi;
+  if (!storedUi) {
+    try {
+      const rawUi = storage.getItem(UI_STORAGE_KEY);
+      if (rawUi) storedUi = JSON.parse(rawUi);
+    } catch { /* ignore */ }
+  }
+  const ui = { ...DEFAULT_UI, ...(storedUi || {}) };
+  ui.collapsedEffectGroups = storedUi?.collapsedEffectGroups ?? storedUi?.collapsedBuffEffectGroups ?? [];
+  delete ui.collapsedBuffEffectGroups;
+  delete ui.effectStarsFilter;
+  delete ui.effectFilterVersion;
+  ui.selectedEffectId ||= ui.selectedEntryId || null;
+  delete ui.selectedEntryId;
+  ui.selectedObjectId = buffKey(ui.selectedObjectId);
+  if (ui.selectedObjectIds?.buff) ui.selectedObjectIds.buff = buffKey(ui.selectedObjectIds.buff);
+  const ws = normalizeWorkspace(saved);
+  const issues = workspaceKeyIssues(ws);
+  if (issues.length) throw new Error(issues[0]);
+  state = { ws, ui };
+  wsRevision += 1;
+  return true;
+}
+
 function restore() {
   if (developerMode) return false;
   try {
     const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed?.ws?.hooks)) throw new Error('本地工程缺少事件列表');
-    const saved = parsed.ws;
-    const oldSampleSkill = Array.isArray(saved.skills) && saved.skills.length === 1 ? saved.skills[0] : null;
-    if (saved.name === '示例工程'
-      && oldSampleSkill?.name === '拍打'
-      && /^skill:temp:obj-/.test(oldSampleSkill.key || '')
-      && saved.effects?.length === 1
-      && saved.effects[0].name === '概率弱化能力'
-      && !saved.buffs?.length && !saved.emblems?.length && !saved.features?.length && !saved.items?.length && !saved.weathers?.length && !saved.systemEffects?.length) {
-      storage.removeItem(STORAGE_KEY);
+    if (!raw) {
+      // Restore UI preferences even when workspace lives in IndexedDB or default demo
+      const rawUi = storage.getItem(UI_STORAGE_KEY);
+      if (rawUi) {
+        try {
+          const parsedUi = JSON.parse(rawUi);
+          if (parsedUi && typeof parsedUi === 'object') {
+            state.ui = { ...DEFAULT_UI, ...parsedUi };
+          }
+        } catch { /* ignore */ }
+      }
       return false;
     }
-    const ui = { ...DEFAULT_UI, ...(parsed.ui || {}) };
-    ui.collapsedEffectGroups = parsed.ui?.collapsedEffectGroups ?? parsed.ui?.collapsedBuffEffectGroups ?? [];
-    delete ui.collapsedBuffEffectGroups;
-    delete ui.effectStarsFilter;
-    delete ui.effectFilterVersion;
-    ui.selectedEffectId ||= ui.selectedEntryId || null;
-    delete ui.selectedEntryId;
-    ui.selectedObjectId = buffKey(ui.selectedObjectId);
-    if (ui.selectedObjectIds?.buff) ui.selectedObjectIds.buff = buffKey(ui.selectedObjectIds.buff);
-    const ws = normalizeWorkspace(parsed.ws);
-    const issues = workspaceKeyIssues(ws);
-    if (issues.length) throw new Error(issues[0]);
-    state = { ws, ui };
-    return true;
+    const parsed = JSON.parse(raw);
+    return applyRestoredWorkspace(parsed?.ws, parsed?.ui);
   } catch (err) {
     // A fallback demo or route change must never overwrite an unreadable project.
     recoveryError = err.message || '无法恢复本地工程';
@@ -346,14 +419,15 @@ export const store = {
     return () => listeners.delete(fn);
   },
 
-  /** 结构性变更：mutator 拿到的是副本，改完提交并进撤销栈 */
+  /** 结构性变更：写时复制（CoW），仅克隆实际修改路径，原工作区完全不可变 */
   update(mutator, { label = '', structural = true } = {}) {
-    const next = clone(state.ws);
-    mutator(next);
+    const next = produce(state.ws, mutator);
     undoStack.push({ ws: state.ws, label });
     if (undoStack.length > MAX_UNDO) undoStack.shift();
     redoStack = [];
     state.ws = next;
+    wsRevision += 1;
+    cachedStats = null;
     ensureSelection();
     persist();
     notify(structural);
@@ -362,13 +436,14 @@ export const store = {
   /** 不进入撤销栈的静默修改（逐字输入） */
   patch(mutator) {
     mutator(state.ws);
+    wsRevision += 1;
     cachedStats = null;
     ensureSelection();
     persist();
     notify(false);
   },
 
-  /** 只改界面选择状态；structural=false 时只落盘不重建 DOM */
+  /** 只改界面选择状态；structural=false 时只落盘轻量 UI 状态，不触发工作区序列化 */
   setUi(patch, { structural = true } = {}) {
     const switchingKind = patch.objectKindFilter && patch.objectKindFilter !== state.ui.objectKindFilter;
     const switchingEffects = patch.effectKindFilter && patch.effectKindFilter !== state.ui.effectKindFilter;
@@ -382,8 +457,12 @@ export const store = {
     ensureSelection();
     const fields = Object.keys(patch);
     if (fields.some(field => EFFECT_LIBRARY_UI_FIELDS.includes(field))) persistEffectLibraryUi();
-    if (switchingEffects || fields.some(field => !EFFECT_LIBRARY_UI_FIELDS.includes(field))) persist();
+    if (switchingEffects || fields.some(field => !EFFECT_LIBRARY_UI_FIELDS.includes(field))) persistUi();
     notify(structural);
+  },
+
+  revision() {
+    return wsRevision;
   },
 
   resetEffectLibraryUi() {
@@ -419,6 +498,8 @@ export const store = {
     const prev = undoStack.pop();
     redoStack.push({ ws: state.ws, label: prev.label });
     state.ws = prev.ws;
+    wsRevision += 1;
+    cachedStats = null;
     ensureSelection();
     persist();
     setMessage(`已撤销${prev.label ? '：' + prev.label : ''}`, '', true);
@@ -429,6 +510,8 @@ export const store = {
     const next = redoStack.pop();
     undoStack.push({ ws: state.ws, label: next.label });
     state.ws = next.ws;
+    wsRevision += 1;
+    cachedStats = null;
     ensureSelection();
     persist();
     setMessage(`已重做${next.label ? '：' + next.label : ''}`, '', true);
@@ -446,6 +529,8 @@ export const store = {
       redoStack = [];
     }
     state.ws = ws;
+    wsRevision += 1;
+    cachedStats = null;
     ensureSelection();
     persistNow();
     setMessage(message, 'ok', false);
@@ -458,6 +543,10 @@ export const store = {
     const ws = this.importJson(await response.text(), { recordUndo });
     this.setMessage(recordUndo ? '已加载 demo.json（Ctrl+Z 可撤销）' : '已加载 demo.json', 'ok');
     return ws;
+  },
+
+  exportObject() {
+    return compactWorkspace(state.ws);
   },
 
   exportJson() {
@@ -506,7 +595,7 @@ export const store = {
 
   stats() {
     if (!cachedStats || statsWorkspace !== state.ws) {
-      cachedStats = workspaceStats(state.ws);
+      cachedStats = workspaceStats(state.ws, statsCache);
       statsWorkspace = state.ws;
     }
     return cachedStats;
@@ -515,18 +604,40 @@ export const store = {
   clearAll() {
     if (developerMode) return;
     clearTimeout(persistTimer);
+    clearTimeout(uiPersistTimer);
     storage.removeItem(STORAGE_KEY);
+    storage.removeItem(UI_STORAGE_KEY);
+    if (hasIndexedDb()) void idbDelete(IDB_WORKSPACE_KEY).catch(() => {});
     recoveryError = '';
   },
 
-  /** 本次启动是否从 localStorage 恢复了上次的数据 */
+  async restoreFromIndexedDb() {
+    if (developerMode || restored || recoveryError || !hasIndexedDb()) return false;
+    try {
+      const saved = await idbGet(IDB_WORKSPACE_KEY);
+      if (!saved || typeof saved !== 'object') return false;
+      const ok = applyRestoredWorkspace(saved, null);
+      if (ok) {
+        restored = true;
+        restoreEffectLibraryUi();
+        ensureSelection();
+        notify(true);
+      }
+      return ok;
+    } catch (err) {
+      recoveryError = err?.message || '无法从 IndexedDB 恢复本地工程';
+      return false;
+    }
+  },
+
+  /** 本次启动是否从本地存储恢复了上次的数据 */
   restoredFromStorage() {
     return restored;
   },
 };
 
 // 启动时恢复上次会话（node 环境下没有 localStorage，会退化为内存，无副作用）
-const restored = restore();
+restored = restore();
 restoreEffectLibraryUi();
 ensureSelection();
 

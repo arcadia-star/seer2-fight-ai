@@ -94,27 +94,27 @@ const liveChannel = typeof window !== 'undefined' && typeof window.BroadcastChan
   : null;
 liveChannel?.unref?.();
 let liveRevision = 0;
-let lastBroadcastDsl = '';
-let lastBroadcastStatic = '';
+let lastBroadcastDslRev = -1;
+let lastBroadcastStaticRev = -1;
 let broadcastTimer = null;
 
 function buildLiveSnapshot({ force = false } = {}) {
-  const dslJson = store.exportJson();
-  const staticJson = staticStore.exportJson();
-  const changed = dslJson !== lastBroadcastDsl || staticJson !== lastBroadcastStatic;
+  const dslRev = store.revision();
+  const staticRev = staticStore.revision();
+  const changed = dslRev !== lastBroadcastDslRev || staticRev !== lastBroadcastStaticRev;
   if (!changed && !force) return null;
   if (changed) {
     liveRevision += 1;
-    lastBroadcastDsl = dslJson;
-    lastBroadcastStatic = staticJson;
+    lastBroadcastDslRev = dslRev;
+    lastBroadcastStaticRev = staticRev;
   }
   return {
     type: 'seer2-config-snapshot',
     revision: liveRevision,
     source: store.isDeveloperMode() ? 'editor-dev' : 'editor-live',
     timestamp: Date.now(),
-    demoData: JSON.parse(dslJson),
-    staticConfig: JSON.parse(staticJson),
+    demoData: store.exportObject(),
+    staticConfig: staticStore.getState(),
   };
 }
 
@@ -221,7 +221,7 @@ function renderView(force = false) {
 const ROUTE_CHILDREN = {
   defs: { field: 'defTab', values: ['hooks', 'functions', 'variables', 'enums'] },
   effects: { field: 'extensionTab', values: ['functions', 'effects'] },
-  objects: { field: 'objectKindFilter', values: ['skill', 'buff', 'emblem', 'feature', 'item', 'weather', 'pet', 'system'] },
+  objects: { field: 'objectKindFilter', values: ['skill', 'buff', 'emblem', 'feature', 'transform', 'item', 'weather', 'pet', 'system'] },
   static: { field: 'staticKind', values: ['monsters', 'skills', 'buffs', 'characters', 'items', 'typeRates'] },
   io: { field: 'ioTab', values: ['schema', 'preview', 'transfer', 'static-schema', 'static-preview', 'static-transfer'] },
 };
@@ -230,7 +230,7 @@ const HASH_BY_ROUTE = {
   'defs/hooks': 'hooks', 'defs/functions': 'functions', 'defs/variables': 'variables',
   'effects/functions': 'extended-functions', 'effects/effects': 'effects',
   'objects/skill': 'skills', 'objects/buff': 'buffs',
-  'objects/emblem': 'emblems', 'objects/feature': 'features', 'objects/item': 'items', 'objects/weather': 'weathers', 'objects/pet': 'pets',
+  'objects/emblem': 'emblems', 'objects/feature': 'features', 'objects/transform': 'transforms', 'objects/item': 'items', 'objects/weather': 'weathers', 'objects/pet': 'pets',
   'objects/system': 'system-effects',
   'static/monsters': 'static-monsters', 'static/skills': 'static-skills', 'static/buffs': 'static-buffs',
   'static/characters': 'static-characters', 'static/items': 'static-items', 'static/typeRates': 'static-type-rates',
@@ -253,16 +253,19 @@ const ROUTE_ALIASES = {
   'buff-effects': ['effects', 'effects', { effectKindFilter: 'buff' }],
   'emblem-effects': ['effects', 'effects', { effectKindFilter: 'emblem' }],
   'feature-effects': ['effects', 'effects', { effectKindFilter: 'feature' }],
+  'transform-effects': ['effects', 'effects', { effectKindFilter: 'transform' }],
+  'item-effects': ['effects', 'effects', { effectKindFilter: 'item' }],
   'weather-effects': ['effects', 'effects', { effectKindFilter: 'weather' }],
   'general-skill-effects': ['effects', 'effects', { effectKindFilter: 'skill' }],
   'special-skill-effects': ['effects', 'effects', { effectKindFilter: 'skill' }],
-  'pet-types': ['defs', 'enums', { enumTab: 'pet-types' }], 'pet-genders': ['defs', 'enums', { enumTab: 'pet-genders' }],
+  'pet-types': ['defs', 'enums', { enumTab: 'pet-types' }], 'pet-genders': ['defs', 'enums', { enumTab: 'pet-genders' }], 'pet-characters': ['defs', 'enums', { enumTab: 'pet-characters' }],
   'skill-categories': ['defs', 'enums', { enumTab: 'skill-categories' }],
   'hurt-categories': ['defs', 'enums', { enumTab: 'hurt-categories' }],
   skill: ['objects', 'skill'], skills: ['objects', 'skill'],
   buff: ['objects', 'buff'], buffs: ['objects', 'buff'],
   emblem: ['objects', 'emblem'], emblems: ['objects', 'emblem'],
   feature: ['objects', 'feature'], features: ['objects', 'feature'],
+  transform: ['objects', 'transform'], transforms: ['objects', 'transform'],
   item: ['objects', 'item'], items: ['objects', 'item'],
   weather: ['objects', 'weather'], weathers: ['objects', 'weather'],
   pet: ['objects', 'pet'], pets: ['objects', 'pet'],
@@ -300,7 +303,7 @@ function applyHashToState() {
     if (store.getState().ui.view !== raw) store.setUi({ view: raw });
     return;
   }
-  const legacyChild = raw.match(/^effects\/(pet-types|pet-genders|hurt-categories|general-skill-effects|special-skill-effects|buff-effects|weather-effects)$/)?.[1];
+  const legacyChild = raw.match(/^effects\/(pet-types|pet-genders|pet-characters|hurt-categories|general-skill-effects|special-skill-effects|buff-effects|weather-effects)$/)?.[1];
   const alias = ROUTE_ALIASES[raw] || (legacyChild ? ROUTE_ALIASES[legacyChild] : null);
   const [view, child, filters] = alias || raw.split('/');
   const route = ROUTE_CHILDREN[view];
@@ -315,7 +318,7 @@ function updateStatus() {
   const stats = store.stats();
   statsEl.textContent =
     `事件 ${stats.hooks} · 函数 ${stats.functions} · 扩展函数 ${stats.extendedFunctions} · ` +
-    `词条 ${stats.effects}（技能 ${stats.skillEffects} / 印记 ${stats.buffEffects} / 纹章 ${stats.emblemEffects} / 特性 ${stats.featureEffects} / 天气 ${stats.weatherEffects}，代码块 ${stats.blocks}） · 技能/印记 ${stats.objects}（技能 ${stats.skills} / 印记 ${stats.buffs}） · ` +
+    `词条 ${stats.effects}（技能 ${stats.skillEffects} / 印记 ${stats.buffEffects} / 纹章 ${stats.emblemEffects} / 特性 ${stats.featureEffects} / 变身 ${stats.transformEffects} / 道具 ${stats.itemEffects} / 天气 ${stats.weatherEffects}，代码块 ${stats.blocks}） · 技能/印记 ${stats.objects}（技能 ${stats.skills} / 印记 ${stats.buffs}） · ` +
     `词条实例 ${stats.instances} · 自定义效果 ${stats.customEffects} · 问题：${stats.errors} 错误 / ${stats.warnings} 警告`;
   const { ui, ws } = store.getState();
   projectNameEl.textContent = ws.name || '未命名工程';
@@ -391,6 +394,7 @@ document.addEventListener('editor-undo', (e) => {
 });
 
 async function bootstrapStaticConfig() {
+  if (await staticStore.loadFromIndexedDb()) return;
   if (staticStore.loadFromLocalStorage()) return;
   try {
     await reloadStaticDefault({ save: false });
@@ -405,11 +409,11 @@ async function bootstrap() {
   updateStatus();
   void bootstrapStaticConfig();
 
-  if (store.restoredFromStorage()) {
+  if (store.restoredFromStorage() || await store.restoreFromIndexedDb()) {
     if (store.ws.name === 'demo') {
       store.patch((ws) => { ws.name = 'demo.json'; });
     }
-    store.setMessage('已恢复上次编辑的数据（localStorage）', 'ok');
+    store.setMessage('已恢复上次编辑的数据（本地存储）', 'ok');
     return;
   }
   try {

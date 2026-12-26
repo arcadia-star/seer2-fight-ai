@@ -2,7 +2,7 @@ use crate::ast::{ArrowBody, AssignOp, BinOp, CallArg, Expr, Stmt, UnaryOp};
 use crate::config::SourceKind;
 use crate::engine::BattleEngine;
 use crate::model::{
-    AttachBuffOpts, AttrOp, AttrReg, BlockEnv, ClosureData, ConsumeBuffOpts, Value,
+    AttachBuffOpts, AttrOp, AttrReg, BlockEnv, ClosureData, ConsumeBuffOpts, TransformOpts, Value,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -255,6 +255,7 @@ fn eval_ident(name: &str, frame: &EvalFrame<'_>) -> Value {
         "oppo" => env.oppo_pid.map(Value::PetRef).unwrap_or(Value::Null),
         "arena" => Value::Arena,
         "config" => Value::Config,
+        "gateValue" => Value::Num(env.gate_value.unwrap_or(0.0)),
         "skill" => {
             if let Some(sid) = env.skill_id {
                 let pid = env.owner_pid.or(env.self_pid).unwrap_or(0);
@@ -294,6 +295,11 @@ fn eval_ident(name: &str, frame: &EvalFrame<'_>) -> Value {
             .event_pet_change
             .clone()
             .map(Value::EventPetChange)
+            .unwrap_or(Value::Null),
+        "eventItem" => env
+            .event_item
+            .clone()
+            .map(Value::EventItem)
             .unwrap_or(Value::Null),
         "eventTarget" => env.event_target_pid.map(Value::PetRef).unwrap_or(Value::Null),
         "currentAction" => Value::CurrentAction,
@@ -1059,6 +1065,19 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "reason" => Value::Str(pc.reason.clone()),
             _ => Value::Null,
         },
+        Value::EventItem(ei) => match prop {
+            "id" => Value::Num(ei.id as f64),
+            "category" => Value::Num(ei.category as f64),
+            "targetPid" => Value::Num(ei.target_pid as f64),
+            "target" => {
+                if ei.target_pid > 0 {
+                    Value::PetRef(ei.target_pid)
+                } else {
+                    Value::Null
+                }
+            }
+            _ => Value::Null,
+        },
         Value::CurrentAction => match &engine.current_action {
             Some(ac) => match prop {
                 "user" => Value::PetRef(ac.user_pid),
@@ -1115,6 +1134,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
         Value::Arena => match prop {
             "round" => Value::Num(engine.arena.round as f64),
             "turn" => Value::Num(engine.arena.turn as f64),
+            "allowItems" => Value::Num(if engine.arena.allow_items { 1.0 } else { 0.0 }),
             "weatherId" => Value::Num(engine.arena.weather_id as f64),
             "end" => Value::Num(engine.arena.end as f64),
             "nextMovePid" => Value::Num(engine.arena.next_move_pid as f64),
@@ -1228,6 +1248,7 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
             "buff" if s.kind == SourceKind::Buff => Value::Num(s.id as f64),
             "emblem" if s.kind == SourceKind::Emblem => Value::Num(s.id as f64),
             "feature" if s.kind == SourceKind::Feature => Value::Num(s.id as f64),
+            "transform" if s.kind == SourceKind::Transform => Value::Num(s.id as f64),
             "item" if s.kind == SourceKind::Item => Value::Num(s.id as f64),
             "weather" if s.kind == SourceKind::Weather => Value::Num(s.id as f64),
             "pid" if s.pid > 0 => Value::Num(s.pid as f64),
@@ -1348,6 +1369,10 @@ fn get_member(engine: &mut BattleEngine, obj: &Value, prop: &str) -> Value {
         Value::ItemCfg(it) => match prop {
             "id" => Value::Num(it.id as f64),
             "name" => Value::Str(it.name.clone()),
+            "category" => Value::Num(it.category as f64),
+            "value" => Value::Num(it.value as f64),
+            "scope" => Value::Num(it.scope as f64),
+            "tips" => Value::Str(it.tips.clone()),
             _ => Value::Null,
         },
         Value::Arr(arr) => match prop {
@@ -1404,7 +1429,8 @@ fn get_move_record_field(r: &crate::model::MoveRecord, prop: &str) -> Value {
 fn get_pet_member(engine: &mut BattleEngine, pid: i32, prop: &str) -> Value {
     match prop {
         "atk" | "def" | "spk" | "spf" | "spd" | "evasionRate" | "immuneSideEffect"
-        | "canSwitch" | "canChangeWeather" | "featureEnabled" | "level" | "height" | "weight" => {
+        | "canSwitch" | "canChangeWeather" | "featureEnabled" | "level" | "height" | "weight"
+        | "type1" | "type2" => {
             return Value::Num(engine.read_pet_attr(pid, prop).value as f64);
         }
         _ => {}
@@ -1417,8 +1443,6 @@ fn get_pet_member(engine: &mut BattleEngine, pid: i32, prop: &str) -> Value {
         "team" => Value::Num(p.team as f64),
         "position" => Value::Num(p.position as f64),
         "sex" => Value::Num(p.sex as f64),
-        "type1" => Value::Num(p.type1 as f64),
-        "type2" => Value::Num(p.type2 as f64),
         "monsterId" => Value::Num(p.monster_id as f64),
         "selectedSkillId" => Value::Num(p.selected_skill_id as f64),
         "selectedTargetPid" => Value::Num(p.selected_target_pid as f64),
@@ -1601,6 +1625,10 @@ fn eval_method_call(
                     item_id: iid,
                 }
             }
+            "bagItemCount" => {
+                let iid = args.pos.first().map(|v| v.as_i32()).unwrap_or(0);
+                Value::Num(engine.bag_item_count_for_pet(*pid, iid) as f64)
+            }
             "attachBuff" => {
                 if engine.is_read_only() {
                     engine.mark_read_only_abort();
@@ -1699,6 +1727,39 @@ fn eval_method_call(
                     caster_pid,
                 );
                 Value::Num(diff as f64)
+            }
+            "transform" => {
+                if engine.is_read_only() {
+                    engine.mark_read_only_abort();
+                    return Value::Null;
+                }
+                let monster_id = args.pos.first().map(|v| v.as_i32()).unwrap_or(0);
+                let opts = TransformOpts {
+                    monster_id,
+                    keep_skills: opt_map_get(&args, 1, "keepSkills")
+                        .map(|v| v.as_i32())
+                        .unwrap_or(0),
+                    keep_feature: opt_map_get(&args, 1, "keepFeature")
+                        .map(|v| v.as_i32())
+                        .unwrap_or(0),
+                    keep_emblems: opt_map_get(&args, 1, "keepEmblems")
+                        .map(|v| v.as_i32())
+                        .unwrap_or(1),
+                    keep_hp_mode: opt_map_get(&args, 1, "keepHpMode")
+                        .map(|v| v.as_i32())
+                        .unwrap_or(0),
+                    keep_stages: opt_map_get(&args, 1, "keepStages")
+                        .map(|v| v.as_i32())
+                        .unwrap_or(1),
+                    keep_buffs: opt_map_get(&args, 1, "keepBuffs")
+                        .map(|v| v.as_i32())
+                        .unwrap_or(1),
+                    keep_transform: opt_map_get(&args, 1, "keepTransform")
+                        .map(|v| v.as_i32())
+                        .unwrap_or(1),
+                };
+                engine.transform_pet(*pid, opts);
+                Value::Null
             }
             _ => Value::Null,
         },

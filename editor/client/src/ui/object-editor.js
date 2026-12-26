@@ -48,8 +48,12 @@ export function openObjectEditor(store, objectKey) {
           for (const effect of allEffects(ws)) for (const block of effect.blocks || []) renameValues(block.hookArgs);
           for (const item of ws.objects) {
             for (const effect of item.effects || []) {
-              if (effect.effect !== undefined) renameValues(effect.args);
-              else renameValues(effect.hookArgs);
+              if (effect.effect !== undefined) {
+                renameValues(effect.args);
+                for (const branch of ['then', 'else']) {
+                  for (const child of effect[branch] || []) renameValues(child.args);
+                }
+              } else renameValues(effect.hookArgs);
             }
           }
         }

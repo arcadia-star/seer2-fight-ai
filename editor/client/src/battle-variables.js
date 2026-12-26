@@ -1,8 +1,8 @@
 import { maskNonCode, codeCalls } from './code-syntax.js';
-import { buffMethodArguments, changeStateMethodArguments } from './buff-arguments.js';
+import { buffMethodArguments, changeStateMethodArguments, transformMethodArguments } from './buff-arguments.js';
 import { BUILTIN_FUNCTIONS_TS } from './builtin-functions.js';
 import { variableContext } from './code-variables.js';
-import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_ENTRY_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, MOVE_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
+import { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_ENTRY_FIELDS, ARENA_FIELDS, SKILL_FIELDS, BUFF_FIELDS, ITEM_FIELDS, PET_BUFF_MUTATIONS, CHANGE_STATE_METHOD, TRANSFORM_METHOD, HURT_EVENT_FIELDS, APPEARED_RECORD_FIELDS, TURN_RECORD_FIELDS, MOVE_RECORD_FIELDS, EFFECT_SOURCE_TYPES, isBuffVarsType, variableFields } from './battle-types.js';
 import { EVENT_GLOBALS, EXTRA_EVENT_TYPES, STATE_ATTR_OPTIONS, STATE_CHANGE_OPTIONS, eventGlobalAvailable } from './event-types.js';
 export { PET_FIELDS, PET_STAT_FIELDS, PET_INIT_FIELDS, PET_ENTRY_FIELDS, PET_STATE_FIELDS, ARENA_FIELDS, SKILL_FIELDS, SKILL_METHOD, BUFF_FIELDS, BUFF_METHOD, ITEM_FIELDS, ITEM_METHOD, HURT_EVENT_FIELDS } from './battle-types.js';
 export function variableFunction(name, context, index) {
@@ -86,6 +86,7 @@ ${fieldDefinitions(PET_FIELDS.slice(afterSkillList, afterBuffList))}
     readonly hasBuff(buffId: i32): boolean; // 是否持有指定印记
 ${fieldDefinitions(PET_FIELDS.slice(afterBuffList, afterItemList))}
     readonly item(itemId: i32): Item; // 查询道具
+    readonly bagItemCount(itemId: i32): i32; // 查询所属队伍战斗背包中指定道具的剩余数量
 ${fieldDefinitions(PET_FIELDS.slice(afterItemList, afterEmblemList))}
     readonly hasEmblem(emblemId: i32): boolean; // 是否佩戴指定纹章
 
@@ -93,6 +94,7 @@ ${fieldDefinitions(PET_FIELDS.slice(afterEmblemList))}
 
 ${PET_BUFF_MUTATIONS.map(method => `    ${method.signature}; // ${method.description}`).join('\n')}
     ${CHANGE_STATE_METHOD.signature}; // ${CHANGE_STATE_METHOD.description}
+    ${TRANSFORM_METHOD.signature}; // ${TRANSFORM_METHOD.description}
 }
 
 export interface Arena {
@@ -131,7 +133,7 @@ declare const arena: Arena; // 当前战场
 export type DamageChannel = 'attack' | 'fixed' | 'percent' | 'pure' | 'buff' | 'recoil' | 'reflect';
 export type BuffMergeOp = 'set' | 'add' | 'nlt';
 export type BuffReason = 'attach' | 'refresh' | 'consume' | 'round' | 'count' | 'point' | 'remove';
-export type PetChangeReason = 'switch' | 'faint';
+export type PetChangeReason = 'switch' | 'faint' | 'transform';
 
 export interface HurtEvent {
 ${fieldDefinitions(HURT_EVENT_FIELDS)}
@@ -252,10 +254,12 @@ export function validateVariableAccess(code, { hookCode = '', hookless = false, 
     if (!method || call.end === undefined) continue;
     if (!hookless && method.blocked?.includes(hookCode)) out.push({
       severity: 'error', scope: 'code', index: call.index, length: call.name.length,
-      message: `${call.name} 在事件 #${hookCode} 中禁止修改${method.key === 'changeState' ? '状态' : '印记'}`,
+      message: `${call.name} 在事件 #${hookCode} 中禁止修改${method.key === 'changeState' ? '状态' : method.key === 'transform' ? '形态' : '印记'}`,
     });
     if (method.key === 'changeState') {
       out.push(...changeStateMethodArguments(call).issues.map(issue => ({ severity: 'error', scope: 'code', ...issue })));
+    } else if (method.key === 'transform') {
+      out.push(...transformMethodArguments(call).issues.map(issue => ({ severity: 'error', scope: 'code', ...issue })));
     } else if (method.namedParams) {
       out.push(...buffMethodArguments(call, method.key).issues.map(issue => ({ severity: 'error', scope: 'code', ...issue })));
     } else if (call.args.length !== method.params.length || call.args.some(arg => !arg.raw.trim())) {

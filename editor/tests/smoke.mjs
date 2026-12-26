@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 /**
  * smoke.mjs —— node 环境冒烟测试（不依赖浏览器）
  * 运行：node tests/smoke.mjs
@@ -41,7 +42,7 @@ function check(name, fn) {
 }
 
 console.log('模型层：');
-const demoData = JSON.parse(readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const demoData = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
 const fixtureEffect = createEffect({
   key: 'test_chance_stat_down',
   name: '概率弱化能力',
@@ -63,7 +64,7 @@ const ws = createWorkspace({
 
 check('demo effects use the unified schema', () => {
   const skillGroup = {
-    onTurnStart: 'turn-start-this',
+    onTurnStart: 'turn-start-this', onMoveStart: 'move-start-this', onMoveEnd: 'move-end-this', onTurnEnd: 'turn-end-this',
     onSkillAttr: 'skill-attribute-this', onSkillDefault: 'skill-default-this',
     onDamageAttr: 'damage-attribute-this', onPetAttr: 'pet-attribute-this',
   };
@@ -73,14 +74,18 @@ check('demo effects use the unified schema', () => {
     assert.equal(Object.hasOwn(effect, 'stars'), false, effect.key);
   }
   for (const effect of demoData.skillEffects) {
+    if (effect.role === 'gate') {
+      assert.equal(effect.group, 'skill-gate', effect.key);
+      continue;
+    }
     const block = effect.blocks.find(block => block.args.target === 'this' && Object.hasOwn(skillGroup, block.hook));
-    const expectedGroup = ['no_battle_effect', 'not_implemented'].includes(effect.key) ? 'skill-empty-effect' : skillGroup[block?.hook];
+    const expectedGroup = ['no_battle_effect', 'not_implemented'].includes(effect.key) ? 'skill-empty-effect' : (skillGroup[block?.hook] || 'skill-other');
     assert.equal(effect.group, expectedGroup, effect.key);
   }
 });
 
 check('demo references and effect definitions are valid', () => {
-  const demo = JSON.parse(readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+  const demo = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
   const skillKeys = new Set(demo.skills.map((skill) => skill.key));
   for (const monster of demo.monsters) {
     for (const moveId of monster.moveIds || []) {
@@ -175,7 +180,7 @@ check('内置工作区为空集合', () => {
   const empty = createSeedWorkspace();
   const s = workspaceStats(empty);
   assert.equal(empty.name, '未命名工程');
-  for (const key of ['hooks', 'functions', 'extendedFunctions', 'skillEffects', 'buffEffects', 'emblemEffects', 'featureEffects', 'weatherEffects', 'objects', 'monsters']) {
+  for (const key of ['hooks', 'functions', 'extendedFunctions', 'skillEffects', 'buffEffects', 'emblemEffects', 'featureEffects', 'transformEffects', 'itemEffects', 'weatherEffects', 'objects', 'monsters']) {
     assert.deepEqual(empty[key], [], key);
   }
   assert.equal(s.errors, 0);
@@ -193,7 +198,7 @@ check('动作与数值函数已合并进 functions（旧字段不再存在）', 
 
 check('changeAttr 可用于精灵、技能、伤害和印记属性', () => {
   const changeAttr = ws.functions.find((a) => a.code === 'changeAttr');
-  assert.deepEqual(changeAttr.allowedHooks, ['onPetAttr', 'onSkillAttr', 'onDamageAttr', 'onStateChange', 'onBuffChange']);
+  assert.deepEqual(changeAttr.allowedHooks, ['onPetAttr', 'onSkillAttr', 'onDamageAttr', 'onStateChange', 'onBuffChange', 'onItemAttr']);
 });
 
 check('补全用的标识符从参数枚举推导（没有单独的变量表）', () => {
@@ -220,7 +225,7 @@ check('renderCode 替换 $占位符', () => {
 });
 
 check('正在引用的体力比例与满血威力词条保持参数化', () => {
-  const demo = JSON.parse(readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+  const demo = loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url));
   assert.equal(demo.skillEffects.some((item) => item.key === 'hp_threshold_power_multiplier'), false);
   for (const [target, label, compare, phrase, operator] of [
     ['self', '自身', 'lt', '小于', '<'], ['oppo', '对手', 'lt', '小于', '<'],
@@ -543,7 +548,7 @@ check('store 导出 / 导入 JSON 往返一致', () => {
   const json = store.exportJson();
   const parsed = JSON.parse(json);
   assert.deepEqual(Object.keys(parsed), [
-    'fileType', 'version', 'name', 'hooks', 'functions', 'extendedFunctions', 'skillEffects', 'buffEffects', 'emblemEffects', 'featureEffects', 'weatherEffects', 'skills', 'buffs', 'emblems', 'features', 'items', 'weathers', 'monsters', 'systemEffects',
+    'fileType', 'version', 'name', 'hooks', 'functions', 'extendedFunctions', 'skillEffects', 'buffEffects', 'emblemEffects', 'featureEffects', 'transformEffects', 'itemEffects', 'weatherEffects', 'skills', 'buffs', 'emblems', 'features', 'transforms', 'items', 'weathers', 'monsters', 'systemEffects',
   ]);
   if (parsed.hooks[0]) {
     assert.deepEqual(Object.keys(parsed.hooks[0]), ['key', 'params']);

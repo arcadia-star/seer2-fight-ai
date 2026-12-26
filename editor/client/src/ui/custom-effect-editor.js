@@ -129,6 +129,9 @@ export function openCustomEffectEditor(store, objectId, itemIndex = null, { effe
       onChange: (code) => { draft.code = code; },
     });
     modal.body.append(h('div', { class: 'stack' }, [
+      (!effectMode && kind !== 'system')
+        ? h('div', { class: 'hint', style: 'color:var(--warn, #b45309)', text: '提示：词条是规则防腐层，不推荐在对象上直接编写自定义代码；建议优先复用已有词条，或保存后点击「抽离为词条」沉淀到词条库。' })
+        : null,
       field('事件', selectInput(draft.hookCode, [{ value: '', label: '（选择事件）' }, ...hooks.map((h) => ({ value: h.code, label: '#' + h.code }))], (value) => {
         draft.hookCode = value;
         draft.hookArgs = argsFor(hooks.find((h) => h.code === value));

@@ -1,4 +1,5 @@
 import { HURT_CATEGORIES } from './hurt-constants.js';
+import { ITEM_CATEGORIES } from './item-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
 
 export const BUFF_MERGE_OPS = Object.freeze(['set', 'add', 'nlt']);
@@ -75,6 +76,9 @@ export const CHARACTER_CONFIG_FIELDS = [
 export const ITEM_CONFIG_FIELDS = [
   { key: 'id', description: '道具 ID，使用 item: 标记', type: 'i32', enumType: 'item' },
   { key: 'name', description: '道具名称', type: 'string' },
+  { key: 'category', description: '道具类别；' + ITEM_CATEGORIES.map(item => item.key + ' ' + item.name).join('、'), type: 'i32', enumType: 'itemCategory' },
+  { key: 'value', description: '药剂数值：体力/怒气恢复量，或复活体力百分比（50/100）', type: 'i32' },
+  { key: 'scope', description: '作用范围：0 单体目标，1 全队阵亡目标', type: 'i32' },
 ];
 
 export const CONFIG_METHODS = [

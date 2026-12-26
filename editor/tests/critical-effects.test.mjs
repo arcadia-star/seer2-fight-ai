@@ -1,3 +1,4 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -6,7 +7,7 @@ import { pruneEffectCode } from '../client/src/code-prune.js';
 import { getCompletions } from '../client/src/completion.js';
 import { installPetVariables, lowerBuffMethodCalls } from './battle-context.mjs';
 
-const data = JSON.parse(fs.readFileSync(process.argv[2] || new URL('../client/data/demo.json', import.meta.url), 'utf8'));
+const data = loadWorkspaceFromArg(process.argv[2] || new URL('../client/data/demo.json', import.meta.url));
 const ws = createWorkspace(data);
 assert.doesNotMatch(JSON.stringify(data), /special_on_critical|ctxIsCritical|hasCriticalHitThisTurn/);
 const variants = [

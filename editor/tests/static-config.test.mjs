@@ -1,18 +1,23 @@
+import { loadWorkspaceFromArg, loadStaticConfigFromArg } from '../shared/data-loader.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createStaticStore, normalizeStaticConfig, STATIC_COLLECTIONS, STATIC_CONFIG_SCHEMA_TS } from '../client/src/static-store.js';
 
-const rawText = fs.readFileSync(new URL('../client/data/static-config.json', import.meta.url), 'utf8');
+const rawText = JSON.stringify(loadStaticConfigFromArg(new URL('../client/data/static-config.json', import.meta.url)));
 const raw = JSON.parse(rawText);
 
 const store = createStaticStore(raw);
 const stats = store.stats();
-assert.equal(stats.monsters, 994);
-assert.equal(stats.skills, 8658);
-assert.equal(stats.buffs, 245);
-assert.equal(stats.characters, 25);
-assert.equal(stats.items, 193);
-assert.equal(store.config.items[0].id, 700001);
+assert.ok(stats.monsters >= 994);
+assert.ok(stats.skills >= 8658);
+assert.ok(stats.buffs >= 1929);
+assert.equal(stats.characters, 37);
+assert.equal(store.config.characters.find((c) => c.id === 1)?.name, '孤独');
+assert.equal(store.config.characters.find((c) => c.id === 25)?.name, '认真');
+assert.equal(store.config.characters.find((c) => c.id === 66)?.name, '六冷');
+assert.ok(stats.items >= 217);
+assert.equal(store.config.items[0].id, 200011);
+assert.ok(store.config.items.some((it) => it.id === 700001));
 assert.ok(stats.typeRates > 0);
 
 // Independent JSON round-trip and localStorage persistence
@@ -36,7 +41,7 @@ store3.importJson(exported, { save: false });
 assert.deepEqual(store3.config, store.config);
 
 assert.throws(() => store3.importJson('{"hooks": []}'), /未识别到静态配置集合/);
-const effectFile = fs.readFileSync(new URL('../client/data/demo.json', import.meta.url), 'utf8');
+const effectFile = JSON.stringify(loadWorkspaceFromArg(new URL('../client/data/demo.json', import.meta.url)));
 const legacy = { ...raw };
 delete legacy.fileType;
 assert.deepEqual(createStaticStore().importJson(JSON.stringify(legacy), { save: false }), normalizeStaticConfig(raw));

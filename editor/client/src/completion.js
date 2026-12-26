@@ -13,6 +13,7 @@ import { variableFunction } from './battle-variables.js';
 import { isBuffVarsType, variableFields, hasSkillContext } from './battle-types.js';
 import { PET_TYPES } from './pet-constants.js';
 import { DAMAGE_CHANNELS, HURT_CATEGORIES } from './hurt-constants.js';
+import { ITEM_CATEGORIES } from './item-constants.js';
 import { SKILL_CATEGORIES } from './skill-constants.js';
 import { maskNonCode, readCall } from './code-syntax.js';
 import { BUFF_MERGE_OP_VALUES, CHANGE_ATTR_NAMED_OPTIONS, DEAL_HURT_NAMED_OPTIONS, readBuffOption } from './buff-arguments.js';
@@ -210,7 +211,7 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
     const enumType = field?.enumType;
     if (enumType && (type !== 'SkillContext' || skillContext)
       && (!def || eventGlobalAvailable(def, eventContext))) {
-      const constants = { skillCategory: SKILL_CATEGORIES, hurtCategory: HURT_CATEGORIES, damageChannel: DAMAGE_CHANNELS }[enumType];
+      const constants = { skillCategory: SKILL_CATEGORIES, hurtCategory: HURT_CATEGORIES, itemCategory: ITEM_CATEGORIES, damageChannel: DAMAGE_CHANNELS }[enumType];
       let options = constants ? constants.map(({ key, name }) => ({ key, label: name }))
         : paramOptions(ws, { type: enumType, options: [] });
       if (field.enumKeys) options = options.filter(option => field.enumKeys.includes(option.key));
@@ -248,6 +249,13 @@ export function getCompletions(ws, { hookCode = '', hookArgs = {}, effect = null
           valueOp: '数值合并方式（set 覆盖 / add 叠加 / nlt 取较大）',
           sideEffect: '是否为自身技能明确标记的负作用（1 是，默认 0）',
           transferred: '是否由转移效果触发（1 是，防互转死循环，默认 0）',
+          keepSkills: '变身技能槽处理（0 智能映射替换，1 保留当前技能，2 切换目标形态全部技能，默认 0）',
+          keepFeature: '变身是否保留当前特性（1 保留，0 替换为目标形态特性，默认 0）',
+          keepEmblems: '变身是否保留当前纹章（1 保留，0 替换，默认 1）',
+          keepHpMode: '体力保留模式（0 按最大体力比例/差值调整，1 保留当前体力值，2 回满体力）',
+          keepStages: '变身是否保留能力等级（1 保留，0 清零，默认 1）',
+          keepBuffs: '变身是否保留当前印记（1 保留，0 清除，默认 1）',
+          keepTransform: '变身是否保留当前变身挂载（1 保留，0 切换为目标形态自带变身，默认 1）',
         };
         for (const name of def.namedParams) {
           if (!used.has(name)) push({ label: name, insert: hasEquals ? name : name + ' = ', kind: 'param',
